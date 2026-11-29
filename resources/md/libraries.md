@@ -133,6 +133,7 @@ Third-party Clojure/JVM libraries confirmed to run on Jolt.
 - **[data.csv](https://github.com/clojure/data.csv)**: reading and writing CSV.
 - **[data.codec](https://github.com/clojure/data.codec)**: base64 encode/decode over byte arrays.
 - **[data.priority-map](https://github.com/clojure/data.priority-map)**: priority maps (keyfn / custom comparator), with `subseq`/`rsubseq`.
+- - **[editscript](https://github.com/juji-io/editscript)**: diff and patch Clojure/ClojureScript data structures.
 - **[tools.macro](https://github.com/clojure/tools.macro)**: local macros (`macrolet`/`symbol-macrolet`), `mexpand`/`mexpand-all`.
 - **[algo.monads](https://github.com/clojure/algo.monads)**: monad macros and monads (maybe/seq/state/writer/reader/...), over [tools.macro](https://github.com/clojure/tools.macro).
 - **[test.check](https://github.com/clojure/test.check)**: property-based testing (generators, `quick-check`, shrinking).
