@@ -223,6 +223,12 @@ and `totalMemory`/`freeMemory` report the heap inside it. Unlike the JVM's colle
 place, so near the ceiling a collection needs some working room: the total stays within about 10% of
 it.
 
+The ceiling leaves out the runtime's own image (the compiled runtime and standard library, about
+90 MB), the way `-Xmx` leaves out the JVM's code cache and metaspace. So the whole ceiling is room
+for your program's data, and the process as a whole uses the image's size on top of it.
+`jolt.host/static-memory-bytes` reports the image's size. Before 0.8.32 the ceiling counted the
+image too.
+
 **`JOLT_MAX_HEAP`** overrides the default, the way `-Xmx` does. An integer of bytes with an optional `k`,
 `m` or `g` suffix:
 
@@ -236,17 +242,23 @@ Raise it for a workload that legitimately needs more than a quarter of the machi
 generative test suite, or compiling a big dependency tree. `off` restores the behaviour of
 releases before 0.8.5, where nothing bounded the heap at all.
 
-As with `-Xmx`, a ceiling under 2 MB is refused at startup:
+Since the image isn't counted, size the ceiling for your data, as you would `-Xmx`: even a small
+setting starts, and a program raises `OutOfMemoryError` once what it holds no longer fits:
+```bash
+$ JOLT_MAX_HEAP=16m jolt -e '(println (count (vec (range 1000000))))'
+Unhandled exception (OutOfMemoryError): jolt: out of memory: the heap ceiling of
+16777216 bytes was exceeded (live 17008992). Raise or disable it with
+JOLT_MAX_HEAP=<n>[k|m|g] or JOLT_MAX_HEAP=off.
+```
 
+As with `-Xmx`, a ceiling under 2 MB is refused at startup:
 ```bash
 $ JOLT_MAX_HEAP=1m jolt -e '(println :hi)'
 Exception in jolt: JOLT_MAX_HEAP is too small: asked for 1048576 bytes, and the smallest ceiling is 2097152 (2m), as for -Xmx. Raise it, or JOLT_MAX_HEAP=off for no ceiling.
 ```
-
 Before 0.8.32 the ceiling counted the boot image too, so `JOLT_MAX_HEAP=256m` left a program about 160 MB and
 anything under roughly 100 MB could not hold the runtime at all. A setting carried over from then now gives the
 program the whole amount.
-
 ### Why there is a ceiling
 
 Chez grows its heap on demand and has no `-Xmx`, so before 0.8.5 a program that outgrew the machine
@@ -279,7 +291,7 @@ The defaults suit most programs. For the rest, each knob is named after the JVM 
 
 | Variable | JVM flag | Default | Meaning |
 |---|---|---|---|
-| `JOLT_MAX_HEAP` | `-Xmx` | 25% of RAM | the heap ceiling (its total size), above |
+| `JOLT_MAX_HEAP` | `-Xmx` | 25% of RAM | the heap ceiling (its total size, without the runtime image), above |
 | `JOLT_MAX_RAM_PERCENTAGE` | `-XX:MaxRAMPercentage` | `25` | the ceiling as a percentage of RAM (or of the cgroup limit), when `JOLT_MAX_HEAP` is not set |
 | `JOLT_GC_TIME_RATIO` | `-XX:GCTimeRatio` | `9` | aim for at most 1/(1+N) of the time in collection; lower it to trade memory for speed |
 | `JOLT_MAX_HEAP_FREE_RATIO` | `-XX:MaxHeapFreeRatio` | `50` | how much of the heap may be nursery headroom over the live data (50 = a nursery up to the size of the live data); raise it to trade memory for speed |

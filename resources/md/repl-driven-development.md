@@ -189,10 +189,17 @@ To reload a file from disk rather than evaluating form by form, use the nREPL `l
 CIDER, *Load Current File* in Calva). It re-reads the file in its namespace, so every changed definition lands
 at once. This is the usual move after a batch of edits.
 
-When an edit touches several namespaces, or removes a definition, use [`jolt.reload`](/docs/api/reload.html) instead.
-`(jolt.reload/reload)` unloads every namespace whose file changed and everything that requires one,
-then loads them back in dependency order, so callers see the new definitions and deleted ones are gone.
-`defonce` vars keep their values across it.
+`load-file` reloads one file. It doesn't touch the namespaces that require it, so they keep the old
+definitions. When an edit touches several namespaces, or removes a definition, use
+[`jolt.reload`](/docs/api/reload.html). It finds the files that changed since the last call, unloads
+them along with every namespace that depends on them, and loads them back in dependency order, so
+the removed ones are gone. `defonce` state survives, and so do vars marked `^:jolt.reload/keep`:
+
+```clojure
+(require '[jolt.reload :as reload])
+(reload/reload)
+;; => {:unloaded [app.core app.db], :loaded [app.db app.core]}
+```
 
 ## Middleware
 
