@@ -6,7 +6,7 @@
     <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
     <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
     <meta name="canonical" content="https://jolt-lang.github.io">
-    <title>Reloading Code (jolt.reload): Jolt</title>
+    <title>Code Reloading (jolt.reload): Jolt</title>
     <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
     <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
     <link href="/css/screen.css" rel="stylesheet" type="text/css" />
@@ -162,6 +162,10 @@
         <a href="/docs/api/loader.html">Loading Contexts (jolt.loader)</a>
       </li>
       
+      <li class="selected">
+        <a href="/docs/api/reload.html">Code Reloading (jolt.reload)</a>
+      </li>
+      
       <li >
         <a href="/docs/api/time.html">Date &amp; Time (jolt-lang/time)</a>
       </li>
@@ -192,10 +196,6 @@
       
       <li >
         <a href="/docs/api/debug.html">Debugging (jolt.debug)</a>
-      </li>
-      
-      <li class="selected">
-        <a href="/docs/api/reload.html">Reloading Code (jolt.reload)</a>
       </li>
       
       <li >
@@ -238,7 +238,7 @@
   </aside>
 
   <main class="docs-main">
-    <h1>Reloading Code (jolt.reload)</h1>
+    <h1>Code Reloading (jolt.reload)</h1>
     
     <nav class="toc">
       <h2>Contents</h2>
@@ -253,9 +253,9 @@
 &#40;reload/reload&#41;
 ;; Reloaded 3 namespaces in 21 ms
 ;; =&gt; {:unloaded &#91;app.core app.db app.util&#93;, :loaded &#91;app.util app.db app.core&#93;}
-</code></pre><p>Evaluating one form at a time stops working once state is involved. If you change <code>app.db</code>, every namespace that required it still holds its old definitions. <code>reload</code> scans your source dirs and builds the require graph from the <code>ns</code> forms without loading anything. It checks file modification times, then unloads the changed namespaces and everything downstream of them, last dependent first. After that it loads them back in topological order. Namespaces you didn't touch, and that don't depend on what you touched, are left alone.</p><h2 id="init"><code>init</code></h2><pre><code class="clojure">&#40;init opts&#41;
+</code></pre><p>Evaluating one form at a time stops working once state is involved. If you change <code>app.db</code>, every namespace that required it still holds its old definitions. <code>reload</code> scans your source dirs and builds the require graph from the <code>ns</code> forms without loading anything. It checks file modification times, then unloads the changed namespaces and everything downstream of them, last dependent first. After that it loads them back in topological order. Namespaces you didn't touch, and that don't depend on what you touched, are left alone. Unloading removes the namespace before it loads again, so a function deleted from the file is gone afterwards, which re-evaluating the file over the old namespace does not do.</p><h2 id="init"><code>init</code></h2><pre><code class="clojure">&#40;init opts&#41;
 </code></pre><p><code>init</code> sets what <code>reload</code> watches and records the current state of those files. Later calls to <code>reload</code> compare against that state. The options:</p><div class="table-scroll"><table><thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead><tbody><tr><td><code>:dirs</code></td><td>every source dir on the class path</td><td>Directories to scan, relative to the working directory.</td></tr><tr><td><code>:files</code></td><td><code>.clj</code>, <code>.cljc</code> and <code>.jolt</code> files</td><td>A regex that file names must match to count as source. See below.</td></tr><tr><td><code>:no-reload</code></td><td><code>#{}</code></td><td>Namespaces never unloaded or reloaded, such as <code>user</code> or a namespace that owns a running server.</td></tr><tr><td><code>:no-unload</code></td><td><code>#{}</code></td><td>Namespaces that are reloaded on top of their current state but never unloaded first. Their <code>defonce</code>s survive.</td></tr><tr><td><code>:unload-hook</code></td><td><code>'before-ns-unload</code></td><td>A function with this name in a namespace is called just before that namespace is unloaded. <code>nil</code> turns hooks off.</td></tr><tr><td><code>:reload-hook</code></td><td><code>'after-ns-reload</code></td><td>A function with this name is called right after the namespace is loaded back.</td></tr><tr><td><code>:output</code></td><td><code>:quieter</code></td><td><code>:verbose</code> prints each namespace as it unloads and loads, <code>:quieter</code> prints one summary line, and <code>:quiet</code> prints nothing.</td></tr></tbody></table></div><p>To reload other file types as well, pass your own pattern. Write out the extensions jolt reads too, since your pattern replaces the default:</p><pre><code class="clojure">&#40;reload/init {:dirs &#91;&quot;src&quot;&#93; :files #&quot;.&#42;\.&#40;clj|cljc|jolt|repl&#41;&quot;}&#41;
-</code></pre><p>Calling <code>init</code> again replaces the configuration and starts tracking from scratch.</p><h3 id="without_init">Without <code>init</code></h3><p>When <code>jolt.reload</code> loads, it initializes itself with every directory on the class path. That covers your <code>deps.edn</code> <code>:paths</code> and the source dirs of any <code>:local/root</code> or git dependencies. So in a fresh REPL, <code>&#40;reload/reload&#41;</code> works without any setup. To turn this off, set the environment variable <code>JOLT&#95;RELOAD&#95;AUTO&#95;INIT=false</code> or the system property <code>jolt.reload.auto-init=false</code>. clj-reload's <code>CLJ&#95;RELOAD&#95;AUTO&#95;INIT</code> and <code>clj-reload.auto-init</code> work too.</p><h2 id="reload"><code>reload</code></h2><pre><code class="clojure">&#40;reload&#41;
+</code></pre><p>When <code>foo.jolt</code>, <code>foo.clj</code> and <code>foo.cljc</code> sit side by side, the reload loads the same one <code>require</code> would pick.</p><p>Calling <code>init</code> again replaces the configuration and starts tracking from scratch.</p><h3 id="without_init">Without <code>init</code></h3><p>When <code>jolt.reload</code> loads, it initializes itself with every directory on the class path. That covers your <code>deps.edn</code> <code>:paths</code> and the source dirs of any <code>:local/root</code> or git dependencies. So in a fresh REPL, <code>&#40;reload/reload&#41;</code> works without any setup. To turn this off, set the environment variable <code>JOLT&#95;RELOAD&#95;AUTO&#95;INIT=false</code> or the system property <code>jolt.reload.auto-init=false</code>. clj-reload's <code>CLJ&#95;RELOAD&#95;AUTO&#95;INIT</code> and <code>clj-reload.auto-init</code> work too.</p><h2 id="reload"><code>reload</code></h2><pre><code class="clojure">&#40;reload&#41;
 &#40;reload opts&#41;
 </code></pre><p><code>reload</code> unloads what changed, loads it back, and returns what it did:</p><pre><code class="clojure">{:unloaded &#91;&lt;symbol&gt; ...&#93;    ; in the order they were unloaded
  :loaded   &#91;&lt;symbol&gt; ...&#93;}   ; in the order they were loaded

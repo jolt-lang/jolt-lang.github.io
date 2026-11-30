@@ -163,6 +163,10 @@
       </li>
       
       <li >
+        <a href="/docs/api/reload.html">Code Reloading (jolt.reload)</a>
+      </li>
+      
+      <li >
         <a href="/docs/api/time.html">Date &amp; Time (jolt-lang/time)</a>
       </li>
       
@@ -192,10 +196,6 @@
       
       <li >
         <a href="/docs/api/debug.html">Debugging (jolt.debug)</a>
-      </li>
-      
-      <li >
-        <a href="/docs/api/reload.html">Reloading Code (jolt.reload)</a>
       </li>
       
       <li >
@@ -301,7 +301,7 @@ $ jolt nrepl-server 7889 --no-port-file
 ;; because handler is passed as #'handler, the running server
 ;; picks up the new definition with no restart
 &#40;app/stop!&#41;         ;; tear it down when you're done
-</code></pre><p><code>defonce</code> keeps the atom from being clobbered when you reload the file, and passing the handler as a var (<code>#'handler</code>) means redefining it is picked up live. When you change something structural (the server config, the lifecycle itself), call <code>&#40;app/stop!&#41;</code> then <code>&#40;app/start!&#41;</code> to cycle it.</p><p><code>-main</code> stays the production entry point. It just calls <code>start!</code> and blocks. In development you skip it and steer the system by hand.</p><h2 id="reloading_a_whole_file">Reloading a whole file</h2><p>To reload a file from disk rather than evaluating form by form, use the nREPL <code>load-file</code> op (<code>C-c C-k</code> in CIDER, <em>Load Current File</em> in Calva). It re-reads the file in its namespace, so every changed definition lands at once. This is the usual move after a batch of edits.</p><p><code>load-file</code> reloads one file. It doesn't touch the namespaces that require it, so they keep the old definitions. To reload everything a change affects, use <a href='/docs/api/reload.html'><code>jolt.reload</code></a>. It finds the files that changed since the last call, unloads them along with every namespace that depends on them, and loads them back in dependency order. <code>defonce</code> state survives, and so do vars marked <code>&#94;:jolt.reload/keep</code>:</p><pre><code class="clojure">&#40;require '&#91;jolt.reload :as reload&#93;&#41;
+</code></pre><p><code>defonce</code> keeps the atom from being clobbered when you reload the file, and passing the handler as a var (<code>#'handler</code>) means redefining it is picked up live. When you change something structural (the server config, the lifecycle itself), call <code>&#40;app/stop!&#41;</code> then <code>&#40;app/start!&#41;</code> to cycle it.</p><p><code>-main</code> stays the production entry point. It just calls <code>start!</code> and blocks. In development you skip it and steer the system by hand.</p><h2 id="reloading_a_whole_file">Reloading a whole file</h2><p>To reload a file from disk rather than evaluating form by form, use the nREPL <code>load-file</code> op (<code>C-c C-k</code> in CIDER, <em>Load Current File</em> in Calva). It re-reads the file in its namespace, so every changed definition lands at once. This is the usual move after a batch of edits.</p><p><code>load-file</code> reloads one file. It doesn't touch the namespaces that require it, so they keep the old definitions. When an edit touches several namespaces, or removes a definition, use <a href='/docs/api/reload.html'><code>jolt.reload</code></a>. It finds the files that changed since the last call, unloads them along with every namespace that depends on them, and loads them back in dependency order, so the removed ones are gone. <code>defonce</code> state survives, and so do vars marked <code>&#94;:jolt.reload/keep</code>:</p><pre><code class="clojure">&#40;require '&#91;jolt.reload :as reload&#93;&#41;
 &#40;reload/reload&#41;
 ;; =&gt; {:unloaded &#91;app.core app.db&#93;, :loaded &#91;app.db app.core&#93;}
 </code></pre><h2 id="middleware">Middleware</h2><p>The core server is intentionally small. A library can add the heavier nREPL ops as middleware (a <code>&#40;fn &#91;handler&#93; &#40;fn &#91;request&#93; ...&#41;&#41;</code>), listed in <code>deps.edn</code>:</p><pre><code class="clojure">{:paths &#91;&quot;src&quot;&#93;
