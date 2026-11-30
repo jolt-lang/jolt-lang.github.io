@@ -131,6 +131,32 @@ Example `deps.edn`:
 jolt run -m myapp.main
 ```
 
+### Running against a recorded classpath
+
+`-Scp` runs the rest of the command line against the source roots you give it (`:`-joined) and expands no
+dependencies, so a classpath recorded with `-Spath` can drive a run offline:
+
+```bash
+$ jolt -Spath
+./src:./../lib/src
+$ jolt -Scp "./src:./../lib/src" run -m app.main
+```
+
+The project's `deps.edn` is still read for aliases, `:main-opts` and tasks. Each library's declarations are read
+too: the nearest `deps.edn` at or above a given root contributes its `:jolt/native` libraries, `:jolt/provides`
+classes, `:jolt/min-version`, `:jolt/tree-shake` `:allow-dynamic` and `:deps/prep-lib`, when its `:paths` name that
+root, as it would in a resolved run. A library whose `:jolt/min-version` the running jolt doesn't meet is refused
+under `-Scp` the same way:
+
+```bash
+$ jolt -Scp "src:../lib/src" run -m app.main
+Unhandled exception: this project needs jolt 99.0.0 or newer, and this is v0.8.32 (required by my/lib). ...
+```
+
+Each library's `:deps` still say which of the other roots' libraries it depends on (a `:local/root` by directory,
+a git or Maven coordinate by the lib and version in its checkout path), so a `:jolt/provides` claim overrides one
+from a library it depends on, as in a resolved run. Nothing is fetched.
+
 ### deps.edn keys at a glance
 
 Every top-level key Jolt reads, and where each is covered in full:
@@ -350,6 +376,10 @@ emitting.
 | `JOLT_BUILD_JOBS` | the most compile workers at once (default: the CPU count, at most 8); `1` compiles in the `jolt` process |
 | `JOLT_RUNTIME_CACHE=0` | recompile the runtime half every build |
 | `JOLT_BUILD_PROFILE=1` | print each build phase's time, including how many units were compiled |
+
+On Windows, the `~` in these paths, and in `~/.m2` and the git cache, is `HOME` when it is set and not empty,
+and otherwise the profile folder Windows reports (what `(System/getProperty "user.home")` answers). Before
+0.8.32 an unset `HOME` put `.m2` and `.jolt` in the current directory, so each project grew its own copy.
 
 Inlining (release and `--opt`) is bounded per top-level form: a form grows by at most 400 IR nodes
 of spliced callee bodies, after which its remaining calls stay calls. A function that calls a

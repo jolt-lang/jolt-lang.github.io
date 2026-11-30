@@ -189,6 +189,11 @@ To reload a file from disk rather than evaluating form by form, use the nREPL `l
 CIDER, *Load Current File* in Calva). It re-reads the file in its namespace, so every changed definition lands
 at once. This is the usual move after a batch of edits.
 
+When an edit touches several namespaces, or removes a definition, use [`jolt.reload`](/docs/api/reload.html) instead.
+`(jolt.reload/reload)` unloads every namespace whose file changed and everything that requires one,
+then loads them back in dependency order, so callers see the new definitions and deleted ones are gone.
+`defonce` vars keep their values across it.
+
 ## Middleware
 
 The core server is intentionally small. A library can add the heavier nREPL ops as middleware (a
