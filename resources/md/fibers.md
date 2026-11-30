@@ -5,13 +5,14 @@ of on an operating-system thread. Fibers are cheap enough to have hundreds of th
 them, and they share channels with ordinary threads, so the two kinds of process interoperate
 freely.
 
-This is **opt-in**. By default `go` spawns a real OS thread, which is the safe general-purpose
+This is **opt-in**. By default a `go` block runs on core.async's `:mixed` pool, a cached pool of
+daemon OS threads named `async-mixed-N`, as core.async 1.9.865 does. That is the safe general-purpose
 default.
 
 ```clojure
 (require '[clojure.core.async :as a])
 
-;; the default: one OS thread per go block
+;; the default: on the :mixed thread pool
 (a/go (a/<! ch))
 
 ;; on a fiber
@@ -94,6 +95,69 @@ other channel gives `nil` rather than an error.
 `(timeout ms)` is served by one shared timer thread, so `(<! (timeout 100))` parks the fiber and costs no thread.
 Since 0.8.16 `(Thread/sleep 100)` on a fiber parks it too, with a deadline, and is interruptible mid-sleep;
 see [what parks and what pins](#what_parks_and_what_pins) below.
+
+## Callbacks, pools and pending operations
+
+A `put!` on a full channel or a `take!` on an empty one waits as a registration on the channel and holds
+no thread, so a program can leave as many pending as the channel allows. The callback runs where
+core.async 1.9.865 runs it: with `on-caller?` true (the default) on the thread that completes the
+operation, otherwise on the `:mixed` pool. A callback that blocks therefore holds up whoever completed its
+operation, as on the JVM; pass `on-caller?` false to keep it off that thread.
+
+```clojure
+(let [c (a/chan) p (promise)]
+  (a/put! c :v (fn [_] (deliver p (.getName (Thread/currentThread)))))
+  (a/<!! c)
+  @p)                                          ;=> "main", the thread that took
+
+(let [c (a/chan) p (promise)]
+  (a/take! c (fn [v] (deliver p (.getName (Thread/currentThread)))) false)
+  (a/>!! c 1)
+  @p)                                          ;=> "async-mixed-1"
+```
+
+Go blocks, `thread` bodies and callbacks that run off the caller share the `:mixed` pool.
+`(a/thread-call f :compute)` runs on a separate `async-compute-N` pool. The
+`clojure.core.async.executor-factory` system property works as upstream's does: the fn it names is asked
+once per workload, and an `Executor` it returns runs that workload.
+
+A channel allows at most 1024 pending puts and 1024 pending takes, as on the JVM, and the next one throws
+an `AssertionError` ("No more than 1024 pending puts are allowed on a single channel. ..."). Every waiting
+operation counts: `put!`/`take!` callbacks, `alts!` registrations, parked go blocks and threads blocked in
+`<!!` or `>!!`. Puts that fit in the buffer are not pending:
+
+```clojure
+(let [c (a/chan 1024)]
+  (dotimes [i 2000] (a/put! c i))              ; 1024 buffered, 976 pending
+  (count (a/<!! (a/into [] (a/take 2000 c))))) ;=> 2000
+```
+
+`alts!` with `:default` tries its ports in the same order it would without it (random unless
+`:priority`), registering on each as it goes, and answers the default only if nothing landed on those
+registrations by the end. A put that arrives on an earlier port during the scan wins, as on the JVM.
+
+`count` on a buffer you passed to `chan` answers how many values it holds, so code that kept the
+`buffer`, `dropping-buffer` or `sliding-buffer` can watch it fill.
+
+### Ports you implement
+
+The channel operations call the `ReadPort` and `WritePort` protocol methods with a `Handler`, as upstream
+does, so a type of your own can stand in for a channel: `put!`, `take!`, `<!!`, `>!!`, `<!`, `>!`, `alts!` and
+`alts!!` all accept it, mixed freely with ordinary channels. `clojure.core.async.impl.protocols` has
+`Handler`, `ReadPort`, `WritePort` and `FnHandler`. A port that forwards to a channel can hand the handler on
+unchanged:
+
+```clojure
+(require '[clojure.core.async.impl.protocols :as impl])
+
+(defn forwarding [ch]
+  (reify impl/ReadPort
+    (take! [_ handler] (impl/take! ch handler))))
+
+(let [ch (a/chan 1) port (forwarding ch)]
+  (a/>!! ch :hello)
+  (a/<!! port))                                ;=> :hello
+```
 
 ## Parking works through function calls
 
@@ -220,8 +284,8 @@ So real blocking work goes on a thread, and the fiber waits for it on a channel:
   (a/go (a/<! (a/thread (slurp "big-file.txt")))))
 ```
 
-`thread` always spawns a real OS thread, whatever `*go-backend*` says. It is the documented escape, and
-it is the correct answer for anything genuinely blocking.
+`thread` always runs its body on an OS thread from the `:mixed` pool, whatever `*go-backend*` says. It is the
+documented escape, and it is the correct answer for anything genuinely blocking.
 
 Sockets need no such care: `jolt.socket` sets `O_NONBLOCK` and registers the fd with a per-process poller,
 so a socket read parks the fiber when there is one and does a plain blocking wait when there is

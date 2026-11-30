@@ -134,6 +134,21 @@ build a closure stay calls. `JOLT_GUARDED_INLINE=0` turns the splice off and lea
 call, so the report can name each fn from its own frame. A `jolt build` binary decides tracing at build time; see
 [`--no-trace`](/docs/building-and-deps.html#deps.edn_build_options) there.
 
+Protocol calls get their own version of this at runtime. An untraced run counts the calls through each protocol
+call site in a `deftype`, `defrecord` or `extend` method and samples which implementation each one reaches.
+Once a site has seen one type for a while, the method holding it is recompiled with the callee's body
+inlined behind a guard, and the inlined body reads and writes the callee's fields with no type check. The
+guard falls back to the ordinary call when the type, the method or the protocol var is redefined, so a
+REPL redefinition still takes effect. A chain of small reader types calling each other gains the most:
+tools.reader's indexing reader reads a char in about two thirds of the time, and tools.reader `read-string`
+and rewrite-clj `parse-string` run 10-15% faster. A traced run and `JOLT_GUARDED_INLINE=0` leave it off, `JOLT_SPECIALIZE=0` turns off just this, and `JOLT_SPEC_DEBUG=1` prints
+a line for each recompile:
+
+```bash
+$ JOLT_SPEC_DEBUG=1 jolt --no-trace run reader.clj
+spec: jfn$user/$1: generation 1, 1 site(s) inlined, installed in 1 vector(s)
+```
+
 ## What is not a lever
 
 - **GC settings.** The collector is generational and its cost is the survivors, not the nursery size. Raising

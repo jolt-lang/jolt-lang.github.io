@@ -17,7 +17,9 @@ namespace that required it still holds its old definitions. `reload` scans your 
 builds the require graph from the `ns` forms without loading anything. It checks file modification
 times, then unloads the changed namespaces and everything downstream of them, last dependent first.
 After that it loads them back in topological order. Namespaces you didn't touch, and that don't
-depend on what you touched, are left alone.
+depend on what you touched, are left alone. Unloading removes the namespace before it loads again,
+so a function deleted from the file is gone afterwards, which re-evaluating the file over the old
+namespace does not do.
 
 ## `init`
 
@@ -44,6 +46,9 @@ since your pattern replaces the default:
 ```clojure
 (reload/init {:dirs ["src"] :files #".*\.(clj|cljc|jolt|repl)"})
 ```
+
+When `foo.jolt`, `foo.clj` and `foo.cljc` sit side by side, the reload loads the same one `require`
+would pick.
 
 Calling `init` again replaces the configuration and starts tracking from scratch.
 

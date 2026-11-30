@@ -30,10 +30,6 @@ runtime along with it, so a shim can behave correctly call-for-call while everyt
 follows Scheme's rules rather than the JVM's. When something surprising happens, check whether the
 explanation you have in mind is a JVM-runtime explanation:
 
-- **Process lifetime.** A `java.lang.Thread` is a real OS thread over Chez's `fork-thread`, but it does not keep the process alive:
-  when the main thread finishes, the process exits and a still-running thread is dropped. On the JVM a
-  non-daemon thread would hold the process open. `.setDaemon` is accepted and ignored, since every thread
-  already behaves as a daemon.
 - **No classloaders.** Nothing loads classes at runtime. `Class/forName` answers only for names the runtime already shims
   and throws for anything else, and there is no class path scanning or service-loader discovery.
 - **No JVM memory model to tune.** Garbage collection is Chez's. JVM heap flags, GC ergonomics, and reference/finalizer
@@ -42,9 +38,7 @@ explanation you have in mind is a JVM-runtime explanation:
   default, per thread) rather than from `-Xss`. Recursion the JVM stops at ten or twenty thousand
   frames runs to millions here; past the limit it throws the same `java.lang.StackOverflowError`, with a message naming the
   limit where the JVM's is `nil`. `JOLT_STACK_LIMIT` sets or disables it. See [Stack depth](/docs/getting-started.html#stack_depth).
-- **No stack traces from the thread.** `(.getStackTrace (Thread/currentThread))` is empty, because guaranteed tail calls mean there is no JVM-shaped frame stack to
-  walk. Exceptions still carry their own traces.
-- **Reflection answers about the model, not a class file.** `(.getMethods String)` is `0` where the JVM reports 95, and `(supers String)` lists 3 ancestors rather than 6:
+- **Reflection answers about the model, not a class file.** `(count (.getMethods String))` is `5` where the JVM reports 96, and `(supers String)` lists 4 ancestors rather than 6:
   Jolt reports what its registries know a class declares, and a class whose methods are implemented as
   a Scheme `cond` has nothing to enumerate.
 
@@ -57,7 +51,6 @@ Jolt has one integer type. The narrowing constructors are accepted and return th
 (class (byte 5))     ;; Jolt: java.lang.Long   JVM: java.lang.Byte
 (class (int 5))      ;; Jolt: java.lang.Long   JVM: java.lang.Integer
 (class (bigint 21))  ;; Jolt: java.lang.Long   JVM: clojure.lang.BigInt
-(instance? Float 1.5) ;; Jolt: true            JVM: false
 ```
 
 Arithmetic values agree; only the box type differs. Code that dispatches on `(class n)` or on `instance?`
@@ -77,17 +70,9 @@ these with per-CPU intrinsics rather than StrictMath's fdlibm.
 
 ## Sequences and collections
 
-Every lazy sequence is one type. Clojure's specialised seq classes are not modelled separately:
-
-```clojure
-(class (repeat 3 1))    ;; Jolt: clojure.lang.LazySeq  JVM: clojure.lang.Repeat
-(class (cycle [1]))     ;; Jolt: clojure.lang.LazySeq  JVM: clojure.lang.Cycle
-(class (drop 1 [1 2 3])) ;; Jolt: clojure.lang.LazySeq JVM: …PersistentVector$ChunkedSeq
-```
-
-`range`, `iterate` and `map` agree with the JVM. Chunking differs: building a `mapcat` or `dedupe`
-sequence realizes nothing on Jolt, where the JVM forces the first 32-element chunk just to construct
-it. Code that depends on chunk-boundary side effects sees a different number of them.
+Chunking differs in one place: building a `dedupe` sequence realizes nothing on Jolt, where the JVM forces
+the first 32-element chunk just to construct it. Code that depends on chunk-boundary side effects sees a
+different number of them.
 
 ## Codepoint strings
 
@@ -143,24 +128,9 @@ on a character. Jolt ships one, `#$"a ~{x} b ~(inc x)"`, applying `clojure.core.
 Additive in the same direction as everything else in this section (every `#<punctuation>` sequence is a read
 error on the JVM), but a file using it will not read on Clojure. See [Reader Macros & Interpolation](/docs/api/reader.html).
 
-Quoted lists carry no source position: `(meta '(foo))` is `nil` where the JVM answers `{:line … :column …}`. The
-reader's position metadata is stripped from quoted lists so a quoted form is a constant.
-
 ## Namespaces and vars
 
-**`^:private` is not enforced across namespaces.** A private var is readable from another namespace; `ns-publics` still excludes it, so tooling that
-lists a namespace's public API is correct, but the compiler will not stop a caller:
-
-```clojure
-(ns other) (def ^:private secret 42)
-(ns mine)  other/secret   ;; Jolt: 42   JVM: compile error, "var: other/secret is not public"
-```
-
-Treat privacy as documentation on Jolt. Code that *relies* on the JVM refusing is the code to watch,
-and a library that reaches into another's private var will keep working here and break when run on
-the JVM.
-
-`ns-aliases` takes no argument here and one on the JVM.
+`ns-aliases` also takes no argument, answering for the current namespace; on the JVM it takes one.
 
 **A `require` cycle on one thread loads.** `a.core` requiring `b.core`, whose `ns` form requires `a.core` back, is the JVM's `Cyclic load dependency`
 error; Jolt's loader is modeled on Java class initialization instead, so the thread that owns an
@@ -168,19 +138,6 @@ in-progress load and asks for it again gets the partially loaded namespace and c
 sees whatever `a.core` had defined before the `require`. The same machinery detects a cross-thread or
 cross-fiber load deadlock the JVM cannot, and raises there instead. Code that relies on the JVM
 refusing its own cycle does not get the refusal here.
-
-## Concurrency
-
-Beyond daemon threads (above), the one to know is that **`compare-and-set!` compares by value, not by reference identity**:
-
-```clojure
-(let [a (atom [1])] [(compare-and-set! a [1] [2]) @a])
-;; Jolt: [true [2]]    JVM: [false [1]]
-```
-
-On the JVM the old value must be the *same object*; on Jolt an equal value is enough. A CAS loop written
-the ordinary way (read, compute, `compare-and-set!` the value you read) behaves identically. Code relying on
-identity to detect that a value was replaced by an equal one does not.
 
 ## Printing
 
@@ -192,9 +149,6 @@ answer:
 ;; Jolt: "(2 3)"    JVM: "clojure.lang.LazySeq@402"
 ```
 
-Records print as `user.Rc{:a 1}` rather than `user.Rc@<hash>`. Anything that parses the JVM's `Class@hash` rendering will
-not find it.
-
 ## Where Jolt is more permissive
 
 Several operations with one reasonable meaning succeed here and throw on the JVM. This is a
@@ -203,20 +157,45 @@ superset: portable JVM code behaves identically, and only code that *depends on 
 ```clojure
 (distinct #{1 2 3})                    ;; Jolt: (1 3 2)  JVM: UnsupportedOperationException
 (keys [[:a 1] [:b 2]])                 ;; Jolt: (:a :b)  JVM: ClassCastException
-(empty (first {:a 1}))                 ;; Jolt: []       JVM: nil
 (.-value {:value 41})                  ;; Jolt: 41       JVM: IllegalArgumentException
 (clojure.string/replace "abc" \b "XX") ;; Jolt: "aXXc"   JVM: ClassCastException
 (with-precision 3 :HALF_UP (/ 1M 3))   ;; Jolt: 0.333M   JVM: compile error
-(unchecked-add)                        ;; Jolt: 0        JVM: arity error
+(let [^long x 2.7] x)                   ;; Jolt: 2        JVM: compile error
 ```
 
 `(.-field m)` reading a map as an object is the one worth calling out. It makes a map interchangeable with
 a record for field access, and it will not port back.
 
+A nil subject puns in `clojure.string`, `subs`, the regex searches, `alength` and `aclone`, as it already does in
+`get` and `nth`. The JVM throws `NullPointerException` in all of these:
+
+```clojure
+(clojure.string/upper-case nil)        ;; Jolt: nil      JVM: NullPointerException
+(clojure.string/includes? nil "a")     ;; Jolt: false    JVM: NullPointerException
+(subs nil 1)                           ;; Jolt: nil      JVM: NullPointerException
+(re-find #"a" nil)                     ;; Jolt: nil      JVM: NullPointerException
+(alength nil)                          ;; Jolt: 0        JVM: throws
+(aclone nil)                           ;; Jolt: nil      JVM: throws
+```
+
+Only the subject puns. A nil needle, replacement or pattern beside a real string still throws, as do method
+calls on nil and reads through an array type hint.
+
 On the I/O side, `line-seq` and `file-seq` are duck-typed and accept a path string, `with-open` closes
 anything carrying a `:close` function, and `spit` is atomic: a failure leaves the original file
-intact, which is stronger than the JVM's guarantee. `(instance? java.io.BufferedReader (java.io.StringReader. "x"))` is `true` here and `false` on the JVM,
-because a reader and a buffered reader are one shim.
+intact, which is stronger than the JVM's guarantee.
+
+## Where Jolt is stricter
+
+A call the compiler can prove always throws is a compile error (`analyze/type-error`, see
+[Getting Started](/docs/getting-started.html)). The JVM compiles such a call and throws only if it runs, so a
+call in a branch that never runs is refused here and accepted there:
+
+```clojure
+(defn f [x] (if (string? x) (inc x) x))
+;; Jolt: error[analyze/type-error]: `inc` requires a number, but argument 1 (`x`) is a string ...
+;; JVM:  #'user/f, and (f 1) is 1
+```
 
 ## Dependencies: `org.clojure/clojure` is terminal
 

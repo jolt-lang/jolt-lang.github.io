@@ -190,10 +190,10 @@ CIDER, *Load Current File* in Calva). It re-reads the file in its namespace, so 
 at once. This is the usual move after a batch of edits.
 
 `load-file` reloads one file. It doesn't touch the namespaces that require it, so they keep the old
-definitions. To reload everything a change affects, use [`jolt.reload`](/docs/api/reload.html). It
-finds the files that changed since the last call, unloads them along with every namespace that
-depends on them, and loads them back in dependency order. `defonce` state survives, and so do vars
-marked `^:jolt.reload/keep`:
+definitions. When an edit touches several namespaces, or removes a definition, use
+[`jolt.reload`](/docs/api/reload.html). It finds the files that changed since the last call, unloads
+them along with every namespace that depends on them, and loads them back in dependency order, so
+the removed ones are gone. `defonce` state survives, and so do vars marked `^:jolt.reload/keep`:
 
 ```clojure
 (require '[jolt.reload :as reload])

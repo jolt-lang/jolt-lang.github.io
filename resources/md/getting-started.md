@@ -153,10 +153,37 @@ so an editor or tool can read it back. The map carries the human `:message` and 
 `:line`/`:column`/`:file`; an unresolved symbol also carries structured
 `:type`/`:symbol`/`:suggestions`/`:ns`. Default output is unchanged.
 
-**`JOLT_CHECK`**: opt-in success-type lint ([RFC 0006](/docs/rfc)): each runtime-compiled top-level form is run through the
-success-type checker and any findings print to stderr as located warnings (`line:col: warning: …`), e.g. ``
-1:10: warning: `+` requires a number, but argument 2 is a keyword ``. Off by default (zero
-cost, no behavior change); a checker error never breaks a compile.
+**Calls that can never succeed** are compile errors. When the form itself proves an argument has a type the
+call always throws on, compilation stops with `analyze/type-error`, located at the call, and lists every such call in the form:
+
+```bash
+$ jolt -e '(defn f [] (+ "s" 1))'
+error[analyze/type-error]: `+` requires a number, but argument 1 ("s") is a string, so this call always throws
+  --> 1:12
+```
+
+Only what the form proves feeds the check: literals, what core functions return, and locals a type test
+narrowed, so `(inc x)` inside `(if (string? x) …)` is refused too. A type hint, a var's value or a caller never
+does, so a call that could succeed is never rejected. The JVM compiles such a call and throws only if it runs,
+so a call in a branch that never runs is refused here and not there.
+
+A likely mistake that could still be meant is a warning instead (`line:col: warning: …`): a mismatch only a
+`^String` hint claims, `min`/`max` beside a value that may be NaN, or a call inside a `try` that catches what it
+throws, as a `thrown?` assertion does. `jolt build` prints the warnings, once each. The REPL, `jolt run` and
+`-e` keep quiet about them unless `JOLT_CHECK=1`:
+
+```bash
+$ JOLT_CHECK=1 jolt -e '(try (+ "s" 1) (catch ClassCastException _ :caught))'
+1:6: warning: `+` requires a number, but argument 1 ("s") is a string, so this call always throws
+:caught
+```
+
+**`JOLT_CHECK`**: `1` prints the warnings above, plus advice-only notes such as type hints that do nothing
+([RFC 0006](/docs/rfc)). `0` turns the check off, errors included.
+
+**A def whose value throws** while a file loads is reported at the call that threw, as on the JVM, not at the
+`def`. For `(def v (inc (/ 1 0)))` the report points at `(/ 1 0)`. An `eval` of such a def (the REPL, nREPL,
+`-e`) raises a `CompilerException` located at that call, as `Compiler.eval` does.
 
 **`JOLT_DEBUG`**: verbose dependency resolution (the fetching / using-cache / skipping progress lines that
 are otherwise quiet) plus the host static-shim drift warning. See [dependency resolution](#dependencies) below.
@@ -188,7 +215,10 @@ as `UseContainerSupport` does. Exceeding it raises `java.lang.OutOfMemoryError`,
 The ceiling bounds the heap's **total** size, as `-Xmx` does: the live data, the space new objects
 are allocated in, and the free memory the collector keeps. Near the ceiling Jolt allocates in
 smaller windows and hands free memory back to the operating system rather than growing past it; the
-error is raised only when the live data itself no longer fits. `(.maxMemory (Runtime/getRuntime))` reports the ceiling in bytes,
+error is raised only when the live data itself no longer fits. The boot image (Chez's static generation: the
+compiled runtime and standard library, about 96 MB) is not counted, as `-Xmx` leaves out code and metaspace, so a
+process can hold up to the image's size more than the ceiling. `(jolt.host/static-memory-bytes)` reports the image's
+size. `(.maxMemory (Runtime/getRuntime))` reports the ceiling in bytes,
 and `totalMemory`/`freeMemory` report the heap inside it. Unlike the JVM's collector, Chez's cannot compact in
 place, so near the ceiling a collection needs some working room: the total stays within about 10% of
 it.
@@ -214,7 +244,6 @@ releases before 0.8.5, where nothing bounded the heap at all.
 
 Since the image isn't counted, size the ceiling for your data, as you would `-Xmx`: even a small
 setting starts, and a program raises `OutOfMemoryError` once what it holds no longer fits:
-
 ```bash
 $ JOLT_MAX_HEAP=16m jolt -e '(println (count (vec (range 1000000))))'
 Unhandled exception (OutOfMemoryError): jolt: out of memory: the heap ceiling of
@@ -222,6 +251,14 @@ Unhandled exception (OutOfMemoryError): jolt: out of memory: the heap ceiling of
 JOLT_MAX_HEAP=<n>[k|m|g] or JOLT_MAX_HEAP=off.
 ```
 
+As with `-Xmx`, a ceiling under 2 MB is refused at startup:
+```bash
+$ JOLT_MAX_HEAP=1m jolt -e '(println :hi)'
+Exception in jolt: JOLT_MAX_HEAP is too small: asked for 1048576 bytes, and the smallest ceiling is 2097152 (2m), as for -Xmx. Raise it, or JOLT_MAX_HEAP=off for no ceiling.
+```
+Before 0.8.32 the ceiling counted the boot image too, so `JOLT_MAX_HEAP=256m` left a program about 160 MB and
+anything under roughly 100 MB could not hold the runtime at all. A setting carried over from then now gives the
+program the whole amount.
 ### Why there is a ceiling
 
 Chez grows its heap on demand and has no `-Xmx`, so before 0.8.5 a program that outgrew the machine

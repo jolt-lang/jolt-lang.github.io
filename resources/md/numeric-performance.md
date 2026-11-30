@@ -47,9 +47,12 @@ the loop that calls `dist`.
 - `^double` on the **defn name** → the body's return value is coerced to a flonum.
 - A **float literal** (`2.0`, `1e3`) is a flonum, so it seeds `double` into the expression it sits in.
 
-A hint is an assertion, not a cast: if you hint `^double` on a value that is actually a boxed integer
-at runtime, the result can differ from the JVM. The success-type lint (`JOLT_CHECK`, [RFC 0006](/docs/rfc)) surfaces
-provably-wrong arithmetic as a located warning, and is a good screen for a hinted numeric kernel.
+A hint converts the way the JVM's does. A `^double` local holding a long unboxes to a double at each
+arithmetic use, and a `^long` one holding a double is cast to a long, so `(let [^long x (first [2.5])] (* x x))`
+is `4` and `(let [^double x (first [2])] (* x x))` is `4.0`, on both. A string or a char under either hint is a
+`ClassCastException`. A class hint (`^String`, `^Object`) on a local whose initializer is primitive is a
+compile error, as on the JVM. Arithmetic the compiler can prove always throws is refused at compile time,
+and `JOLT_CHECK=1` adds warnings for what only a hint claims (see [Getting Started](/docs/getting-started.html)).
 
 ## Primitive arrays
 

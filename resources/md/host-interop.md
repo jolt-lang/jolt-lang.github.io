@@ -33,10 +33,14 @@ are accepted but no-ops.
   and reading Java's grammar (`"+5"` yes, `" 5"` and `"1_000"` no; `2147483648` is a `NumberFormatException` for
   `parseInt`), `MAX_VALUE`, `MIN_VALUE`. `parse-long` answers `nil` past the long bounds, as `Long/parseLong` throws
   there.
-- **`Double` / `Float`**: `parseDouble`, `valueOf`, `toString`, `isNaN`, `isInfinite`, the value/infinity/NaN fields. `parseDouble` reads
+  The bit statics (`bitCount`, `highestOneBit`, `lowestOneBit`, `numberOfTrailingZeros`, `reverseBytes`, `rotateLeft`,
+  `rotateRight`, `compress`, `expand`), the unsigned arithmetic (`compareUnsigned`, `divideUnsigned`, `remainderUnsigned`,
+  `toUnsignedString`, `toUnsignedLong`), `sum`/`max`/`min`/`hashCode`, and `parseInt`/`parseLong` over a
+  `(text, begin, end, radix)` slice.
+- **`Double` / `Float`**: `parseDouble`, `valueOf`, `toString`, `isNaN`, `isInfinite`, `isFinite`, the value/infinity/NaN fields. `parseDouble` reads
   Java's grammar: surrounding whitespace trimmed, a `d`/`f` suffix, hex floats (`0x1p3`),
   `NaN`/`Infinity`.
-- **`Boolean`**: `parseBoolean`, `TRUE`, `FALSE`.
+- **`Boolean`**: `parseBoolean`, `TRUE`, `FALSE`, `compare`, `hashCode`, `logicalAnd`/`logicalOr`/`logicalXor`.
 - **`Character`**: `isUpperCase` `isLowerCase` `isLetter` `isDigit` `isWhitespace` and friends, over Unicode.
 - **Boxed-number methods**: every number answers `.intValue` `.longValue` `.doubleValue` `.byteValue` `.shortValue` `.toString` `.hashCode`.
 - **`java.lang.System`**: `currentTimeMillis` `nanoTime` `exit` `getProperty` `setProperty` `getProperties` `getenv`. The built-in property keys:
@@ -83,6 +87,30 @@ are accepted but no-ops.
   waiters `BrokenBarrierException`). A fiber that awaits a barrier parks and gives its carrier up, as with `CountDownLatch`.
   `ScheduledThreadPoolExecutor` has `setRemoveOnCancelPolicy` / `getRemoveOnCancelPolicy`: with the policy on, a cancelled
   task leaves `getQueue` at once instead of waiting out its delay there.
+  A `ThreadPoolExecutor` starts its core threads as tasks arrive, honors its work queue's capacity (over a
+  `SynchronousQueue` a task is taken only when a worker is free or the pool can grow), and hands what it cannot take to its
+  `RejectedExecutionHandler`: `AbortPolicy` by default, or `CallerRunsPolicy`, `DiscardPolicy`, `DiscardOldestPolicy` or a reified one.
+- **`ForkJoinPool`** is an executor service under that class name: `submit`, `execute`, `invokeAll`, `shutdown` and
+  `awaitTermination` work, daemon workers start as tasks arrive up to the parallelism, and a
+  `ForkJoinWorkerThreadFactory` names them. `ForkJoinPool/commonPool` is shared, sized at `availableProcessors - 1`, and
+  ignores `shutdown`. That is enough for promesa's default executor and its `forkjoin-executor`/`cached-executor`. There is
+  no work stealing and no `ForkJoinTask`, and a worker is a plain `Thread`.
+- **`SynchronousQueue`** hands each element straight from a producer to a consumer: `put` waits for a taker, an untimed
+  `offer` succeeds only when a taker is already waiting, and as a collection it is always empty.
+
+```clojure
+(import '[java.util.concurrent ForkJoinPool SynchronousQueue Callable])
+
+(let [pool (ForkJoinPool. 4)]
+  (mapv deref (.invokeAll pool (for [i (range 5)] (reify Callable (call [_] (* i i)))))))
+;; => [0 1 4 9 16]
+
+(let [q (SynchronousQueue.)]
+  [(.offer q :x)                     ; no taker waiting
+   (do (future (.put q :hello)) (.take q))])
+;; => [false :hello]
+```
+
 - **`java.util.regex.Pattern` / `Matcher`**: `compile` (with flags), `quote`, `.split`, `.pattern`; a `Matcher`'s `find` (and `find(int)`),
   `matches`, `lookingAt`, `group`, `start`/`end`, `region`, `reset`. The engine reads Java's grammar:
   `\p{…}` classes (Unicode category names are real categories, the POSIX names are ASCII), the
@@ -156,6 +184,43 @@ are accepted but no-ops.
   option set before a connect or bind reaches the socket in use. `connect` with a timeout and `setSoTimeout`
   are deadlines that throw `SocketTimeoutException`, and `available()` reports the bytes buffered in the kernel. What
   remains different is tracked in `known-divergences.edn`.
+- **Unix-domain sockets and NIO socket channels**: `java.nio.channels.ServerSocketChannel` and `SocketChannel` over
+  `java.net.UnixDomainSocketAddress` (opened with `StandardProtocolFamily/UNIX`) or an `InetSocketAddress` (IPv4 or IPv6):
+  `open`, `bind`, `accept`, `connect`, `read`/`write` of a `ByteBuffer`, `shutdownInput`/`shutdownOutput` and the local
+  and remote addresses. `Channels/newInputStream` and `newOutputStream` wrap a channel, so `io/reader` and `io/writer`
+  take it. A blocked channel parks a fiber the way a `Socket` does. The JDK's rules hold: binding a path that exists is a
+  `BindException`, closing a listener leaves its path behind, and a path longer than `sun_path` (108 bytes on Linux, 104 on
+  macOS) is "Unix domain path too long". Channels are blocking only. There is no `Selector`, so `configureBlocking(false)`
+  throws `UnsupportedOperationException`, and Linux's abstract namespace is not supported. `jolt.socket.native` has the
+  matching low-level pieces: `af-unix`, `make-sockaddr-un`, `sockaddr-un-path` and `local-path`.
+
+```clojure
+(require '[clojure.java.io :as io])
+(import '[java.net UnixDomainSocketAddress StandardProtocolFamily]
+        '[java.nio.channels ServerSocketChannel SocketChannel Channels]
+        '[java.nio ByteBuffer])
+
+(def addr (UnixDomainSocketAddress/of "/tmp/demo.sock"))
+(def server (doto (ServerSocketChannel/open StandardProtocolFamily/UNIX) (.bind addr)))
+
+(future
+  (with-open [ch (.accept server)
+              r  (io/reader (Channels/newInputStream ch))
+              w  (io/writer (Channels/newOutputStream ch))]
+    (.write w (str "echo: " (.readLine r) "\n"))
+    (.flush w)))
+
+(with-open [ch (SocketChannel/open addr)]
+  (.write ch (ByteBuffer/wrap (.getBytes "hello\n")))
+  (let [buf (ByteBuffer/allocate 64)
+        n   (.read ch buf)]
+    (String. (.array buf) 0 n)))
+;; => "echo: hello\n"
+
+(.close server)
+(io/delete-file "/tmp/demo.sock")   ; the path outlives the listener
+```
+
 - **`java.util.UUID`**: `randomUUID`, `fromString`.
 - **`java.util.Properties`**: a string-keyed `Hashtable` with a `defaults` chain: `getProperty` / `setProperty` / `stringPropertyNames` / `propertyNames`, plus
   the `Map` reads (`get`, `count`, `seq`, `into`). `System/getProperties` returns one that shares the
