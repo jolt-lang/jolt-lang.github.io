@@ -387,7 +387,7 @@ The default pool is one carrier pool for everyone. `pool` makes more, of carrier
 A fiber spawned into a pool runs on those carriers only, for life, so a fiber that pins its
 carrier (a blocking foreign call, a long computation) holds up only the fibers of its own pool.
 Channels, promises, `interrupt!` and `kill!` work across pools as within one. `:size` defaults to
-the processor count, `:name` is any value, for `pool-name`. A spawn into a pool that has been shut
+the default pool's size, `:name` is any value, for `pool-name`. A spawn into a pool that has been shut
 down throws.
 
 `shutdown!` stops a pool taking fibers: a spawn into it throws from now on, and its carriers run
@@ -405,11 +405,22 @@ another thread.
 
 | var | default | effect |
 | --- | --- | --- |
-| `a/*fiber-carrier-count*` | processor count | how many OS threads carry fibers |
+| `a/*fiber-carrier-count*` | the processor count, at least 8 | how many OS threads carry fibers |
 | `a/*fiber-preempt-ticks*` | ~0.45 ms | the preemption quantum, in Chez engine ticks |
 
 ```clojure
 (alter-var-root #'a/*fiber-carrier-count* (constantly 1))
+```
+
+Since 0.8.33 the default pool has at least 8 carriers, the size of core.async's go pool for most of its
+history; a machine with more processors gets one carrier per processor. A `go` body that does heavy work
+inline holds its carrier for that long, and a fiber cannot move to another, so a pool of one carrier per
+core left a small machine with little room. An idle carrier parks, so the extra ones cost a thread stack
+and nothing else. The `clojure.core.async.pool-size` system property, the knob JVM core.async reads for
+its go pool, sets the size when `*fiber-carrier-count*` is not set:
+
+```clojure
+(System/setProperty "clojure.core.async.pool-size" "16")   ; before the first go
 ```
 
 `jolt.fibers` mirrors the knobs as functions (`set-carrier-count!` / `carrier-count`, `set-preempt-ticks!` / `preempt-ticks`) writing the same
