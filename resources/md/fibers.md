@@ -1,27 +1,37 @@
 # Fibers: green threads for core.async
 
-Jolt can run a `go` body on a **fiber**, a green thread scheduled inside the process, instead
-of on an operating-system thread. Fibers are cheap enough to have hundreds of thousands of
-them, and they share channels with ordinary threads, so the two kinds of process interoperate
-freely.
+Jolt runs a `go` body on a **fiber**, a green thread scheduled inside the process, instead of on
+an operating-system thread. Fibers are cheap enough to have hundreds of thousands of them, and
+they share channels with ordinary threads, so the two kinds of process interoperate freely.
 
-This is **opt-in**. By default a `go` block runs on core.async's `:mixed` pool, a cached pool of
-daemon OS threads named `async-mixed-N`, as core.async 1.9.865 does. That is the safe general-purpose
-default.
+Since 0.8.33 this is the **default**. A parked `go` block holds no OS thread, which is also true
+on the JVM, where `go` rewrites its body into a state machine that hands its pool thread back at
+every park. Before 0.8.33 a `go` block ran on core.async's `:mixed` pool of OS threads and *held*
+its thread while parked, so 10 000 go blocks waiting on replies meant 10 000 threads. That
+backend is still there on request:
 
 ```clojure
 (require '[clojure.core.async :as a])
 
-;; the default: on the :mixed thread pool
+;; the default: on a fiber
 (a/go (a/<! ch))
 
-;; on a fiber
-(binding [a/*go-backend* :fiber]
+;; on the :mixed pool of daemon OS threads named async-mixed-N
+(binding [a/*go-backend* :thread]
   (a/go (a/<! ch)))
 ```
 
 `*go-backend*` is read when a `go` spawns rather than when it is compiled, so the binding covers
-every `go` that runs inside its scope along with the ones inside functions it calls.
+every `go` that runs inside its scope along with the ones inside functions it calls. Setting
+`JOLT_GO_BACKEND=thread` in the environment makes `:thread` the default for the whole process. A
+program that names its own executor for go blocks through the `clojure.core.async.executor-factory`
+system property keeps running them on that executor, as core.async 1.9.865 does.
+
+The examples on this page bind `*go-backend*` to `:fiber` explicitly, so they behave the same on
+releases before 0.8.33. On 0.8.33 and later the binding changes nothing.
+
+A go block on a fiber is its own virtual thread: `(.isVirtual (Thread/currentThread))` answers
+`true` inside one, where the JVM answers `false` from a pool thread that can change at each park.
 
 ## core.async on Jolt
 
@@ -116,7 +126,7 @@ operation, as on the JVM; pass `on-caller?` false to keep it off that thread.
   @p)                                          ;=> "async-mixed-1"
 ```
 
-Go blocks, `thread` bodies and callbacks that run off the caller share the `:mixed` pool.
+`thread` bodies, callbacks that run off the caller, and go blocks on the `:thread` backend share the `:mixed` pool.
 `(a/thread-call f :compute)` runs on a separate `async-compute-N` pool. The
 `clojure.core.async.executor-factory` system property works as upstream's does: the fn it names is asked
 once per workload, and an `Executor` it returns runs that workload.
@@ -287,6 +297,28 @@ So real blocking work goes on a thread, and the fiber waits for it on a channel:
 `thread` always runs its body on an OS thread from the `:mixed` pool, whatever `*go-backend*` says. It is the
 documented escape, and it is the correct answer for anything genuinely blocking.
 
+### Finding a pinned carrier
+
+A pinned carrier fails quietly: the fibers behind it just stop making progress. To find one, set
+`JOLT_TRACE_PINNED_FIBERS`, the counterpart of the JDK's `jdk.tracePinnedThreads`. It is off unless
+set, and then the runtime watches each carrier and reports, on stderr and once per incident, a fiber
+that has held its carrier past a threshold in a call that does not park while other fibers wait
+behind it:
+
+```
+$ JOLT_TRACE_PINNED_FIBERS=100 jolt -M -m my.app
+Fiber carrier 0 pinned for 101ms with 1 fiber(s) waiting behind it (a call that blocks the OS thread without parking).
+```
+
+| value | effect |
+| --- | --- |
+| unset, empty or `0` | off: no sampler thread runs and nothing is printed |
+| a positive integer | report a carrier pinned for at least that many milliseconds |
+| anything else (`short`, `true`, …) | report at 20 ms, the default threshold of the JDK's `jdk.VirtualThreadPinned` event |
+
+The variable is read once, when the carrier pool starts. A busy fiber is never reported: preemption
+switches it out within a quantum, so only a call that blocks the OS thread can hold a carrier that long.
+
 Sockets need no such care: `jolt.socket` sets `O_NONBLOCK` and registers the fd with a per-process poller,
 so a socket read parks the fiber when there is one and does a plain blocking wait when there is
 not. The same socket code works either way.
@@ -355,7 +387,7 @@ The default pool is one carrier pool for everyone. `pool` makes more, of carrier
 A fiber spawned into a pool runs on those carriers only, for life, so a fiber that pins its
 carrier (a blocking foreign call, a long computation) holds up only the fibers of its own pool.
 Channels, promises, `interrupt!` and `kill!` work across pools as within one. `:size` defaults to
-the processor count, `:name` is any value, for `pool-name`. A spawn into a pool that has been shut
+the default pool's size, `:name` is any value, for `pool-name`. A spawn into a pool that has been shut
 down throws.
 
 `shutdown!` stops a pool taking fibers: a spawn into it throws from now on, and its carriers run
@@ -367,17 +399,28 @@ counts its carriers.
 
 ## Tuning
 
-Both knobs are read **once, when the carrier pool starts**; set them before the first `:fiber` `go`. Neither is dynamic, so
+Both knobs are read **once, when the carrier pool starts**; set them before the first `go`. Neither is dynamic, so
 `alter-var-root` rather than `binding`; a `binding` would be thread-local and the pool that reads them is on
 another thread.
 
 | var | default | effect |
 | --- | --- | --- |
-| `a/*fiber-carrier-count*` | processor count | how many OS threads carry fibers |
+| `a/*fiber-carrier-count*` | the processor count, at least 8 | how many OS threads carry fibers |
 | `a/*fiber-preempt-ticks*` | ~0.45 ms | the preemption quantum, in Chez engine ticks |
 
 ```clojure
 (alter-var-root #'a/*fiber-carrier-count* (constantly 1))
+```
+
+Since 0.8.33 the default pool has at least 8 carriers, the size of core.async's go pool for most of its
+history; a machine with more processors gets one carrier per processor. A `go` body that does heavy work
+inline holds its carrier for that long, and a fiber cannot move to another, so a pool of one carrier per
+core left a small machine with little room. An idle carrier parks, so the extra ones cost a thread stack
+and nothing else. The `clojure.core.async.pool-size` system property, the knob JVM core.async reads for
+its go pool, sets the size when `*fiber-carrier-count*` is not set:
+
+```clojure
+(System/setProperty "clojure.core.async.pool-size" "16")   ; before the first go
 ```
 
 `jolt.fibers` mirrors the knobs as functions (`set-carrier-count!` / `carrier-count`, `set-preempt-ticks!` / `preempt-ticks`) writing the same
@@ -388,14 +431,21 @@ wants a very large quantum instead.
 Pinning the pool to one carrier is worth knowing about: two fibers ping-ponging on the same
 carrier never leave the thread, which is the fastest channel handoff Jolt has.
 
+Two environment variables complete the set:
+
+| variable | default | effect |
+| --- | --- | --- |
+| `JOLT_GO_BACKEND` | unset (`:fiber`) | `thread` makes `:thread` the root value of `*go-backend*` |
+| `JOLT_TRACE_PINNED_FIBERS` | unset (off) | report pinned carriers; see [finding a pinned carrier](#finding_a_pinned_carrier) |
+
 ## Choosing
 
-Use fibers when you have **many mostly-idle processes doing channel or socket work** (thousands of connections, a large pipeline, per-item
-processes). That is where the spawn cost and the memory difference are decisive, and where
-fan-in throughput favours them.
+Fibers are the default because most `go` code is **many mostly-idle processes doing channel or socket
+work** (thousands of connections, a large pipeline, per-item processes). That is where the spawn
+cost and the memory difference are decisive, and where fan-in throughput favours them. It is also
+what JVM core.async code assumes: a parked go block costs no thread.
 
-Stay on threads when your `go` bodies **block on something the poller does not cover** (file IO, FFI) or when you want a small number
-of genuinely parallel workers with no carrier to strand. `thread` is always available for the
-blocking part of an otherwise fiber-shaped program.
-
-The default is `:thread`, and it stays there while the fiber backend accumulates mileage.
+Move the blocking part of a `go` body onto `thread` when it **blocks on something the poller does not
+cover** (file IO, FFI), and `<!` its result. `JOLT_TRACE_PINNED_FIBERS` shows where that is needed.
+Bind `*go-backend*` to `:thread`, or set `JOLT_GO_BACKEND=thread`, only for code that relies on each
+`go` body owning an OS thread.
