@@ -264,7 +264,6 @@
 &#40;keys &#91;&#91;:a 1&#93; &#91;:b 2&#93;&#93;&#41;                 ;; Jolt: &#40;:a :b&#41;  JVM: ClassCastException
 &#40;.-value {:value 41}&#41;                  ;; Jolt: 41       JVM: IllegalArgumentException
 &#40;clojure.string/replace &quot;abc&quot; \b &quot;XX&quot;&#41; ;; Jolt: &quot;aXXc&quot;   JVM: ClassCastException
-&#40;with-precision 3 :HALF&#95;UP &#40;/ 1M 3&#41;&#41;   ;; Jolt: 0.333M   JVM: compile error
 &#40;let &#91;&#94;long x 2.7&#93; x&#41;                   ;; Jolt: 2        JVM: compile error
 </code></pre><p><code>&#40;.-field m&#41;</code> reading a map as an object is the one worth calling out. It makes a map interchangeable with a record for field access, and it will not port back.</p><p>A nil subject puns in <code>clojure.string</code>, <code>subs</code>, the regex searches, <code>alength</code> and <code>aclone</code>, as it already does in <code>get</code> and <code>nth</code>. The JVM throws <code>NullPointerException</code> in all of these:</p><pre><code class="clojure">&#40;clojure.string/upper-case nil&#41;        ;; Jolt: nil      JVM: NullPointerException
 &#40;clojure.string/includes? nil &quot;a&quot;&#41;     ;; Jolt: false    JVM: NullPointerException
