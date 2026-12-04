@@ -132,7 +132,12 @@ are accepted but no-ops.
   so they interoperate with locks held by other processes, the JVM included. `lock` waits in the kernel and parks a fiber
   rather than blocking its carrier. An interrupt ends the wait with `FileLockInterruptionException`, and a close from
   another thread ends it with `AsynchronousCloseException`, as on the JVM. Overlapping locks within one process raise
-  `OverlappingFileLockException`.
+  `OverlappingFileLockException`. A channel reads and writes a `ByteBuffer` (with or without a position), and has
+  `position`, `size`, `truncate`, `force`, `transferTo` and `transferFrom`; the open mode is checked
+  (`NonReadableChannelException` / `NonWritableChannelException`). `Files/newByteChannel` answers the same channel. An
+  interrupt pending when a call starts, or arriving while a read or write waits on a FIFO or socket, closes the channel
+  and throws `ClosedByInterruptException`, a virtual thread's included; blocked reads on a terminal or other device, and
+  on Windows, are not interruptible.
 - **Readers, writers, streams**: `StringReader` / `StringWriter` / `PushbackReader`, `BufferedReader` (`readLine` and `.lines` end a line on `\n`, `\r`
   or `\r\n`, as the JVM's do), `InputStreamReader` / `OutputStreamWriter` with a charset, `FileInputStream` / `FileOutputStream` / `ByteArrayInputStream` /
   `ByteArrayOutputStream` / `SequenceInputStream` (over two streams or an `Enumeration` of them: each is read to its end and closed,
@@ -266,9 +271,9 @@ while `((fn [x] (String/valueOf x)) nil)` takes `valueOf(Object)` and answers `"
 
 `clojure.reflect` is present (`reflect` on a value or a class answers its members from the same tables interop
 dispatches through; `Reflector/getMethods` serves the interpreted call path libraries like SCI take), and so is the
-class hierarchy (`supers`, `bases`, `isa?`, `instance?`). `BigDecimal` values exist (`1M`,
-`+`/`*`/`/` with `with-precision`, printing and equality), but the `java.math.BigDecimal` method surface
-(`.add`, `.scale`, `.setScale`) is not shimmed. `gen-class` of a Java class is absent; `proxy` and
+class hierarchy (`supers`, `bases`, `isa?`, `instance?`). `BigDecimal` values exist (`1M`, arithmetic, printing
+and equality), with the `java.math.BigDecimal` members (`.add`, `.scale`, `.setScale`, the `MathContext` overloads,
+`sqrt`, `ulp`) and `java.math.MathContext`. `with-precision` binds `*math-context*` to a `MathContext`, as on the JVM. `gen-class` of a Java class is absent; `proxy` and
 `reify` work against the interfaces and abstract classes Jolt models (`Reader`, `Runnable`, `Comparator`,
 `ThreadLocal`, …). STM (`ref`/`dosync`/`alter`/`commute`/`ref-set`/`ensure`) is present, with
 commit-log transactions.

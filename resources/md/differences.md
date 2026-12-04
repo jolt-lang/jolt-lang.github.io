@@ -159,7 +159,6 @@ superset: portable JVM code behaves identically, and only code that *depends on 
 (keys [[:a 1] [:b 2]])                 ;; Jolt: (:a :b)  JVM: ClassCastException
 (.-value {:value 41})                  ;; Jolt: 41       JVM: IllegalArgumentException
 (clojure.string/replace "abc" \b "XX") ;; Jolt: "aXXc"   JVM: ClassCastException
-(with-precision 3 :HALF_UP (/ 1M 3))   ;; Jolt: 0.333M   JVM: compile error
 (let [^long x 2.7] x)                   ;; Jolt: 2        JVM: compile error
 ```
 
