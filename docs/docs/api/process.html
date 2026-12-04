@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <meta name="canonical" content="https://jolt-lang.github.io">
+    <title>Processes (jolt.process): Jolt</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+    
+  </head>
+  <body class="docs">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt.svg" alt="Jolt logo" class="brand-logo">
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li class="selected"><a href="/docs/getting-started.html">Docs</a></li>
+          <li ><a href="/docs/get-involved.html">Get Involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="btn btn-primary nav-cta" href="/docs/getting-started.html">Get Started</a>
+      </div>
+    </nav>
+
+    
+
+    
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <div class="docs-menu" id="docs-menu">
+    <h3>Documentation</h3>
+    <ul>
+      
+      <li >
+        <a href="/docs/getting-started.html">Getting Started</a>
+      </li>
+      
+      <li >
+        <a href="/docs/rationale.html">Rationale</a>
+      </li>
+      
+      <li >
+        <a href="/docs/differences.html">Differences from Clojure</a>
+      </li>
+      
+      <li >
+        <a href="/docs/building-and-deps.html">Building &amp; Running</a>
+      </li>
+      
+      <li >
+        <a href="/docs/embedded-resources.html">Embedded Resources</a>
+      </li>
+      
+      <li >
+        <a href="/docs/repl-driven-development.html">REPL-Driven Development</a>
+      </li>
+      
+      <li >
+        <a href="/docs/writing-libraries.html">Writing Libraries</a>
+      </li>
+      
+      <li >
+        <a href="/docs/testing.html">Testing</a>
+      </li>
+      
+      <li >
+        <a href="/docs/host-interop.html">Host Interop</a>
+      </li>
+      
+      <li >
+        <a href="/docs/cljc-interop.html">Cljc Interop</a>
+      </li>
+      
+      <li >
+        <a href="/docs/native-interop.html">Native Interop (FFI)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/scheme-backends.html">Scheme Backends</a>
+      </li>
+      
+      <li >
+        <a href="/docs/fibers.html">Fibers</a>
+      </li>
+      
+      <li >
+        <a href="/docs/extension-points.html">Extension Points</a>
+      </li>
+      
+      <li >
+        <a href="/docs/embedding-sci.html">Embedding SCI</a>
+      </li>
+      
+      <li >
+        <a href="/docs/numeric-performance.html">Numeric Performance</a>
+      </li>
+      
+      <li >
+        <a href="/docs/native-regions.html">Native Regions</a>
+      </li>
+      
+      <li >
+        <a href="/docs/performance-idioms.html">Performance Idioms</a>
+      </li>
+      
+      <li >
+        <a href="/docs/libraries.html">Libraries</a>
+      </li>
+      
+      <li>
+        <a href="https://jlt-commons.github.io" target="_blank" rel="noopener">Community Libraries</a>
+      </li>
+    </ul>
+    
+    <h3>API Reference</h3>
+    <ul>
+      
+      <li >
+        <a href="/docs/api/deps.html">Dependencies (jolt.deps)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/infix.html">Infix Notation</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/fs.html">File System (babashka.fs)</a>
+      </li>
+      
+      <li class="selected">
+        <a href="/docs/api/process.html">Processes (jolt.process)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/reader.html">Reader Macros &amp; Interpolation</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/image.html">Program Images (jolt.image)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/loader.html">Loading Contexts (jolt.loader)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/reload.html">Code Reloading (jolt.reload)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/time.html">Date &amp; Time (jolt-lang/time)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/ffi.html">Foreign Functions (jolt.ffi)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/native.html">Native Regions (jolt.native)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/configure.html">Finding Native Libraries (jolt.configure)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/parser.html">Parser Combinators (jolt.parser)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/continuations.html">Continuations (jolt.continuations)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/profile.html">Profiling (jolt.profile)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/debug.html">Debugging (jolt.debug)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/api/util.html">Utilities (jolt.util)</a>
+      </li>
+      
+    </ul>
+    
+    
+    <h3>Reference &amp; Internals</h3>
+    <ul>
+      
+      <li >
+        <a href="/docs/errors.html">Error Reference</a>
+      </li>
+      
+      <li >
+        <a href="/docs/spec/README.html">Language Specification</a>
+      </li>
+      
+      <li >
+        <a href="/docs/tools-deps.html">deps.edn Internals</a>
+      </li>
+      
+      <li >
+        <a href="/docs/MODULES.html">Module Map (Contributors)</a>
+      </li>
+      
+      <li >
+        <a href="/docs/seed-overlay-registry.html">Seed &amp; Overlay Registry</a>
+      </li>
+      
+      <li >
+        <a href="/docs/rfc/README.html">RFCs (Design Notes)</a>
+      </li>
+      
+    </ul>
+    
+    </div>
+  </aside>
+
+  <main class="docs-main">
+    <h1>Processes (jolt.process)</h1>
+    
+    <nav class="toc">
+      <h2>Contents</h2>
+      <ol class="contents"><li><a href="#running_a_command">Running a command</a></li><li><a href="#options">Options</a></li><li><a href="#exit_codes">Exit codes</a></li><li><a href="#pipelines">Pipelines</a></li><li><a href="#the_macro">The $ macro</a></li><li><a href="#killing">Killing</a></li><li><a href="#gaps">Gaps</a></li></ol>
+    </nav>
+    
+    <div id="content">
+      <p>Jolt ships <a href='https://github.com/babashka/process'>babashka.process</a> as a built-in library for shelling out, over the <code>java.lang.ProcessBuilder</code> / <code>Process</code> shims. Require <code>jolt.process</code>, the public surface, or <code>babashka.process</code> directly; the two expose the same functions.</p><pre><code class="clojure">&#40;require '&#91;jolt.process :as p&#93;&#41;
+
+&#40;:out &#40;p/sh &quot;git&quot; &quot;status&quot; &quot;--porcelain&quot;&#41;&#41;   ; =&gt; a string: the tree's changes, &quot;&quot; when clean
+&#40;p/shell &quot;ls&quot; &quot;-la&quot;&#41;                         ; prints, throws on non-zero exit
+&#40;-&gt; &#40;p/process &quot;echo&quot; &quot;abc&quot;&#41;
+    &#40;p/process {:out :string} &quot;tr&quot; &quot;a-z&quot; &quot;A-Z&quot;&#41;
+    deref :out&#41;                              ; =&gt; &quot;ABC\n&quot;
+</code></pre><h2 id="running_a_command">Running a command</h2><p>Three entry points cover most uses. They take the same arguments: an optional options map first, then the program and its arguments, one per form. Nothing goes through a shell, so a glob, a <code>&#126;</code> or a <code>&amp;&amp;</code> reaches the program as the literal string you wrote.</p><pre><code class="clojure">&#40;p/sh &quot;echo&quot; &quot;hi&quot;&#41;
+;; =&gt; {:proc #object&#91;java.lang.Process ...&#93;, :exit 0, :out &quot;hi\n&quot;, :err &quot;&quot;, :prev nil, :cmd &#91;&quot;echo&quot; &quot;hi&quot;&#93;}
+</code></pre><p><strong><code>sh</code></strong> blocks and captures. <code>:out</code> and <code>:err</code> come back as strings, <code>:exit</code> holds the exit code, and a non-zero exit does not throw. This is <code>clojure.java.shell/sh</code> with the same defaults.</p><pre><code class="clojure">&#40;p/shell &quot;cargo&quot; &quot;build&quot; &quot;--release&quot;&#41;
+</code></pre><p><strong><code>shell</code></strong> is the one for a command whose output the user should see as it runs: stdin, stdout and stderr are inherited, and a non-zero exit throws an <code>ex-info</code> whose message is the stderr, empty while stderr is inherited. Pass <code>{:continue true}</code> to get the result map back instead. The <code>shell</code> a <a href='/docs/tools-deps.html#tasks'>task</a> body calls is this function.</p><pre><code class="clojure">&#40;def build &#40;p/process &quot;cargo&quot; &quot;build&quot; &quot;--release&quot;&#41;&#41;
+&#40;p/alive? build&#41;                             ; =&gt; true while it runs
+&#40;assoc &#40;deref build&#41; :out &#40;slurp &#40;:out build&#41;&#41;&#41;
+</code></pre><p><strong><code>process</code></strong> spawns without waiting. The returned record derefs to a map with <code>:exit</code>; until then <code>:out</code> and <code>:err</code> are the child's streams, and reading them blocks until the child closes them (or fills the pipe buffer, which is why a long-running child that is not read can stall).</p><p>The first argument is tokenized when it is a string with spaces, so these are equivalent:</p><pre><code class="clojure">&#40;p/sh &quot;git log --oneline&quot;&#41;
+&#40;p/sh &quot;git&quot; &quot;log&quot; &quot;--oneline&quot;&#41;
+</code></pre><p>A string that names an existing file is not tokenized, so <code>./script.sh</code> runs as one program name. Non-string arguments are stringified. To split a string yourself, <code>tokenize</code> honours single and double quotes:</p><pre><code class="clojure">&#40;p/tokenize &quot;git commit -m \&quot;a b\&quot;&quot;&#41;          ; =&gt; &#91;&quot;git&quot; &quot;commit&quot; &quot;-m&quot; &quot;a b&quot;&#93;
+</code></pre><p>A program that does not exist throws <code>java.io.IOException</code> at the spawn, from any entry point.</p><h2 id="options">Options</h2><p>The options map goes first. These are the ones that come up:</p><pre><code class="clojure">&#40;p/sh {:dir &quot;/tmp&quot;, :env {&quot;PATH&quot; &quot;/usr/bin&quot;}, :extra-env {&quot;RUST&#95;LOG&quot; &quot;debug&quot;}}
+      &quot;sh&quot; &quot;-c&quot; &quot;pwd; echo $RUST&#95;LOG&quot;&#41;
+;; =&gt; {:exit 0, :out &quot;/tmp\ndebug\n&quot;, :err &quot;&quot;, ...}
+</code></pre><ul><li><code>:out</code>, <code>:err</code>: <code>:string</code> (default for <code>sh</code>), <code>:bytes</code>, <code>:inherit</code> (default for <code>shell</code>), a file name  to write to, <code>:discard</code>, or a <code>java.io.File</code>. With a bare process, <code>:out :string</code> leaves a future in  <code>:out</code> until the process is deref'd. <code>:err :out</code> merges stderr into stdout.</li><li><code>:in</code>: anything <code>clojure.java.io/copy</code> accepts, a string included.</li><li><code>:dir</code>: working directory. <code>:env</code> replaces the child's environment, <code>:extra-env</code> adds to it.</li><li><code>:append true</code> with <code>:out-file</code>: append to the file instead of truncating it. (Also <code>:err-file</code>.)</li><li><code>:shutdown</code>: a function of the process record, run when jolt shuts down or the child exits, whichever  comes first. <code>destroy-tree</code> is the usual choice.</li><li><code>:exit-fn</code>: a function called with the finished process map once the child has exited, on another  thread, so it may run after <code>deref</code> returns. <code>:pre-start-fn</code>: called with <code>{:cmd &#91;...&#93;}</code> just before  the spawn.</li></ul><p>In a pipeline, the upstream process's stdout is wired to the next process's stdin, unless <code>:in</code> is set on the receiving process, in which case that wins.</p><h2 id="exit_codes">Exit codes</h2><p><code>sh</code> never checks; <code>shell</code> always does. For a bare <code>process</code>, <code>check</code> waits and throws on a non-zero exit:</p><pre><code class="clojure">&#40;p/check &#40;p/process &quot;false&quot;&#41;&#41;
+;; Unhandled exception:
+;;   ex-data: #babashka.process.Process{:proc ..., :exit 1, :out ..., :prev nil, :cmd &#91;&quot;false&quot;&#93;, :type :babashka.process/error}
+</code></pre><p>The exception's <code>ex-data</code> is the result map plus <code>:type :babashka.process/error</code>, and its message is the process's stderr.</p><h2 id="pipelines">Pipelines</h2><p>Thread the processes with <code>-&gt;</code>, options map before the command in each receiving form:</p><pre><code class="clojure">&#40;-&gt; &#40;p/process &quot;cat&quot; &quot;project.clj&quot;&#41;
+    &#40;p/process {:out :string} &quot;grep&quot; &quot;defproject&quot;&#41;
+    deref :out&#41;
+;; =&gt; &quot;&#40;defproject jolt-docs ...\n&quot;
+</code></pre><p><code>-&gt;&gt;</code> puts the previous process last, where it is read as an argument rather than as the input source, so it does not work here. For more than two stages, <code>pb</code> builds without starting and <code>pipeline</code> starts the whole chain from the builders:</p><pre><code class="clojure">&#40;def procs &#40;p/pipeline &#40;p/pb &quot;cat&quot; &quot;project.clj&quot;&#41;
+                       &#40;p/pb &quot;tr&quot; &quot;a-z&quot; &quot;A-Z&quot;&#41;
+                       &#40;p/pb &quot;wc&quot; &quot;-l&quot;&#41;&#41;&#41;
+&#40;slurp &#40;:out &#40;last procs&#41;&#41;&#41;
+;; =&gt; &quot;      16\n&quot;
+</code></pre><p>Given a single process, <code>pipeline</code> returns the vector of processes in its chain. <code>start</code> starts a <code>pb</code>.</p><p>Builders started through <code>pipeline</code> do not capture: <code>:out</code> on the last process is the child's stream even with <code>:out :string</code> on the builder, so <code>slurp</code> it. To capture the end of a pipeline, thread with <code>-&gt;</code> instead, where each <code>process</code> form honours its options.</p><h2 id="the_macro">The <code>$</code> macro</h2><p><code>$</code> is <code>process</code> with <code>&#126;</code> interpolation of Clojure values into the command. Deref the result to wait:</p><pre><code class="clojure">&#40;let &#91;branch &quot;main&quot;&#93;
+  &#40;deref &#40;p/$ {:out :string} git log --oneline -n 5 &#126;branch&#41;&#41;&#41;
+</code></pre><p>Each <code>&#126;</code> contributes one argument, so compose one before the form rather than inside it:</p><pre><code class="clojure">&#40;let &#91;n 5&#93;
+  &#40;:cmd &#40;deref &#40;p/$ git log --oneline -n &#126;n&#41;&#41;&#41;&#41;
+;; =&gt; &#91;&quot;git&quot; &quot;log&quot; &quot;--oneline&quot; &quot;-n&quot; &quot;5&quot;&#93;
+</code></pre><h2 id="killing">Killing</h2><p><code>destroy</code> sends a termination request and <code>destroy-tree</code> does the same to the child and every descendant it has spawned. Both return the argument, so they thread:</p><pre><code class="clojure">&#40;def server &#40;p/process &quot;python3&quot; &quot;-m&quot; &quot;http.server&quot; &quot;8080&quot;&#41;&#41;
+;; later
+&#40;p/destroy-tree server&#41;
+&#40;deref server&#41;                                ; =&gt; {:exit 143, ...}
+</code></pre><h2 id="gaps">Gaps</h2><p><code>jolt.process</code> on 0.8.32 leaves out a few things upstream babashka.process has:</p><ul><li><code>pid</code> is not re-exported, and <code>babashka.process/pid</code> is not present either.</li><li><code>destroy</code> and <code>destroy-tree</code> take one argument: the <code>{:force true}</code> option for a forcible kill is  not available.</li><li><code>exec</code> (replacing the current image, GraalVM only) is left out on purpose, since it only throws here.</li><li><code>&#42;defaults&#42;</code> is not re-exported; reach it as <code>babashka.process/&#42;defaults&#42;</code>.</li><li><code>$</code> does not split a lone string command, and ignores metadata on its form. Pass an options map as  the first argument, and the command as separate forms.</li></ul>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+    
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>
