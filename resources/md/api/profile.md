@@ -86,9 +86,10 @@ compiled keeps what it was compiled with.
 |------|----------------|-------------------|--------|
 | `(prof/instrument!)` or `(prof/instrument! :counts)` | any other value, such as `1` | `:counts` | Execution counters. The whole-run form prints the report at exit. |
 | `(prof/instrument! :debug)` | `debug` | `:debug` | Keeps each fn's params and locals visible to [`jolt.debug/frames`](/docs/api/debug.html). Adds no counts and prints no report. |
+| `(prof/instrument! :frames)` | `sample-frames` | `:frames` | Keeps the frame of a fn whose body ends in a call, so the [sampler](#tail-calls) sees it. `recur` stays a jump. `sample-frames` also starts the sampler. |
 | `(prof/instrument! false)` | unset, empty, `0`, `false`, `no`, `n` or `off` | `nil` | Normal compilation. |
 
-`JOLT_PROFILE=sample` is the [sampler](#sampling), which compiles nothing differently. `(prof/instrumenting?)` is true while either compile
+`JOLT_PROFILE=sample` is the [sampler](#sampling), which compiles nothing differently. `(prof/instrumenting?)` is true while any compile
 mode is on, and `(prof/sampling?)` while the sampler runs.
 
 ## What is counted
@@ -131,7 +132,8 @@ fns by self time
          0.0    0.0%        40.3  my.app/cold                      my/app.clj:11
 ```
 
-`(prof/sample! {:interval-ms 5 :depth 32})` samples less often or keeps fewer frames per stack; the defaults are 1 ms and 64 frames. A
+`(prof/sample! {:interval-ms 5 :depth 32})` samples less often or keeps fewer frames per stack; the defaults are 1 ms and 64 frames.
+`{:keep-frames true}` keeps the callers [tail calls](#tail-calls) would erase from the stacks. A
 new `sample!` drops the samples of the last run. `(prof/sample-report {:limit 50})` shows more rows.
 
 The rows are available as data. `sample-counts` returns `{:fn :file :line :self-ms :total-ms :samples}` per fn, most self time first. `sample-lines`
@@ -143,6 +145,27 @@ returns `{:file :line :fn :self-ms :samples}` per line. `samples` returns each d
 (prof/with-sampling {:interval-ms 1} (my.app/run))
 ;; => {:result ... :counts [{:fn my.app/spin :self-ms 159.0 ...} ...]}
 ```
+
+### Tail calls
+
+A fn whose body ends in a call has no frame while that call runs. Chez makes it a tail call, as the JVM
+does not. In normally compiled code such a caller is missing from the stacks, and its callee's time is
+charged to whatever called it.
+
+Code compiled under `:frames` keeps those frames. `sample!` with `:keep-frames` compiles that way the
+code loaded while it runs, until `stop-sampling!`:
+
+```clojure
+(prof/sample! {:keep-frames true})
+(require 'my.app :reload)
+(my.app/run)
+(prof/stop-sampling!)
+```
+
+For a whole run, use `JOLT_PROFILE=sample-frames`. A kept frame costs the stack space the tail call
+would have saved. `recur` is not a call, so a loop runs at its normal speed. Only code compiled under
+`:frames` keeps its frames: `clojure.core` and the rest of the stdlib ship compiled, so their tail
+calls stay erased.
 
 ### Flame graphs
 
@@ -162,6 +185,7 @@ flamegraph.pl app.folded > app.svg     # or open app.folded in speedscope.app
 ```sh
 JOLT_PROFILE=sample jolt run -m my.app
 JOLT_PROFILE=sample ./my-app           # a binary made by jolt build
+JOLT_PROFILE=sample-frames jolt run -m my.app   # keeps the callers tail calls erase
 ```
 
 The report prints on stderr when the process exits. A built binary that does not include `jolt.profile`
@@ -174,7 +198,11 @@ prints the two fn tables.
   running joins at its next timer event, which a fiber gets every quantum and an interruptible eval
   every poll.
 - Time is CPU time. A thread blocked on a lock, a channel or a socket uses none and gets no samples.
-- A tail call replaces its caller's frame, so the caller is not on the stack.
+- A tail call replaces its caller's frame, so the caller is not on the stack unless its code was
+  compiled to [keep frames](#tail-calls).
+- An anonymous fn is named after the fn it is defined in, the way Clojure names the class it
+  compiles to: `my.app/run/fn--3` is a fn literal inside `my.app/run`. It shows the file it is
+  defined in.
 - Frames without a jolt fn behind them show their Scheme name. On a whole run you will see Chez's
   compiler passes, which are the time spent compiling code.
 - A frame stopped in a loop that makes no calls shows its fn's `defn` line, because lines are found
