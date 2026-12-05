@@ -35,7 +35,7 @@ namespace does not do.
 | `:dirs` | every source dir on the class path | Directories to scan, relative to the working directory. |
 | `:files` | `.clj`, `.cljc` and `.jolt` files | A regex that file names must match to count as source. See below. |
 | `:no-reload` | `#{}` | Namespaces never unloaded or reloaded, such as `user` or a namespace that owns a running server. |
-| `:no-unload` | `#{}` | Namespaces that are reloaded on top of their current state but never unloaded first. Their `defonce`s survive. |
+| `:no-unload` | `#{}` | Namespaces that are reloaded on top of their current state but never unloaded first. Their `defonce`s survive. A set of symbols, or a predicate on the namespace symbol. |
 | `:unload-hook` | `'before-ns-unload` | A function with this name in a namespace is called just before that namespace is unloaded. `nil` turns hooks off. |
 | `:reload-hook` | `'after-ns-reload` | A function with this name is called right after the namespace is loaded back. |
 | `:output` | `:quieter` | `:verbose` prints each namespace as it unloads and loads, `:quieter` prints one summary line, and `:quiet` prints nothing. |
@@ -100,10 +100,16 @@ If a namespace fails to load, `reload` stops there and throws an `ex-info` with 
 
 With `{:throw false}`, the same map comes back as the return value, with the exception under
 `:exception`. Either way, nothing is lost. Fix the code and call `reload` again, and it picks up from
-the failed namespace onward.
+the failed namespace onward. A failed namespace that is never unloaded (`:no-unload`) keeps the
+definitions it had before the failed load.
 
-A changed file that doesn't parse makes `reload` throw before anything is unloaded, and the log
-names the file. Fix the file and call `reload` again.
+A changed file that doesn't parse makes `reload` throw its read error before anything is unloaded.
+Fix the file and call `reload` again.
+
+## Reloading a running program
+
+`jolt watch` runs a program, or a REPL, and calls `reload` whenever a project source file changes.
+See [REPL-driven development](/docs/repl-driven-development.html#reloading_on_save).
 
 ## `unload`
 
