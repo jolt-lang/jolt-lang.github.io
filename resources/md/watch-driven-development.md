@@ -5,14 +5,15 @@ editor integration to set up: you edit, save, and watch the program change.
 
 ```bash
 jolt watch -m my.app              # run my.app's -main
-jolt watch scripts/job.clj        # run a script
+jolt watch scripts/job.clj        # run a script, reload what it requires
 jolt watch                        # a plain REPL, reloading as you edit
 jolt watch --interval 200 -m my.app
 ```
 
 jolt checks the project's source directories every 500 ms, or every `--interval` milliseconds.
-Dependencies fetched into the cache aren't watched. A script you run by path is run again from the
-top each time you save it. Each reload is reported on stderr:
+Dependencies fetched into the cache aren't watched. A script run by path runs once: the project
+namespaces it requires are reloaded as you edit them, but the script itself is not. To run a changed
+script again, use `jolt run`. Each reload is reported on stderr:
 
 ```
 jolt watch: reloaded app.handler app.system

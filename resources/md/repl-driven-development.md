@@ -208,7 +208,7 @@ along with the namespaces that depend on it:
 
 ```bash
 jolt watch -m myapp.main          # run myapp.main's -main
-jolt watch scripts/job.clj        # run a file
+jolt watch scripts/job.clj        # run a file, reload what it requires
 jolt watch                        # a REPL
 jolt watch --interval 200 -m myapp.main
 ```
