@@ -11,7 +11,8 @@ jolt watch --interval 200 -m my.app
 ```
 
 jolt checks the project's source directories every 500 ms, or every `--interval` milliseconds.
-Dependencies fetched into the cache aren't watched. Each reload is reported on stderr:
+Dependencies fetched into the cache aren't watched. A script you run by path is run again from the
+top each time you save it. Each reload is reported on stderr:
 
 ```
 jolt watch: reloaded app.handler app.system
