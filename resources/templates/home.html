@@ -7,202 +7,222 @@
     <div class="hero-copy">
       <h1>Clojure that speaks C</h1>
       <p class="tagline">
-        Jolt is a self-hosted Clojure implementation that runs on
-        a portable Scheme layer that supports multiple backends.
-        Chez natively, Gambit for JavaScript, no JVM. Most Clojure
-        runs unchanged, any C library binds natively, and <code>jolt build</code>
-        ships a single standalone binary.
+        Jolt is a Clojure implementation that runs on Chez Scheme instead of
+        the JVM, with a compiler written in Clojure. Most Clojure code runs
+        unchanged, C libraries bind directly, and <code>jolt build</code>
+        turns a project into one standalone binary.
       </p>
-      <ul class="hero-points">
-        <li>Native C interop: <code>defcfn</code> turns C functions into ordinary Clojure fns</li>
-        <li><code>jolt build</code> emits a single standalone binary with C dependencies linked in statically</li>
-        <li>Persistent data structures, lazy seqs, transducers, multimethods, and protocols with full Clojure semantics</li>
-        <li>Real concurrency: <code>future</code>, <code>agent</code>, <code>pmap</code>, and <code>core.async</code> on OS threads</li>
-      </ul>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="/docs/getting-started.html">Get Started</a>
+        <a class="btn btn-primary" href="/docs/getting-started.html">Get started</a>
         <a class="btn" href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a>
       </div>
-      <p class="hero-note">The terminal on the right is jolt itself, compiled to
-        JavaScript by the <a href="/docs/scheme-backends.html">Gambit backend</a>,
-        evaluating live in your browser. It runs a
-        <a href="/docs/scheme-backends.html#choosing_how_much_of_the_language_to_build">reduced
-        build</a> to keep the download small, so regex is left out here and says
-        so if you reach for it.</p>
-    </div>
-    <div class="hero-code">
-      <div class="hero-code-bar">
-        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-        <span id="jolt-repl-status" class="repl-loading">jolt via Gambit → JS</span>
-        <span class="hero-code-name">repl</span>
+      <div class="install-line">
+        <code>brew install jolt-lang/jolt/jolt</code>
+        <button type="button" class="copy-btn" data-copy="brew install jolt-lang/jolt/jolt" aria-label="Copy install command">Copy</button>
       </div>
-      <div id="jolt-repl-out" class="hero-repl-out"><div class="repl-in">user=&gt; (-&gt;&gt; (range 10)
+    </div>
+
+    <div class="hero-repl">
+      <div class="repl">
+        <div class="repl-bar">
+          <span class="repl-title">jolt repl</span>
+          <span id="jolt-repl-status" class="repl-loading">loading…</span>
+        </div>
+        <div id="jolt-repl-out" class="repl-out-pane"><div class="repl-in">user=&gt; (-&gt;&gt; (range 10)
          (filter even?)
          (map #(* % %))
          (reduce +))</div><div class="repl-out">120</div></div>
-      <form id="jolt-repl-form" class="hero-repl-form" autocomplete="off">
-        <span class="repl-prompt">user=&gt;</span>
-        <input id="jolt-repl-in" type="text" spellcheck="false"
-               placeholder="loading runtime…" aria-label="jolt expression" disabled>
-      </form>
+        <form id="jolt-repl-form" class="repl-form" autocomplete="off">
+          <span class="repl-prompt">user=&gt;</span>
+          <input id="jolt-repl-in" type="text" spellcheck="false"
+                 placeholder="loading runtime…" aria-label="Clojure expression" disabled>
+        </form>
+      </div>
+      <div class="repl-try" id="jolt-repl-try">
+        <span>Try</span>
+        <button type="button" data-expr='(frequencies "mississippi")' disabled>(frequencies "mississippi")</button>
+        <button type="button" data-expr="(take 8 (iterate #(* 2 %) 1))" disabled>(take 8 (iterate …))</button>
+        <button type="button" data-expr='(group-by count ["a" "bb" "cc" "ddd"])' disabled>(group-by count …)</button>
+        <button type="button" data-expr="(/ 1 3)" disabled>(/ 1 3)</button>
+      </div>
+      <p class="repl-note">This is Jolt compiled to JavaScript by the
+        <a href="/docs/scheme-backends.html">Gambit backend</a>, running in your
+        browser. It's a <a href="/docs/scheme-backends.html#choosing_how_much_of_the_language_to_build">reduced build</a>
+        to keep the download small: the core language and the compiler, without clojure.pprint or the Java libraries.</p>
     </div>
   </div>
 </header>
 
-<section id="features">
-  <div class="inner">
-    <h2>Why Jolt?</h2>
-    <div class="features">
-      <div class="feat">
-        <div class="icon">
-          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
-            <rect x="9" y="9" width="6" height="6"></rect>
-            <line x1="9" y1="1" x2="9" y2="4"></line>
-            <line x1="15" y1="1" x2="15" y2="4"></line>
-            <line x1="9" y1="20" x2="9" y2="23"></line>
-            <line x1="15" y1="20" x2="15" y2="23"></line>
-            <line x1="20" y1="9" x2="23" y2="9"></line>
-            <line x1="20" y1="14" x2="23" y2="14"></line>
-            <line x1="1" y1="9" x2="4" y2="9"></line>
-            <line x1="1" y1="14" x2="4" y2="14"></line>
-          </svg>
-        </div>
-        <h4>Native C FFI</h4>
-        <p>Bind any C shared library: declare it, wrap functions with <code>defcfn</code>, call them with Clojure values. The db library reaches SQLite and Postgres this way; http-client binds OpenSSL and zlib.</p>
-      </div>
-      <div class="feat">
-        <div class="icon">
-          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-            <line x1="12" y1="22.08" x2="12" y2="12"></line>
-          </svg>
-        </div>
-        <h4>Standalone Binaries</h4>
-        <p><code>jolt build</code> ahead-of-time compiles a project (runtime, standard library, app, and its deps) into a single self-contained executable, with C dependencies linked statically. No Chez, no JVM, no source needed to run it.</p>
-      </div>
-      <div class="feat">
-        <div class="icon">
-          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
-          </svg>
-        </div>
-        <h4>Self-Hosted Compiler</h4>
-        <p>Reads Clojure, analyzes it to a host-neutral IR, emits Scheme, and runs it: on Chez natively, or on Gambit compiled to JavaScript. The compiler is written in Clojure and compiles itself; Chez runs interpreted and compiled code identically, so the REPL and a built binary behave the same.</p>
-      </div>
-      <div class="feat">
-        <div class="icon">
-          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <line x1="6" y1="3" x2="6" y2="15"></line>
-            <circle cx="18" cy="6" r="3"></circle>
-            <circle cx="6" cy="18" r="3"></circle>
-            <path d="M18 9a9 9 0 0 1-9 9"></path>
-          </svg>
-        </div>
-        <h4>Real Concurrency</h4>
-        <p><code>future</code>/<code>promise</code>/<code>agent</code>/<code>pmap</code> run on OS threads over a shared heap, matching JVM semantics. <code>core.async</code> provides channels and <code>go</code> blocks.</p>
-      </div>
-      <div class="feat">
-        <div class="icon">
-          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-            <polyline points="2 12 12 17 22 12"></polyline>
-            <polyline points="2 17 12 22 22 17"></polyline>
-          </svg>
-        </div>
-        <h4>Persistent Data Structures</h4>
-        <p>Immutable vectors (32-way tries), cons lists, and HAMT maps/sets with Clojure value semantics. Transients are real mutable scratch collections.</p>
-      </div>
-      <div class="feat">
-        <div class="icon">
-          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M10 4 C 5 8, 5 16, 10 20"></path>
-            <path d="M14 4 C 19 8, 19 16, 14 20"></path>
-          </svg>
-        </div>
-        <h4>Clojure-Compatible</h4>
-        <p>Lazy/infinite seqs, transducers, destructuring, multimethods, protocols/records, metadata, namespaces, runtime <code>eval</code>, and the full reader.</p>
-      </div>
+<section class="spread" id="ffi">
+  <div class="spread-inner">
+    <div class="spread-copy">
+      <h2>Bind C libraries from Clojure</h2>
+      <p>Load a shared library, declare a function with <code>defcfn</code>,
+        and call it like any other fn with Clojure values. Jolt's db library
+        reaches SQLite and Postgres this way, and http-client binds OpenSSL
+        and zlib.</p>
+      <p>A project declares the shared objects it needs under
+        <code>:jolt/native</code> in <code>deps.edn</code>, and Jolt opens them
+        before the bindings run.</p>
+      <a class="more" href="/docs/native-interop.html">Native interop guide</a>
+    </div>
+    <pre class="spread-code"><code>(require '[jolt.ffi :as ffi])
+(ffi/load-library <span class="syn-str">"libsqlite3.dylib"</span>)
+
+(ffi/defcfn sqlite3-libversion
+  <span class="syn-str">"sqlite3_libversion"</span> [] :string)
+
+(sqlite3-libversion)
+<span class="syn-comment">;; => "3.51.0"</span></code></pre>
+  </div>
+</section>
+
+<section class="spread spread-alt" id="build">
+  <div class="spread-inner">
+    <div class="spread-copy">
+      <h2>Ship one executable</h2>
+      <p><code>jolt build</code> compiles your project ahead of time, together
+        with its dependencies, the runtime and the standard library, into a
+        single executable. The machine that runs it doesn't need Chez, a JVM
+        or your source.</p>
+      <p>Give a native library a <code>:static</code> archive and the build
+        links it into the binary too, so the shared object doesn't have to be
+        installed either.</p>
+      <a class="more" href="/docs/building-and-deps.html">Building and dependencies</a>
+    </div>
+    <div class="spread-media">
+    <pre class="spread-code"><code><span class="syn-comment">;; deps.edn</span>
+{:deps {...}
+ :jolt/native
+ [{:name   <span class="syn-str">"sqlite3"</span>
+   :static {:archive <span class="syn-str">"/opt/homebrew/lib/libsqlite3.a"</span>}
+   :darwin [<span class="syn-str">"libsqlite3.dylib"</span>]
+   :linux  [<span class="syn-str">"libsqlite3.so.0"</span>]}]}</code></pre>
+    <pre class="spread-code spread-code-follow"><code>$ jolt build -m myapp.core -o myapp
+$ ./myapp arg1 arg2   <span class="syn-comment"># args reach -main</span></code></pre>
     </div>
   </div>
 </section>
 
-<section id="quickstart" class="surface">
-  <div class="inner">
-    <h2>Quick Start</h2>
-    <p>Install the self-contained <code>jolt</code> binary: it bundles the runtime, compiler, and standard library, so there's nothing else to install.</p>
-    <pre><code><span class="syn-comment"># Homebrew</span>
-brew install jolt-lang/jolt/jolt
+<section class="spread" id="clojure">
+  <div class="spread-inner">
+    <div class="spread-copy">
+      <h2>The Clojure you already write</h2>
+      <p>Persistent collections, lazy and infinite seqs, transducers,
+        destructuring, multimethods, protocols and records, metadata, runtime
+        <code>eval</code> and the full reader behave as they do on the JVM.</p>
+      <p><code>future</code>, <code>promise</code>, <code>agent</code> and
+        <code>pmap</code> run on OS threads over a shared heap, and
+        <code>core.async</code> has channels and <code>go</code> blocks.</p>
+      <a class="more" href="#differences">Where Jolt differs</a>
+    </div>
+    <pre class="spread-code"><code>(require '[clojure.core.async :as a])
 
-<span class="syn-comment"># or the install script (Linux / macOS)</span>
-curl -sL https://raw.githubusercontent.com/jolt-lang/jolt/main/install | bash
+(defprotocol Shape (area [s]))
+(defrecord Rect [w h] Shape (area [_] (* w h)))
+(defrecord Square [s] Shape (area [_] (* s s)))
 
-jolt -e <span class="syn-str">'(+ 1 2)'</span>        <span class="syn-comment"># => 3</span></code></pre>
-    <p>Or run from a clone: <code>make seed</code> builds the patched <a href="https://cisco.github.io/ChezScheme/">Chez Scheme</a> and the bootstrap seed, once:</p>
-    <pre><code>git clone --recurse-submodules https://github.com/jolt-lang/jolt.git
-<span class="syn-kw">cd</span> jolt
-make seed
-bin/jolt -e <span class="syn-str">'(+ 1 2)'</span>        <span class="syn-comment"># => 3</span></code></pre>
+(def shapes [(->Rect 2 3) (->Square 4) (->Rect 1 5)])
+
+(transduce (map area) + shapes)      <span class="syn-comment">;; => 27</span>
+
+(def results (a/chan))
+(doseq [s shapes]
+  (a/go (a/>! results (area s))))
+(sort (repeatedly 3 #(a/&lt;!! results))) <span class="syn-comment">;; => (5 6 16)</span></code></pre>
   </div>
 </section>
 
-<section id="usage">
+<section class="spread spread-alt" id="repl">
+  <div class="spread-inner">
+    <div class="spread-copy">
+      <h2>Work against a running program</h2>
+      <p>Start an nREPL server in your project and connect CIDER, Calva or
+        Cursive. It resolves <code>deps.edn</code> and writes
+        <code>.nrepl-port</code>. Redefine a var and the next call uses it,
+        with no restart.</p>
+      <p>Chez runs interpreted and compiled code the same way, so what you
+        try in the REPL behaves the same in a built binary.
+        <code>jolt watch</code> runs your <code>-main</code> and reloads each
+        namespace when you save its file.</p>
+      <a class="more" href="/docs/repl-driven-development.html">REPL-driven development</a>
+    </div>
+    <pre class="spread-code"><code class="no-highlight">$ jolt nrepl-server   <span class="syn-comment"># port 7888, writes .nrepl-port</span>
+
+<span class="syn-comment">;; from your editor, in the running process</span>
+(defn greet [who] (str <span class="syn-str">"Hello, "</span> who))
+(greet <span class="syn-str">"Ada"</span>)   <span class="syn-comment">;; => "Hello, Ada"</span>
+
+(defn greet [who] (str <span class="syn-str">"Hi, "</span> who))
+(greet <span class="syn-str">"Ada"</span>)   <span class="syn-comment">;; => "Hi, Ada"</span></code></pre>
+  </div>
+</section>
+
+<section id="install">
   <div class="inner">
-    <h2>Usage</h2>
+    <h2>Install</h2>
+    <p>The <code>jolt</code> binary bundles the runtime, compiler and standard
+      library, so there's nothing else to install.</p>
 
-    <h3>Evaluate an expression</h3>
-    <pre><code>$ jolt -e <span class="syn-str">'(->> (range 10) (filter even?) (map (fn [x] (* x x))) (reduce +))'</span>
-<span class="syn-comment"># 120</span>
-$ jolt -e <span class="syn-str">'(/ 1 2)'</span>
-<span class="syn-comment"># 1/2</span></code></pre>
+    <div class="tabs" data-tabs>
+      <div class="tablist" role="tablist" aria-label="Install method">
+        <button type="button" role="tab" id="tab-brew" aria-controls="panel-brew" aria-selected="true">Homebrew</button>
+        <button type="button" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="false" tabindex="-1">Install script</button>
+        <button type="button" role="tab" id="tab-source" aria-controls="panel-source" aria-selected="false" tabindex="-1">From source</button>
+      </div>
+      <div role="tabpanel" id="panel-brew" aria-labelledby="tab-brew">
+        <pre><code>brew install jolt-lang/jolt/jolt
+jolt -e <span class="syn-str">'(+ 1 2)'</span>   <span class="syn-comment"># => 3</span></code></pre>
+      </div>
+      <div role="tabpanel" id="panel-script" aria-labelledby="tab-script" hidden>
+        <pre><code><span class="syn-comment"># Linux and macOS</span>
+curl -sL https://raw.githubusercontent.com/jolt-lang/jolt/main/install | bash
+jolt -e <span class="syn-str">'(+ 1 2)'</span>   <span class="syn-comment"># => 3</span></code></pre>
+      </div>
+      <div role="tabpanel" id="panel-source" aria-labelledby="tab-source" hidden>
+        <pre><code>git clone --recurse-submodules https://github.com/jolt-lang/jolt.git
+<span class="syn-kw">cd</span> jolt
+make seed   <span class="syn-comment"># builds the patched Chez Scheme and the bootstrap seed, once</span>
+bin/jolt -e <span class="syn-str">'(+ 1 2)'</span>   <span class="syn-comment"># => 3</span></code></pre>
+      </div>
+    </div>
 
-    <h3>Run a project</h3>
-    <pre><code>jolt run -m myapp.core   <span class="syn-comment"># resolve deps.edn, then run -main</span>
-jolt -M:test [args]      <span class="syn-comment"># run an alias's :main-opts</span>
-jolt path                <span class="syn-comment"># print the resolved source roots</span></code></pre>
+    <h3>Commands</h3>
+    <dl class="commands">
+      <dt><code>jolt</code></dt><dd>Start a REPL</dd>
+      <dt><code>jolt -e '(+ 1 2)'</code></dt><dd>Evaluate an expression and print the result</dd>
+      <dt><code>jolt run app.clj</code></dt><dd>Run a Clojure file</dd>
+      <dt><code>jolt run -m myapp.core</code></dt><dd>Resolve <code>deps.edn</code>, load the namespace, call <code>-main</code></dd>
+      <dt><code>jolt -M:test</code></dt><dd>Run an alias's <code>:main-opts</code></dd>
+      <dt><code>jolt path</code></dt><dd>Print the resolved source roots</dd>
+      <dt><code>jolt build -m myapp.core -o myapp</code></dt><dd>Compile a standalone executable</dd>
+    </dl>
 
-    <h3>Compile a standalone binary</h3>
-    <pre><code>jolt build -m myapp.core -o myapp   <span class="syn-comment"># single self-contained executable</span>
-./myapp arg1 arg2                        <span class="syn-comment"># runs anywhere; args reach -main</span>
-<span class="syn-comment"># --opt for the optimized build, --dev for an unoptimized one</span></code></pre>
-
-    <h3>Bind a C library</h3>
-    <pre><code>(require '[jolt.ffi :as ffi])
-(ffi/load-library <span class="syn-str">"libsqlite3.dylib"</span>)  <span class="syn-comment">; or declare :jolt/native in deps.edn</span>
-
-(ffi/defcfn sqlite3-libversion <span class="syn-str">"sqlite3_libversion"</span> [] :string)
-(sqlite3-libversion)             <span class="syn-comment">; => "3.51.0"</span></code></pre>
-    <p style="margin-top:12px;">Any C library binds the same way: the <a href="/docs/native-interop.html">native interop guide</a> covers types, memory, structs, and static linking.</p>
-
-    <h3>nREPL</h3>
-    <pre><code>jolt --nrepl-server      <span class="syn-comment"># auto-resolves deps.edn, writes .nrepl-port</span>
-<span class="syn-comment"># connect CIDER / Calva / Cursive via the .nrepl-port file, then</span>
-<span class="syn-comment"># redefine a var and the next call sees it; no restart</span></code></pre>
-    <p style="margin-top:12px;">Develop against a live process: see <a href="/docs/repl-driven-development.html">REPL-Driven Development</a>.</p>
-
-    <p class="cta">Read the <a href="/docs/getting-started.html">documentation</a> for installation, writing libraries, and C interop.</p>
+    <p class="cta">The <a href="/docs/getting-started.html">getting started guide</a> covers projects, dependencies and editor setup.</p>
   </div>
 </section>
 
 <section id="differences" class="surface">
   <div class="inner">
     <h2>Differences from Clojure</h2>
-    <p style="margin-bottom:16px;">Jolt targets Clojure semantics but runs on Scheme, not the JVM. Most portable Clojure runs unchanged: persistent collections, the numeric tower, lazy seqs, transducers, multimethods, protocols/records, atoms, <code>future</code>/<code>agent</code>/<code>pmap</code>, <code>core.async</code>, runtime <code>eval</code>, and the full reader all behave as on the JVM. The genuine divergences:</p>
+    <p>Jolt follows Clojure's semantics, including the numeric tower, so most
+      portable Clojure runs unchanged. These are the places it differs.</p>
     <table class="diff-table">
       <thead>
-        <tr><th>Aspect</th><th>Difference</th></tr>
+        <tr><th>Area</th><th>Difference</th></tr>
       </thead>
       <tbody>
-        <tr><td>Java interop</td><td>No JVM, so no general Java interop, reflection, or <code>gen-class</code>/<code>proxy</code>; a native C <a href="/docs/native-interop.html">FFI</a> takes its place, plus a shimmed subset of <code>java.*</code></td></tr>
-        <tr><td>BigDecimal</td><td>Not available (<code>decimal?</code> is always false); the rest of the numeric tower matches</td></tr>
-        <tr><td>Regex</td><td>Compiled by <a href="https://github.com/ashinn/irregex" target="_blank" rel="noopener">irregex</a>, not <code>java.util.regex</code>; common patterns work, some Java-specific features differ</td></tr>
+        <tr><td>Java interop</td><td>No JVM, so no general Java interop, reflection, or <code>gen-class</code>/<code>proxy</code>. A native C <a href="/docs/native-interop.html">FFI</a> takes its place, plus a shimmed subset of <code>java.*</code>.</td></tr>
+        <tr><td>BigDecimal</td><td>Not available, and <code>decimal?</code> always returns false. The rest of the numeric tower matches.</td></tr>
+        <tr><td>Regex</td><td>Compiled by <a href="https://github.com/ashinn/irregex" target="_blank" rel="noopener">irregex</a> instead of <code>java.util.regex</code>. Common patterns work; some Java-specific features differ.</td></tr>
       </tbody>
     </table>
+    <p class="cta">The <a href="/docs/differences.html">full list of differences</a> goes into more detail.</p>
   </div>
 </section>
 {% endblock %}
 
 {% block page-scripts %}
 {% script "/js/repl.js" %}
+{% script "/js/home.js" %}
 {% endblock %}

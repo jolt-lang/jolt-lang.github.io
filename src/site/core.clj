@@ -22,7 +22,10 @@
 (defn render-page [[url template params]]
   (let [path (str output-dir url)]
     (io/make-parents path)
-    (spit path (parser/render-file (str template) (assoc params :page template)))))
+    (spit path (parser/render-file (str template)
+                                   (assoc params
+                                          :page template
+                                          :canonical (string/replace url #"index\.html$" ""))))))
 
 (defn translated-topics [docs]
   (mapv
