@@ -14,7 +14,7 @@
   --border:  #21262d;
   --border-strong: #30363d;
   --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace;
-  --nav-h:   56px;
+  --nav-h:   64px;
 }
 
 html { scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h) + 24px); }
@@ -34,34 +34,41 @@ a { color: var(--orange); }
 /* ── Nav ─────────────────────────────────────────────────────────────────── */
 .site-nav {
   position: fixed; top: 0; left: 0; right: 0; z-index: 50;
-  backdrop-filter: blur(12px);
-  background: rgba(10,10,18,0.85);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 .site-nav .inner {
   max-width: 1100px; margin: 0 auto;
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; gap: 24px;
   padding: 0 24px; height: var(--nav-h);
 }
-.site-nav .brand { display: inline-flex; align-items: center; text-decoration: none; }
-.site-nav .brand-logo {
-  height: 36px; width: auto;
+.site-nav .brand {
+  display: inline-flex; align-items: center; gap: 10px;
+  color: var(--text); text-decoration: none;
 }
-.site-nav .nav-cta { padding: 7px 16px; font-size: 0.85rem; border-radius: 8px; white-space: nowrap; }
-.site-nav .links { display: flex; flex-wrap: wrap; gap: 10px 26px; list-style: none; align-items: center; }
+.site-nav .brand-logo { height: 30px; width: auto; display: block; }
+.site-nav .brand-name {
+  font-size: 1.6rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1;
+  /* optically centre the x-height on the bolt */
+  margin-top: -3px;
+}
+.site-nav .links {
+  flex: 1; display: flex; justify-content: center; flex-wrap: wrap;
+  gap: 8px 34px; list-style: none; align-items: center;
+}
 .site-nav .links a {
-  color: var(--muted); text-decoration: none; font-size: 0.92rem; font-weight: 500;
-  padding: 6px 2px; position: relative; transition: color .15s; white-space: nowrap;
+  color: var(--text); text-decoration: none; font-size: 0.95rem;
+  padding: 6px 0; transition: color .15s; white-space: nowrap;
 }
-.site-nav .links a::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
-  background: var(--orange); transform: scaleX(0); transform-origin: left; transition: transform .15s;
+.site-nav .links a:hover { color: var(--orange); }
+.site-nav .links li.selected a { color: var(--orange); }
+.site-nav .nav-cta {
+  color: var(--text); text-decoration: none; font-size: 0.95rem;
+  white-space: nowrap; transition: color .15s;
 }
-.site-nav .links a:hover { color: var(--text); }
-.site-nav .links a:hover::after { transform: scaleX(1); }
-.site-nav .links li.selected a { color: var(--text); }
-.site-nav .links li.selected a::after { transform: scaleX(1); }
-.site-nav .inner > .nav-search { margin-left: 18px; }
+.site-nav .nav-cta span { display: inline-block; margin-left: 4px; transition: transform .15s; }
+.site-nav .nav-cta:hover { color: var(--orange); }
+.site-nav .nav-cta:hover span { transform: translateX(3px); }
 
 /* ── Search ──────────────────────────────────────────────────────────────── */
 .nav-search { position: relative; display: flex; align-items: center; }
@@ -421,13 +428,13 @@ footer a:hover { text-decoration: underline; }
   .repl-out-pane { height: 240px; }
 }
 @media (max-width: 760px) {
-  :root { --nav-h: 92px; }
+  :root { --nav-h: 96px; }
   .site-nav .nav-cta { display: none; }
   .site-nav .inner {
     flex-wrap: wrap; align-content: center; row-gap: 4px;
     height: auto; min-height: var(--nav-h); padding: 0 16px;
   }
-  .site-nav .inner > .nav-search { order: 1; margin-left: 12px; }
+  .site-nav .inner > .nav-search { order: 1; margin-left: auto; }
   .site-nav .links { order: 2; flex-basis: 100%; justify-content: center; gap: 2px 16px; }
   .docs-layout { grid-template-columns: 1fr; gap: 24px; }
   .docs-sidebar { position: static; border-bottom: 1px solid var(--border); padding-bottom: 16px; max-height: none; overflow-y: visible; }

@@ -16,7 +16,8 @@
     <nav class="site-nav">
       <div class="inner">
         <a href="/" class="brand" aria-label="Jolt home">
-          <img src="/img/jolt.svg" alt="Jolt logo" class="brand-logo">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
         </a>
         <ul class="links">
           <li {% ifequal nav "home" %}class="selected"{% endifequal %}><a href="/">Home</a></li>
@@ -37,7 +38,7 @@
             <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
           </div>
         </div>
-        <a class="btn btn-primary nav-cta" href="/docs/getting-started.html">Get started</a>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
       </div>
     </nav>
 
