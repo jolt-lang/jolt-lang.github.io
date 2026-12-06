@@ -68,7 +68,8 @@ with a blank line.
 (java.nio.file.Files/readString (.getPath fs "/migrations/001 init.sql" (make-array String 0)))
 ```
 
-The file system is read-only and has one root, `/`. Its paths follow the zip file system:
+The file system is read-only and has one root, `/`. A zip or jar file on disk opens as a separate, writable
+file system (see the zip filesystem under [Host Interop](host-interop.html#strings%2C_collections%2C_i%2Fo)). Its paths follow the zip file system:
 `/` separates, `\` is an ordinary character, and `toUri` answers `jar:file:jolt-embedded-resources.jar!/...` with the characters
 a URI cannot hold escaped; `Path/of` reads such a URI back.
 

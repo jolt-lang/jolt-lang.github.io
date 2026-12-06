@@ -63,6 +63,19 @@ are accepted but no-ops.
 - **`StringBuilder`**: `append` `toString` `length` `charAt` `setLength`.
 - **`java.util.StringJoiner`**: `add`, `toString`, `length`, `setEmptyValue` and `merge`, with the JDK's answers for nil
   parts, empty values and merging.
+- **`java.util.Scanner`**: over a String, an `InputStream` (`System/in`), a `Reader` (`*in*` included), a `File` or a `Path`,
+  with an optional charset. `next`/`hasNext` with or without a pattern, `nextLine`, `nextInt`/`Long`/`Short`/`Byte`/`BigInteger`
+  with a radix, `nextDouble`, `nextFloat`, `nextBigDecimal`, `nextBoolean`, `useDelimiter`, `useRadix`, `findInLine`, `skip`,
+  `match`, `tokens` and `close`. Numbers follow the JDK's US-locale grammar (a sign, `,` grouping), and a token of the wrong
+  shape throws `InputMismatchException` and stays unconsumed. Over a stream it reads only as far as the next token or line
+  needs, so a loop over stdin answers each line as it arrives.
+
+```clojure
+(let [s (java.util.Scanner. "12 apples 3.5")]
+  [(.nextInt s) (.next s) (.nextDouble s) (.hasNext s)])
+;; => [12 "apples" 3.5 false]
+```
+
 - **`java.util.Arrays`**: besides `sort`, `fill`, `copyOf` and the rest, `compare`, `compareUnsigned` and `mismatch`, with
   their range forms (`(Arrays/compareUnsigned a aFrom aTo b bFrom bTo)`). `compare` orders elements as the element type's
   own compare does (`Double.compare` puts NaN last and -0.0 before 0.0), then by length, with a null array first.
@@ -126,6 +139,32 @@ are accepted but no-ops.
   `unix`, `dos` (Linux, read through Samba's `user.DOSATTRIB`) and `user` on Linux; `basic`, `owner`, `posix`, `unix` and
   `user` on macOS; `basic`, `owner`, `dos`, `acl` and `user` on Windows. `user` is extended attributes on Linux and macOS
   and alternate data streams on Windows. `Files/createSymbolicLink` and the link readers work on Windows too.
+- **The zip filesystem**: `FileSystems/newFileSystem` on a zip or jar file's `Path`, or on its `jar:file:` URI, opens the
+  archive as a `FileSystem`; `{"create" "true"}` as the env map makes a new archive. The `Files` operations work on its
+  paths: read, write, streams, byte channels, create, copy, move, delete, `list`, `walk`, and attributes through the
+  `basic` and `zip` views (`zip:crc`, `zip:method`, `zip:compressedSize`, …). Directory listings come out in the JDK's
+  order. Changes are kept in memory and the archive is rewritten when the filesystem closes. This is the writable
+  filesystem over an archive on disk; the resources baked into a built binary are a separate, read-only one (see
+  [Embedded Resources](embedded-resources.html#the_jar_file_system)).
+
+```clojure
+(import '[java.nio.file FileSystems Files Path OpenOption])
+
+(let [zip (Path/of "demo.zip" (make-array String 0))]
+  (with-open [fs (FileSystems/newFileSystem zip {"create" "true"})]
+    (Files/writeString (.getPath fs "/app.edn" (make-array String 0)) "{:port 8080}"
+                       (make-array OpenOption 0)))
+  (with-open [fs (FileSystems/newFileSystem zip {})]
+    (Files/readString (.getPath fs "/app.edn" (make-array String 0)))))
+;; => "{:port 8080}"
+```
+
+- **`WatchService`**: `FileSystem.newWatchService`, `Path.register`, `WatchKey`, `WatchEvent`, `StandardWatchEventKinds` and
+  `com.sun.nio.file.SensitivityWatchEventModifier`. It works as the JDK's `PollingWatchService` (the one the JDK uses on
+  macOS) on every platform: each registered directory is listed every 2 seconds, or every 10 or 30 with the `MEDIUM` or
+  `LOW` modifier, and compared with the previous listing by name and modification time. Events coalesce as the JDK's
+  do, and past 512 pending events they collapse into one `OVERFLOW`. `take` and `poll` end on an interrupt or when the
+  service is closed.
 - **`java.nio.channels.FileChannel`**: `FileChannel/open` takes the JDK's open options and validates them in the JDK's
   order (`READ` with `APPEND` is an `IllegalArgumentException`), including `DELETE_ON_CLOSE`, `NOFOLLOW_LINKS` and
   `SYNC`/`DSYNC`. `lock` and `tryLock` take POSIX record locks (`fcntl`) on Linux and macOS and `LockFileEx` on Windows,
@@ -134,7 +173,10 @@ are accepted but no-ops.
   another thread ends it with `AsynchronousCloseException`, as on the JVM. Overlapping locks within one process raise
   `OverlappingFileLockException`. A channel reads and writes a `ByteBuffer` (with or without a position), and has
   `position`, `size`, `truncate`, `force`, `transferTo` and `transferFrom`; the open mode is checked
-  (`NonReadableChannelException` / `NonWritableChannelException`). `Files/newByteChannel` answers the same channel. An
+  (`NonReadableChannelException` / `NonWritableChannelException`). `map` takes `READ_ONLY`, `READ_WRITE` and `PRIVATE`
+  and maps the file with `mmap` (`MapViewOfFile` on Windows); the `MappedByteBuffer` has `force`, `load` and `isLoaded`.
+  A `READ_WRITE` map past the end extends the file, the argument checks and messages are the JDK's, and a mapping is
+  unmapped once no buffer over it is left, so mapping in a loop does not run out of address space. `Files/newByteChannel` answers the same channel. An
   interrupt pending when a call starts, or arriving while a read or write waits on a FIFO or socket, closes the channel
   and throws `ClosedByInterruptException`, a virtual thread's included; blocked reads on a terminal or other device, and
   on Windows, are not interruptible.
