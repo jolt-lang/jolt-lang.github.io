@@ -139,10 +139,11 @@ brew install jolt-lang/jolt/jolt
 curl -sL https://raw.githubusercontent.com/jolt-lang/jolt/main/install | bash
 
 jolt -e <span class="syn-str">'(+ 1 2)'</span>        <span class="syn-comment"># => 3</span></code></pre>
-    <p>Or run from a clone (needs <a href="https://cisco.github.io/ChezScheme/">Chez Scheme</a>); the bootstrap seed is checked in, so there is no build step:</p>
+    <p>Or run from a clone: <code>make seed</code> builds the patched <a href="https://cisco.github.io/ChezScheme/">Chez Scheme</a> and the bootstrap seed, once:</p>
     <pre><code>git clone --recurse-submodules https://github.com/jolt-lang/jolt.git
 <span class="syn-kw">cd</span> jolt
-jolt -e <span class="syn-str">'(+ 1 2)'</span>        <span class="syn-comment"># => 3</span></code></pre>
+make seed
+bin/jolt -e <span class="syn-str">'(+ 1 2)'</span>        <span class="syn-comment"># => 3</span></code></pre>
   </div>
 </section>
 

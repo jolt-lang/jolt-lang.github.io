@@ -37,12 +37,14 @@ jolt -e '(+ 1 2)'        # => 3
 
 ### From source
 
-Jolt also runs straight from a clone with no build step; the bootstrap seed is checked in. This path
-needs [Chez Scheme](https://cisco.github.io/ChezScheme/), invoked as `chez`:
+Jolt also runs straight from a clone. `make seed` builds the patched
+[Chez Scheme](https://cisco.github.io/ChezScheme/) jolt runs on and mints the bootstrap seed from a pinned
+stage0 seed, once:
 
 ```bash
 git clone --recurse-submodules https://github.com/jolt-lang/jolt.git
 cd jolt
+make seed
 bin/jolt -e '(+ 1 2)'        # => 3
 ```
 
