@@ -223,6 +223,9 @@ than unloaded first. Running code keeps the same vars, so a loop calling `core/s
 definition on its next pass. `defonce` state survives. A definition you delete from the file stays
 defined until the program restarts.
 
+[Watch-Driven Development](/docs/watch-driven-development.html) covers working this way without a
+REPL, and how to structure a program so each reload restarts it cleanly.
+
 ## Middleware
 
 The core server is intentionally small. A library can add the heavier nREPL ops as middleware (a

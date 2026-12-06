@@ -33,6 +33,7 @@ Read the Differences page before assuming a JVM behaviour holds.
 
 - [Building & Running](https://jolt-lang.github.io/docs/building-and-deps.html): `deps.edn` projects, AOT compilation to a native binary, typed arithmetic and inference.
 - [REPL-Driven Development](https://jolt-lang.github.io/docs/repl-driven-development.html): the nREPL server and editor setup (CIDER, Calva, Cursive).
+- [Watch-Driven Development](https://jolt-lang.github.io/docs/watch-driven-development.html): `jolt watch`, reloading a running program on save, and structuring it as an Integrant system that restarts on each reload.
 - [Writing Libraries](https://jolt-lang.github.io/docs/writing-libraries.html): publishing a jolt library, the `.jolt`/`.cljc` extension rules.
 - [Testing](https://jolt-lang.github.io/docs/testing.html): `clojure.test` on jolt and how the conformance corpus works.
 - [Host Interop](https://jolt-lang.github.io/docs/host-interop.html): which `java.*` classes are shimmed, and how to register your own host classes.
