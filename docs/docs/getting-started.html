@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
     <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
-    <meta name="canonical" content="https://jolt-lang.github.io">
+    <link rel="canonical" href="https://jolt-lang.net/docs/getting-started.html">
     <title>Getting Started: Jolt</title>
     <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
     <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
@@ -16,12 +16,13 @@
     <nav class="site-nav">
       <div class="inner">
         <a href="/" class="brand" aria-label="Jolt home">
-          <img src="/img/jolt.svg" alt="Jolt logo" class="brand-logo">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
         </a>
         <ul class="links">
           <li ><a href="/">Home</a></li>
           <li class="selected"><a href="/docs/getting-started.html">Docs</a></li>
-          <li ><a href="/docs/get-involved.html">Get Involved</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
           <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
         </ul>
         <div class="nav-search" id="nav-search">
@@ -37,7 +38,7 @@
             <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
           </div>
         </div>
-        <a class="btn btn-primary nav-cta" href="/docs/getting-started.html">Get Started</a>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
       </div>
     </nav>
 
@@ -250,8 +251,8 @@
     </nav>
     
     <div id="content">
-      <p>Jolt is a Clojure implementation that runs on <a href='https://cisco.github.io/ChezScheme/'>Chez Scheme</a>. It reads Clojure source, analyzes it to a host-neutral IR, emits Scheme, and runs it on Chez. The compiler is self-hosted (written in Clojure and compiling itself) and ships a Clojure-compatible standard library.</p><h2 id="requirements">Requirements</h2><p>The prebuilt binaries need only the base system libraries: <strong>Linux x86_64</strong> requires glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+, RHEL 9+; the installer verifies the binary runs and reports the exact glibc mismatch if not); <strong>macOS arm64</strong> requires macOS 14+. Anything else (Intel Mac, musl/Alpine, older glibc) builds from source; see <a href='#from_source'>From source</a>.</p><h2 id="install">Install</h2><p><strong>If you are using an Intel Mac, musl/Alpine, or an older glibc, the prebuilt binaries below are not supported. Follow the <a href='#from_source'>From source</a> instructions instead.</strong></p><p>The quickest way is the prebuilt <code>jolt</code> binary (Linux and macOS). It bundles the runtime, compiler, and standard library, so there is no JVM, no Chez, and nothing else to install.</p><p>With Homebrew:</p><pre><code class="bash">brew install jolt-lang/jolt/jolt
-</code></pre><p>Or with the install script (it installs to <code>&#126;/.local/bin</code>, or <code>/usr/local/bin</code> when run as root; <code>PREFIX=&lt;dir&gt;</code> puts the binary in <code>&lt;dir&gt;/bin</code>, and <code>--dir &lt;dir&gt;</code> / <code>--version &lt;version&gt;</code> override everything):</p><pre><code class="bash">curl -sL https://raw.githubusercontent.com/jolt-lang/jolt/main/install | bash
+      <p>Jolt is a Clojure implementation that runs on <a href='https://cisco.github.io/ChezScheme/'>Chez Scheme</a>. It reads Clojure source, analyzes it to a host-neutral IR, emits Scheme, and runs it on Chez. The compiler is self-hosted (written in Clojure and compiling itself) and ships a Clojure-compatible standard library.</p><h2 id="requirements">Requirements</h2><p>Prebuilt binaries ship for <strong>Linux x86<i>64 and aarch64</strong>, <strong>macOS arm64 and x86</i>64</strong>, <strong>Windows x86_64</strong> and **Android aarch64** (Termux). They need only the base system libraries. The Linux binaries are built in manylinux2014, so they run on glibc 2.17 or newer (CentOS 7+, Ubuntu 14.04+, Debian 8+, Amazon Linux 2+); the installer checks that the binary runs and reports the glibc it needs if not. The macOS binaries need macOS 11 or newer. Anything else (musl/Alpine, other architectures) builds from source; see <a href='#from_source'>From source</a>.</p><h2 id="install">Install</h2><p><strong>On musl/Alpine or an architecture not listed above there is no prebuilt binary. Follow the <a href='#from_source'>From source</a> instructions instead.</strong></p><p>The quickest way is the prebuilt <code>jolt</code> binary. It bundles the runtime, compiler, and standard library, so there is no JVM, no Chez, and nothing else to install.</p><p>With Homebrew:</p><pre><code class="bash">brew install jolt-lang/jolt/jolt
+</code></pre><p>Or with the install script, which picks the release archive for the machine it runs on (<code>jolt-&lt;version&gt;-&lt;arch&gt;-&lt;os&gt;.tar.gz</code>, for example <code>jolt-v0.8.34-aarch64-linux.tar.gz</code> on arm64 Linux). It installs to <code>&#126;/.local/bin</code>, or <code>/usr/local/bin</code> when run as root; <code>PREFIX=&lt;dir&gt;</code> puts the binary in <code>&lt;dir&gt;/bin</code>, and <code>--dir &lt;dir&gt;</code> / <code>--version &lt;version&gt;</code> override everything:</p><pre><code class="bash">curl -sL https://raw.githubusercontent.com/jolt-lang/jolt/main/install | bash
 </code></pre><p>Then:</p><pre><code class="bash">jolt -e '&#40;+ 1 2&#41;'        # =&gt; 3
 </code></pre><h3 id="from_source">From source</h3><p>Jolt also runs straight from a clone. <code>make seed</code> builds the patched <a href='https://cisco.github.io/ChezScheme/'>Chez Scheme</a> jolt runs on and mints the bootstrap seed from a pinned stage0 seed, once:</p><pre><code class="bash">git clone --recurse-submodules https://github.com/jolt-lang/jolt.git
 cd jolt
