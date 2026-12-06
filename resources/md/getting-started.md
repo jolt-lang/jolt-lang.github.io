@@ -4,16 +4,17 @@ and compiling itself) and ships a Clojure-compatible standard library.
 
 ## Requirements
 
-The prebuilt binaries need only the base system libraries: **Linux x86_64** requires glibc 2.35 or newer
-(Ubuntu 22.04+, Debian 12+, RHEL 9+; the installer verifies the binary runs and reports the exact
-glibc mismatch if not); **macOS arm64** requires macOS 14+. Anything else (Intel Mac, musl/Alpine, older
-glibc) builds from source; see [From source](#from_source).
+Prebuilt binaries ship for **Linux x86_64 and aarch64**, **macOS arm64 and x86_64**, **Windows x86_64** and **Android
+aarch64** (Termux). They need only the base system libraries. The Linux binaries are built in manylinux2014, so they
+run on glibc 2.17 or newer (CentOS 7+, Ubuntu 14.04+, Debian 8+, Amazon Linux 2+); the installer checks that the binary
+runs and reports the glibc it needs if not. The macOS binaries need macOS 11 or newer. Anything else (musl/Alpine, other
+architectures) builds from source; see [From source](#from_source).
 
 ## Install
 
-**If you are using an Intel Mac, musl/Alpine, or an older glibc, the prebuilt binaries below are not supported. Follow the [From source](#from_source) instructions instead.**
+**On musl/Alpine or an architecture not listed above there is no prebuilt binary. Follow the [From source](#from_source) instructions instead.**
 
-The quickest way is the prebuilt `jolt` binary (Linux and macOS). It bundles the runtime, compiler,
+The quickest way is the prebuilt `jolt` binary. It bundles the runtime, compiler,
 and standard library, so there is no JVM, no Chez, and nothing else to install.
 
 With Homebrew:
@@ -22,8 +23,9 @@ With Homebrew:
 brew install jolt-lang/jolt/jolt
 ```
 
-Or with the install script (it installs to `~/.local/bin`, or `/usr/local/bin` when run as root; `PREFIX=<dir>` puts the
-binary in `<dir>/bin`, and `--dir <dir>` / `--version <version>` override everything):
+Or with the install script, which picks the release archive for the machine it runs on (`jolt-<version>-<arch>-<os>.tar.gz`,
+for example `jolt-v0.8.34-aarch64-linux.tar.gz` on arm64 Linux). It installs to `~/.local/bin`, or `/usr/local/bin` when run as root; `PREFIX=<dir>` puts the
+binary in `<dir>/bin`, and `--dir <dir>` / `--version <version>` override everything:
 
 ```bash
 curl -sL https://raw.githubusercontent.com/jolt-lang/jolt/main/install | bash
