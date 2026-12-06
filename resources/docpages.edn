@@ -8,6 +8,7 @@
   ["building-and-deps.md"          "Building & Running"                "topic"]
   ["embedded-resources.md"         "Embedded Resources"                "topic"]
   ["repl-driven-development.md"    "REPL-Driven Development"           "topic"]
+  ["watch-driven-development.md"   "Watch-Driven Development"          "topic"]
   ["writing-libraries.md"          "Writing Libraries"                 "topic"]
   ["testing.md"                    "Testing"                           "topic"]
   ["host-interop.md"               "Host Interop"                      "topic"]
