@@ -5,7 +5,7 @@
  * source strings onto joltQueue; a Scheme green thread inside the bundle
  * polls it and calls joltOut with results. JS never calls into Scheme.
  *
- * The bundle is large (~28 MB raw, ~3 MB gzipped) and booting it takes
+ * The bundle is large (~39 MB raw, ~5.7 MB gzipped) and booting it takes
  * seconds of uninterrupted work, so it runs in a worker (see repl-worker.js)
  * and the two globals above become postMessage in each direction. Until it's
  * ready the terminal shows the static example.

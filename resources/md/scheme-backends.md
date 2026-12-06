@@ -88,16 +88,31 @@ or mechanical:
 ### Choosing how much of the language to build
 
 A backend that exists to be small needs a way to say what it leaves out. `host/gambit/profiles.ss` names optional
-**feature groups** (regex, the compiler, `clojure.core` itself) and profiles built from them; a generator writes the
-boot file for a profile on Chez, because Gambit resolves its includes at expansion time and the
-choice cannot be made at runtime.
+**feature groups** and the profiles built from them. A generator writes the boot file for a profile on Chez, because
+Gambit resolves its includes at expansion time and the choice cannot be made at runtime.
+
+A group is either a set of host files (regex, the JSON parser, the `java.nio` buffers) or a part of the minted seed:
+whole namespaces such as `clojure.pprint`, the docstring calls for core vars, or a list of vars the profile never
+calls. For the last kind the generator follows the seed's var references and drops every definition that only those
+vars reach, which is how the `browser` profile sheds the compiler's optimizing passes and its success-type check.
 
 ```bash
-make gambitweb PROFILE=repl    # clojure.core + compiler, no regex
+make gambitweb PROFILE=browser   # clojure.core, the compiler and regex
+make gambitweb PROFILE=repl      # everything but regex
+make gambitweb                   # full
 ```
 
-Excluding a group leaves its files out **and binds every name it owned to a raise that names the group**, derived by scanning the excluded files rather than
-from a hand-kept list, so the error surface cannot drift from the code:
+| Profile | Keeps | Bundle (raw / gzipped) |
+| --- | --- | --- |
+| `full` | everything | 48 MB / 7.0 MB |
+| `browser` | `clojure.core`, the compiler, regex | 39 MB / 5.7 MB |
+
+The REPL on the home page is the `browser` profile. Gambit's own runtime is about 6 MB of either bundle and no
+profile changes it.
+
+Excluding a group never leaves a bare unbound name behind. A host file's names are bound to a raise that names the
+group, derived by scanning the excluded files rather than from a hand-kept list, so the error surface cannot drift
+from the code:
 
 ```
 user=> (re-seq #"[a-z]+" "ab cd")
@@ -105,14 +120,13 @@ java.lang.UnsupportedOperationException: jolt-re-pattern is not in this build:
 the regex feature group was excluded
 ```
 
-A predicate over a type the build cannot hold answers `false` instead of raising; a value is not a
-regex, while anything that would produce or consume that type raises. This is the same rule the
-capability tiers follow one level down, and it is why a reduced build is diagnosable rather than
-mysterious.
+A dropped namespace is simply absent (`No such namespace: clojure.pprint`), and a dropped compiler var raises with
+its group named if anything does call it. A predicate over a type the build cannot hold answers `false` instead of
+raising: a value is not a regex, while anything that would produce or consume one raises. This is the same rule the
+capability tiers follow one level down.
 
-The measured cost of each group is in the repo's README. The short version: the Gambit runtime plus
-jolt's kernel is about two thirds of the bundle and cannot be dropped, so profiles trade features
-for the remaining third.
+Leaving out the success-type check changes one thing a user can see: a call that can never succeed, such as
+`(inc "a")`, fails when it runs with a `ClassCastException` instead of failing to compile.
 
 ### Limitations of the Gambit backend
 
@@ -120,7 +134,10 @@ for the remaining third.
   the porting seam and to run in the browser.
 - **No FFI, AOT, or images**: those tiers raise. `jolt build` standalone binaries are Chez-only.
 - **Single-threaded boot.** Gambit satisfies the threads contract (its parameters fork-inherit), but the demo boot
-  stubs the concurrency tier: `future`/`agent`/`promise` raise.
+  stubs the concurrency tier: `future`/`agent`/`promise` raise. `delay` works, forced on the one thread.
+- **No arrays.** `int-array`, `to-array` and the rest raise; `java/natives-array.ss` is not part of the boot.
+- **No source loading.** `require` and `use` work for namespaces already in the bundle and set up aliases and
+  refers; anything else cannot be loaded.
 - **Checked ops only**: no unsafe fast paths, and on the JavaScript target all fixnum ops are generic (JS fixnums
   are ~30 bits; 32-bit hash values overflow them).
 - **Interpretation-speed eval.** The browser REPL compiles each form and evaluates it through Gambit's interpreter; fine
