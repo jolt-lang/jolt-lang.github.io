@@ -484,10 +484,12 @@ jolt                       # no arguments starts a REPL, like bb or clj
 jolt repl                  # the same, explicitly
 jolt nrepl-server [port]   # an nREPL server (default port 7888)
                            # [--no-port-file | --port-file PATH]
+jolt watch -m NS           # run NS's -main, reloading what you edit
 ```
 
 `nrepl-server` writes a `.nrepl-port` file and auto-resolves a `deps.edn` in the directory, so the server starts
-with your app and its dependencies loaded. Connect CIDER, Calva, or Cursive to the port. See [REPL-Driven Development](/docs/repl-driven-development.html)
+with your app and its dependencies loaded. Connect CIDER, Calva, or Cursive to the port. `watch` runs a program, a file, or with neither a
+REPL, and reloads each namespace whose file changes. See [REPL-Driven Development](/docs/repl-driven-development.html)
 for the full workflow.
 
 ## Dependencies

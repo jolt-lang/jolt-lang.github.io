@@ -201,6 +201,28 @@ the removed ones are gone. `defonce` state survives, and so do vars marked `^:jo
 ;; => {:unloaded [app.core app.db], :loaded [app.db app.core]}
 ```
 
+## Reloading on save
+
+`jolt watch` runs a program and reloads each project namespace whose file changes while it runs,
+along with the namespaces that depend on it:
+
+```bash
+jolt watch -m myapp.main          # run myapp.main's -main
+jolt watch scripts/job.clj        # run a file
+jolt watch                        # a REPL
+jolt watch --interval 200 -m myapp.main
+```
+
+It checks the files every 500 ms, or every `--interval` milliseconds. It watches the project's own
+source dirs, not dependencies fetched into the cache. Each reload is reported on stderr. An edit that
+doesn't load is reported once, and the program keeps running the code it had. Save a fix and it
+loads.
+
+The namespaces are reloaded with [`jolt.reload`](/docs/api/reload.html), on top of themselves rather
+than unloaded first. Running code keeps the same vars, so a loop calling `core/step` calls the new
+definition on its next pass. `defonce` state survives. A definition you delete from the file stays
+defined until the program restarts.
+
 ## Middleware
 
 The core server is intentionally small. A library can add the heavier nREPL ops as middleware (a
