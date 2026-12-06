@@ -8,21 +8,26 @@ How to run Jolt from source and how to pull Clojure libraries into a project.
 git clone https://github.com/jolt-lang/jolt.git
 cd jolt
 git submodule update --init   # vendor/sci (used by the SCI bootstrap tests)
+make seed                     # once: patched Chez + the bootstrap seed
 bin/jolt -e '(println "hello")'
 ```
 
-There is **no build step**. `bin/jolt` (`host/chez/cli.ss`) loads the checked-in bootstrap seed (`host/chez/seed/{prelude,image}.ss`) plus the spine and
-compiles+evals on Chez (read → analyze → IR → emit → eval), so a fresh clone runs immediately. The
+`bin/jolt` (`host/chez/cli.ss`) loads the bootstrap seed (`host/chez/seed/{prelude,image}.ss`) plus the spine and
+compiles+evals on Chez (read → analyze → IR → emit → eval). The seed is generated, not checked in: `make seed`
+fetches the pinned stage0 seed (`host/chez/stage0.lock`, checked against its sha256) and runs
+`host/chez/bootstrap.ss` from it until a pass reproduces its input. The
 whole `.clj` standard library (`clojure.string`/`set`/`walk`/`edn`/`pprint`/…) and `clojure.core` are part of
 the overlay, so they're always available.
 
 `bin/jolt` is both the runtime (REPL, file/expr runner) and the dependency front-end (`deps.edn`
 resolution, see below). A run with no `deps.edn` never touches the resolver.
 
-The bootstrap seed is **checked in**. After changing a seed source (the reader (`host/chez/reader.ss`), the
-analyzer/IR/backend (`jolt-core/jolt/*.clj`), or the `clojure.core` overlay (`jolt-core/clojure/core/*.clj`)) re-mint the seed with `make remint` (it
-iterates `host/chez/bootstrap.ss` to a byte-fixpoint), or `make selfhost` fails. Runtime-only `host/chez/*.ss` shims don't need a
-re-mint.
+After changing a seed source (the reader (`host/chez/reader.ss`), the analyzer/IR/backend
+(`jolt-core/jolt/*.clj`), or the `clojure.core` overlay (`jolt-core/clojure/core/*.clj`)) the seed has to be
+re-minted. Every make target that loads it does that first: `make seed` compares a hash of the seed's inputs
+with `host/chez/seed/.stamp` and re-mints from the current seed when they differ. A direct `bin/jolt` doesn't
+check, so run `make seed` (or `make remint`, which forces it) before trying an edit that way. `make selfhost`
+rebuilds from stage0 and checks that it reaches the same seed.
 
 ## How namespaces are found
 
