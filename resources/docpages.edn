@@ -25,7 +25,7 @@
 
   ["api/deps.md"                   "Dependencies (jolt.deps)"          "api"]
   ["api/infix.md"                  "Infix Notation"                    "api"]
-  ["api/fs.md"                     "File System (babashka.fs)"             "api"]
+  ["api/fs.md"                     "File System (jolt.fs)"                  "api"]
   ["api/process.md"                "Processes (jolt.process)"           "api"]
   ["api/reader.md"                 "Reader Macros & Interpolation"     "api"]
   ["api/image.md"                  "Program Images (jolt.image)"       "api"]
