@@ -203,6 +203,44 @@ not affected.
 (see [native interop](/docs/native-interop.html)). `JOLT_GC_STALL=1` reports after two seconds; `JOLT_GC_STALL=<seconds>` sets the threshold (`1.0` for one
 second). Off by default; the stall itself is the same either way.
 
+**Memory faults**: when the process hits an invalid memory reference (a bad pointer passed to a native
+library, a use of memory a foreign call freed, or a bug in the runtime itself), Jolt writes what it was
+doing to stderr before it raises the error:
+
+```
+jolt: invalid memory reference (SIGSEGV) #1 at address 0x7ab421e850c0, pc 0x4065e714, thread main
+jolt:   after 2399 collections
+jolt:   in Scheme code (its code object is not the closure register's)
+jolt:   from string-hasheq+0x162
+jolt:   from pmap-hash-assoc+0x30c
+jolt:   from jolt-assoc3+0x16f
+...
+```
+
+That is the faulting address and program counter, the thread, how many collections had run, the code
+the program counter was in (or the C library and symbol, for a fault in native code), and up to 40
+frames under it. The error the program sees keeps those frames too, so a caught fault's
+`.getStackTrace`, a `clojure.test` error and the uncaught-exception report show the functions that
+were running. At most three reports are written per process.
+
+**`JOLT_FAULT`**: what a memory fault does. `report` (the default) is the above. `abort` writes the
+report, then lets the signal take its default action, which leaves a core dump with the faulting
+program counter intact where `ulimit -c` allows (open it with gdb). `off` raises the error without a
+report.
+
+**`JOLT_CHECK_HEAP=1`**: run the collector's heap verifier before and after every collection. It checks
+that every pointer lands on a live object and that the write barrier recorded every pointer from an
+older object to a younger one. At the first collection that finds a problem, it prints what it found as
+`!!!` lines and `heap check failed` on stdout, then aborts. So corruption is reported at most one
+collection after it happens, not whenever the program next trips over it. It walks the whole heap
+twice per collection, which makes a program several times slower (about 9x on a small one). Use it to
+chase a fault, not in production.
+
+**`JOLT_GC_POLICY=chez`**: collect on Chez Scheme's own schedule instead of Jolt's collection policy
+(described under [Memory](#memory)). There is no heap ceiling under it, so `JOLT_MAX_HEAP` is not
+enforced, and `JOLT_GC_LOG` prints nothing. If a fault goes away with it, the policy, or a collector path
+only the policy exercises, is involved; if not, look elsewhere.
+
 ## Memory
 
 Jolt bounds its heap the way the JVM does. By default the ceiling is **25% of physical memory** (the share the JVM's
