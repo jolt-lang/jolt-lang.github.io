@@ -139,6 +139,9 @@ also has a `greet` task. Windows has no kernel shebang, so there `jolt script` i
 Startup is Jolt's boot floor. The runtime and compiler image are instantiated on every run, which
 measures around 0.17s against babashka's 0.01s on the same machine. A script called in a loop is
 better compiled once: give it an `(ns …)` with a `-main` and [build it into a binary](#compiling_a_standalone_binary).
+A large project whose code mostly goes unused can load several times faster with the experimental
+[on-demand analyzer](/docs/performance-idioms.html#load_a_large_project_lazily), at the cost of later
+compile errors and thinner stack traces.
 
 ## Diagnostics
 
