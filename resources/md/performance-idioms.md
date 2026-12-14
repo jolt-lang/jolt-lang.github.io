@@ -152,8 +152,8 @@ spec: jfn$user/$1: generation 1, 1 site(s) inlined, installed in 1 vector(s)
 ## Load a large project lazily
 
 A cold load compiles every top-level form in full as it reads it, even fns nothing ever calls. In a large code base most
-of that work is wasted. Setting `JOLT_ON_DEMAND=1` turns on the experimental **on-demand analyzer**, which compiles a
-form only as far as running it needs:
+of that work is wasted. `jolt script` runs a file or a namespace with the experimental **on-demand analyzer**, which
+compiles a form only as far as running it needs:
 
 - a fn's body is compiled on its first call, one arity at a time; at load only its parameter lists are read;
 - an `if` (and `when`, `cond`, `and`, `or` and the other macros built on it) compiles its test up front and each branch the
@@ -161,11 +161,16 @@ form only as far as running it needs:
 - a `try` compiles a `catch` clause only when that clause catches something.
 
 ```bash
-JOLT_ON_DEMAND=1 JOLT_AOT_CACHE=0 jolt -m app.core
+jolt script tool.clj a b        # like jolt run tool.clj a b
+jolt script -m app.core         # like jolt run -m app.core
 ```
 
+`jolt script` turns the mode on, and the AOT cache off, for its own process only: a `jolt` it starts runs normally.
+For other commands, set both in the environment: `JOLT_ON_DEMAND=1 JOLT_AOT_CACHE=0 jolt -M:dev`.
+
 On a generated 200k-line project where most fns are never called, load plus the first call went from about 9 s to about
-1.6 s, and requiring `sci.core` cold went from about 2 s to 0.25 s. Calls after the first run at the same speed either way.
+1.6 s. Requiring `sci.core` takes about 0.3 s, against 2 s for a cold `jolt run` and 1.2–1.9 s for one whose AOT cache
+is already filled. A small script that requires little gains nothing. Calls after the first run at the same speed either way.
 A program that calls most of its code at startup gains less. Anything the analyzer can't handle (FFI, native regions,
 `*unchecked-math*` arithmetic, `^long`/`^double` hints, building a binary) goes through the normal compiler, so the result
 is the same; only when the work happens changes.
@@ -182,12 +187,12 @@ The mode is off by default, and deferring the work changes what you see in ways 
   frames, with or without `--no-trace`.
 - **Lazy sequences can be held longer.** The pass that clears a local after its last use doesn't run, so a fn that walks a
   large lazy seq may keep its head alive.
-- **It needs the AOT cache off** (`JOLT_AOT_CACHE=0`) to help: while the cache records a load, every form takes the
-  normal path.
+- **It skips the AOT cache.** While the cache records a load every form takes the normal path, so the mode runs with
+  the cache off (`jolt script` turns it off for you), and nothing it loads is cached for later runs.
 - **Uncalled code keeps its source.** Each deferred body holds on to its forms, so a large project uses somewhat more heap
   than a fully compiled one, though much less than the default mode allocates while loading.
 
-Use it for faster cold starts of large programs where most code goes unused, and run your tests without it so compile
+Use it for scripts and tools that load a lot and call little, and run your tests with `jolt run` so compile
 errors are caught at load.
 
 ## What is not a lever
