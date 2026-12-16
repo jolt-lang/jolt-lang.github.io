@@ -76,6 +76,13 @@ are accepted but no-ops.
 ;; => [12 "apples" 3.5 false]
 ```
 
+- **`java.util.HexFormat`**: `(.formatHex (HexFormat/ofDelimiter ":") bytes)`, `parseHex` and the rest. A jolt integer has no
+  byte, short or int width, so `(.toHexDigits f x)` always gives 16 digits; `(.toHexDigits f x 2)` asks for fewer.
+- **`java.lang.ref.Cleaner`**: `(.register (Cleaner/create) obj action)` runs `action` once, from `.clean` or after `obj` is
+  collected. The action must not refer to `obj`. All Cleaners share one daemon thread, so a blocked action holds up the
+  others. `Reference/reachabilityFence` keeps its argument alive up to the call.
+- **`ProcessHandle`**: besides `pid`, `isAlive` and `descendants`, `parent` is an `Optional` and `info` has `startInstant`,
+  `command`, `arguments`, `commandLine`, `user` and `totalCpuDuration`, each an `Optional` that is empty when the OS won't say.
 - **`java.util.Arrays`**: besides `sort`, `fill`, `copyOf` and the rest, `compare`, `compareUnsigned` and `mismatch`, with
   their range forms (`(Arrays/compareUnsigned a aFrom aTo b bFrom bTo)`). `compare` orders elements as the element type's
   own compare does (`Double.compare` puts NaN last and -0.0 before 0.0), then by length, with a null array first.
@@ -103,6 +110,8 @@ are accepted but no-ops.
   A `ThreadPoolExecutor` starts its core threads as tasks arrive, honors its work queue's capacity (over a
   `SynchronousQueue` a task is taken only when a worker is free or the pool can grow), and hands what it cannot take to its
   `RejectedExecutionHandler`: `AbortPolicy` by default, or `CallerRunsPolicy`, `DiscardPolicy`, `DiscardOldestPolicy` or a reified one.
+  `PriorityBlockingQueue` is unbounded, so only `take` and the timed `poll` wait, and orders by a comparator (a Clojure fn
+  will do) or natural order. `ThreadLocalRandom/current` draws from the calling thread's own state.
 - **`ForkJoinPool`** is an executor service under that class name: `submit`, `execute`, `invokeAll`, `shutdown` and
   `awaitTermination` work, daemon workers start as tasks arrive up to the parallelism, and a
   `ForkJoinWorkerThreadFactory` names them. `ForkJoinPool/commonPool` is shared, sized at `availableProcessors - 1`, and
