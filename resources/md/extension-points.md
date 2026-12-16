@@ -122,15 +122,23 @@ itself via `refine-extension!`.
 | point | key | fields | fallback |
 | --- | --- | --- | --- |
 | `:currency-data` | locale id | symbol, symbol-sep, symbol-first?, decimal-sep, grouping-sep, frac-digits | `:strict` |
-| `:date-names` | locale id | months, months-short, days, days-short | `:default` |
+| `:date-names` | locale id | months, months-short, days, days-short, am-pm, eras, week | `:default` |
+| `:zone-names` | locale id | name, match | `:default` |
 | `:number-symbols` | locale id | decimal-sep, grouping-sep | `:default` |
 
-All three are keyed by a **locale id string**, not a `java.util.Locale`. Core has no `Locale` class (that lives in [jolt-lang/time](https://github.com/jolt-lang/time)),
+All four are keyed by a **locale id string**, not a `java.util.Locale`. Core has no `Locale` class (that lives in [jolt-lang/time](https://github.com/jolt-lang/time)),
 so core renders whatever object it is handed through `jolt.host/…` string rendering and uses the result as
 the key. A library's own `Locale` type reaches it by registering a `:str` that yields its id. That
 is the general pattern: **key a point on a plain value, so core never has to name a class a library owns.**
 
-Day and month tables are Monday-first, matching CLDR.
+Day and month tables start on Monday and January, matching CLDR. `:week` is
+`[first-day-of-week minimal-days-in-first-week]`, Monday being 1.
+
+The two fields of `:zone-names` are functions. `:name` takes a zone id, an instant in epoch seconds and
+whether the full name is wanted, and returns the name or nil. `:match` takes a text, an index and the ids to
+prefer, and returns `[end zone-id kind]` for the name the text has at that index, where kind is
+`:standard`, `:daylight`, or `:either` for a zone that calls both the same. `SimpleDateFormat` prints and
+parses `z` and `zzzz` through them. With no provider, `zzzz` prints the abbreviation, such as `EST`.
 
 ## Guarding against an older Jolt
 
