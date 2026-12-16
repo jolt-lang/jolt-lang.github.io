@@ -266,6 +266,8 @@ jolt run FILE              # resolve deps.edn, load a Clojure file
 jolt FILE &#91;args&#93;           # the same with `run` left out — so a file whose
                            # first line is `#!/usr/bin/env jolt` is a script
 jolt -f FILE &#91;args&#93;        # load FILE even when its name is a command or task
+jolt script FILE &#91;args&#93;    # like run, compiling each fn on its first call
+jolt script -m NS &#91;args&#93;   # &#40;see &quot;Load a large project lazily&quot;&#41;
 jolt -M:alias &#91;args&#93;       # run the alias's :main-opts
 jolt -A:alias &#91;args&#93;       # add the alias's paths/deps, then run the rest
 jolt -X:alias &#91;k v ...&#93;    # call the alias's :exec-fn with :exec-args
