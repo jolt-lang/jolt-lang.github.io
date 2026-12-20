@@ -10,10 +10,10 @@
 
 (def base (parser/render-file "base.html" {:nav "docs"}))
 
-(deftest navbar-brand-is-logo-only
-  (testing "brand shows the logo but not the redundant Jolt text"
+(deftest navbar-brand-shows-bolt-and-wordmark
+  (testing "brand shows the logo and the Jolt wordmark"
     (is (re-find #"<img[^>]+brand-logo" base))
-    (is (not (re-find #"brand-name" base)))))
+    (is (re-find #"<span class=\"brand-name\">jolt</span>" base))))
 
 (deftest navbar-links-can-wrap-without-label-breaks
   (testing "nav links wrap as whole items and labels never break mid-text"
