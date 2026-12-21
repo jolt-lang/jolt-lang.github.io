@@ -11,6 +11,7 @@
     [ring.middleware.file :refer [wrap-file]]
     [ring.middleware.content-type :refer [wrap-content-type]]
     [ring.middleware.not-modified :refer [wrap-not-modified]]
+    [site.llms :as llms]
     [site.search :as search]))
 
 (parser/set-resource-path! (clojure.java.io/resource "templates"))
@@ -60,6 +61,10 @@
   (fs/copy-dir "resources/static" output-dir)
   (let [docs (util/generate-docs)]
     (spit (str output-dir "/search-documents.json") (search/build-documents docs))
+    (spit (str output-dir "/llms-full.txt")
+          (llms/full-document (util/load-doc-pages)))
+    (when-let [versions (llms/versions-document)]
+      (spit (str output-dir "/llms-versions.txt") versions))
     (doseq [page (pages docs)]
       (render-page page))))
 

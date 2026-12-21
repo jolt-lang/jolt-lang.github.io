@@ -47,6 +47,43 @@ First-party libraries from the jolt-lang org.
 - **[ring-chez-adapter](https://github.com/jolt-lang/ring-chez-adapter)**: Ring adapter for serving HTTP, with the middleware whose Ring originals need a JVM
   library: file uploads (via [multipart](https://github.com/jolt-lang/multipart)), gzip, and static files.
 
+## Serving HTTP
+
+[ring-chez-adapter](https://github.com/jolt-lang/ring-chez-adapter) serves a Ring handler over HTTP with no JVM or JVM HTTP server. A minimal app:
+
+`deps.edn`:
+
+```clojure
+{:paths ["src"]
+ :deps {jolt-lang/ring-chez-adapter
+        {:git/url "https://github.com/jolt-lang/ring-chez-adapter"
+         :git/tag "v0.13.2"
+         :git/sha "f284f7a98ea7cb9ee9728bdb3e5022f329be4dcd"}}}
+```
+
+`src/hello/main.clj`:
+
+```clojure
+(ns hello.main
+  (:require [ring-chez.adapter :as adapter]))
+
+(defn -main [& _]
+  (adapter/run-server
+    (fn [{:keys [body]}]
+      {:status 200
+       :headers {"Content-Type" "text/plain"}
+       :body (if body (str "hi, you sent: " (slurp body)) "hi")})
+    {:port 3000}))
+```
+
+```bash
+jolt run -m hello.main
+curl http://127.0.0.1:3000/
+curl -X POST --data 'x=1' http://127.0.0.1:3000/
+```
+
+A request's `:body` is a `java.io.InputStream` — the adapter buffers the body into a `java.io.ByteArrayInputStream` — not a byte array or a Jolt-specific value, so `(slurp body)` (or `io/reader`) reads it. A handler returns a Ring response map. With [ring-defaults](https://github.com/ring-clojure/ring-defaults), the `:params` middleware parses form bodies for you; `ring-defaults` also needs [time](https://github.com/jolt-lang/time) and [crypto](https://github.com/jolt-lang/crypto) as host-class providers for the `java.time` and `javax.crypto` classes it reaches for. For a full app (routing, templates, SQLite, Integrant), see [ring-app](https://github.com/jolt-lang/examples/tree/main/ring-app); for a small reloadable server, see [watch-example](https://github.com/jolt-lang/examples/tree/main/watch-example).
+
 ## Community libraries
 
 Community-maintained libraries and tools from the [jlt-commons](https://jlt-commons.github.io) org.
