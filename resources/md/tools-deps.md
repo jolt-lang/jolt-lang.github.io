@@ -287,8 +287,9 @@ A closer claim takes a class from a farther one, the same precedence `:jolt/nati
 project's claim wins over any dependency's, and a library's over those of the libraries it depends on,
 so an app can swap a library's shim for its own. Two unrelated libraries claiming one class, neither
 depending on the other, is an error at resolve time naming both (whichever won would decide what
-`java.sql.Connection` means for the whole program), and a claim on a class the runtime already
-implements is refused. Before 0.8.31 every second claim was refused, the project's included. A class nothing provides says so:
+`java.sql.Connection` means for the whole program). A claim on a class the runtime already implements is
+dropped, and `JOLT_WARNINGS=1` reports it; to add to such a class, claim
+[the members](#members_added_to_a_class_jolt_has) instead. Before 0.8.31 every second claim was refused, the project's included. A class nothing provides says so:
 
 ```
 No dependency provides java.time.ZoneOffset — a concrete implementation of the
@@ -301,6 +302,48 @@ older than their declarations (time before v0.0.8, crypto before v0.0.5) hits th
 first class use that used to autoload the library. Bump the pin; a project that requires `jolt.time` or
 `jolt.crypto` itself before the first use is unaffected. An older Jolt ignores the key, so a library can
 declare it without dropping 0.8.0 users. The design is [RFC 0014](/docs/rfc/0014-host-class-providers.html).
+
+### Members added to a class Jolt has
+
+A library can also add a method or a static to a class Jolt already ships, with
+[`extend-class!`](/docs/host-interop.html#extending_a_class_jolt_already_shims). Naming that class never loads the
+library, because the class is already there. Since 0.8.36 the library can claim the member, written
+`Class#member`:
+
+```clojure
+{:paths ["src"]
+ :jolt/provides {acme.zones ["java.util.TimeZone#getDisplayName"]}}
+```
+
+```clojure
+(ns acme.zones
+  (:require [jolt.host :as host]))
+
+(host/extend-class! "java.util.TimeZone"
+  {:methods {"getDisplayName" (fn [tz] (str "Zone " (.getID tz)))}})
+```
+
+A program that depends on the library can call the method without requiring anything:
+
+```clojure
+(.getDisplayName (java.util.TimeZone/getTimeZone "UTC"))   ;=> "Zone UTC"
+```
+
+The first call that finds no such member loads `acme.zones` and looks again. Static fields and static
+methods are claimed the same way, by name, and one entry covers every arity. Class and member claims can
+sit in the same vector.
+
+- A claim only matters when the member is missing. If Jolt has the member, its own answer is used and the library
+  is not loaded.
+- A claimed member the library never registers ends in the usual "No matching field found" error.
+- If the library throws while loading, the first call gets that error, and later calls say the library failed to load.
+- The precedence above applies to each member: a closer claim wins, and two unrelated libraries claiming one
+  member is an error at resolve time.
+- `jolt build` includes the library when the code names a claimed static or calls any method with a claimed name. The
+  receiver's class isn't known at that point, so a method of the same name on another class also pulls it in.
+
+A Jolt older than 0.8.36 ignores these entries, so declaring them doesn't raise a library's minimum version. There,
+the program has to require the library's namespace itself. The Gambit backend doesn't load providers on demand.
 
 ## Extra reader features
 
