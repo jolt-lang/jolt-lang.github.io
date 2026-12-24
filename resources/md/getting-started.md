@@ -349,7 +349,7 @@ The defaults suit most programs. For the rest, each knob is named after the JVM 
 | `JOLT_GC_OVERHEAD_LIMIT` | `-XX:-UseGCOverheadLimit` | on | `off` turns off the GC overhead limit below |
 | `JOLT_GC_TIME_LIMIT` | `-XX:GCTimeLimit` | `98` | the share of time in collection, over the long term, that counts as overhead |
 | `JOLT_GC_HEAP_FREE_LIMIT` | `-XX:GCHeapFreeLimit` | `2` | the free share of the ceiling below which it counts |
-| `JOLT_STACK_LIMIT` | `-Xss` | 80% of the heap ceiling | how deep one thread's stack may grow; see [Stack depth](#stack_depth) below |
+| `JOLT_STACK_LIMIT` | `-Xss` | an eighth of the heap ceiling, 64 MB to 1 GB | how deep one thread's stack may grow; see [Stack depth](#stack_depth) below |
 
 The GC overhead limit is the JVM's: when five collections in a row find the program spending more
 than `JOLT_GC_TIME_LIMIT` percent of its time collecting with less than `JOLT_GC_HEAP_FREE_LIMIT` percent of the ceiling free, it
@@ -393,11 +393,12 @@ frames take well under a second and about 100 MB), and Jolt does not cap it at t
 JVM throws `StackOverflowError` at the end of the thread's stack (`-Xss`, 512 KB to 1 MB by default), which is
 ten to twenty thousand Clojure frames.
 
-Instead the limit is sized from memory, the way [Guile](https://www.gnu.org/software/guile/manual/html_node/Stack-Overflow.html) sizes its stack check at 80% of what the
-process may use. The stack is heap memory, so what the process may use is the [heap ceiling](#memory): by default
-the limit is **80% of the heap ceiling** (so 20% of RAM, or of a container's limit, with the ceiling at its default).
-With no ceiling (`JOLT_MAX_HEAP=off`) it is 80% of `RLIMIT_AS` (`ulimit -v`) if that is set, else of `RLIMIT_DATA` (`ulimit -d`),
-else of physical RAM. It is set at startup and applies to each thread's stack on its own. Past it
+Instead the limit is sized from memory. A stack starts small and grows on the heap as it is used, and by
+default it may grow to **an eighth of the [heap ceiling](#memory)**, never less than 64 MB or more than 1 GB: 1 GB
+on a machine with 32 GB of RAM or more, 512 MB with 16 GB. (Under a ceiling so small that 64 MB is most of it, the
+limit is 80% of the ceiling.) With no ceiling (`JOLT_MAX_HEAP=off`) it is taken from `RLIMIT_AS` (`ulimit -v`) if
+that is set, else from `RLIMIT_DATA` (`ulimit -d`),
+else from physical RAM. It is set at startup and applies to each thread's stack on its own. Past it
 the recursion throws `java.lang.StackOverflowError`, as on the JVM:
 
 ```clojure
@@ -426,17 +427,16 @@ Any other value is refused at startup with its name, as `JOLT_MAX_HEAP`'s are. `
 effect, in bytes, or `nil` when there is none.
 
 An explicit limit is used as given, even above the heap ceiling, where the recursion would meet the
-ceiling first and get an `OutOfMemoryError` instead. The default is generous, so a runaway recursion takes a
-while to reach it: on a 64 GB machine (a 16 GB ceiling, so a 12.8 GB stack limit) about 40 seconds.
-To have it reported quickly, set a smaller limit: `JOLT_STACK_LIMIT=256m` is still several million frames.
+ceiling first and get an `OutOfMemoryError` instead. 64 MB of stack is up to about 8 million of the smallest
+frames, 2-3 million of a typical function's, or 20 thousand nested `try`s. Before 0.8.36 the default was 80% of
+the heap ceiling.
 
 The limit is checked when the collector runs rather than on every call, which is what keeps it free
 for ordinary code. A stack can pass it by up to one nursery's worth (16 MB and up) before the check
 sees it.
 
 On the [Gambit backend](/docs/scheme-backends.html) there is no limit: the stack grows until Gambit's own memory runs out, as it did
-everywhere before. On Windows there is no default (neither rlimits nor `sysconf` exist there), so the
-stack is unbounded unless `JOLT_STACK_LIMIT` sets a limit.
+everywhere before. On Windows with no heap ceiling, where there is nothing to size it from, the default is 256 MB.
 
 ## Compiling a standalone binary
 
