@@ -94,8 +94,11 @@ create arrays, call C, or call a helper that is recursive.
 ## No races
 
 Iterations run at the same time, so two of them must not touch the same cell when one is writing it.
-The compiler makes sure of that with one rule: **a buffer the kernel writes can only be indexed by the
-iteration's own cells.** These indexes are allowed:
+The compiler makes sure of that with one rule:
+
+**A buffer the kernel writes can only be indexed by the iteration's own cells.**
+
+These indexes are allowed:
 
 | Index | Over |
 |---|---|
