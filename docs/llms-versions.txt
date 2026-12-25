@@ -13,7 +13,7 @@ Pin one as a git dependency with the tag and full SHA:
 | --- | --- | --- | --- |
 | db | v0.7.0 | `cfa54603357b9712aac2b4c2932846cb9bc57532` | https://github.com/jolt-lang/db |
 | http-client | v0.1.14 | `20b5d25c265094f380f31c32f8d69c742fe5cc46` | https://github.com/jolt-lang/http-client |
-| xml | v0.0.6 | `28c3744e0e87ca2ff8b4942a2eb9dbc8b7bb6570` | https://github.com/jolt-lang/xml |
+| xml | v0.0.7 | `668539be2f695f0acb063a378375a797d7bd6fd3` | https://github.com/jolt-lang/xml |
 | yaml | v0.0.4 | `baeb011f040ea8167917b1d600ac601bb746fea2` | https://github.com/jolt-lang/yaml |
 | crypto | v0.7.0 | `b34b9537c37b84a3292551954491651957350cd6` | https://github.com/jolt-lang/crypto |
 | time | v0.0.25 | `126d9b9dcc2fad104f83d11a445585b28c58be0d` | https://github.com/jolt-lang/time |
