@@ -37,8 +37,8 @@ to run anywhere checks `available?` and keeps a native region for the other case
 `JOLT_GPU=vulkan` or `JOLT_GPU=metal` picks the backend. When a machine has several Vulkan devices, jolt
 takes a discrete GPU first; `JOLT_GPU_DEVICE` picks another by part of its name.
 
-On macOS, use Metal. Vulkan runs there through MoltenVK, which can lose the device when a buffer is freed
-while kernels run, and fails to compile some long loops.
+On macOS, use Metal. Vulkan works there too, through MoltenVK, but a freed buffer's memory comes back only
+once no kernel is running, and new kernels wait for that.
 
 ## Buffers
 
