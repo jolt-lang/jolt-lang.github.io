@@ -292,6 +292,9 @@ An n-body step as a region runs about 5.5x faster than the same hinted Jolt code
 build, with bit-identical results. Regions pay off for work per call; converting a persistent vector
 to an array first costs about 14ns an element, so keep data in primitive arrays across calls.
 
+A region runs on one thread. When the work is large and the same at every index, a
+[GPU kernel](/docs/gpu-kernels.html) runs the same kind of code on the GPU.
+
 Two things keep the C lean without giving up any checks' meaning. A range analysis proves where
 an overflow, int-cast or bounds check can't fire and leaves those checks out of a fast copy of the
 function. It covers:
