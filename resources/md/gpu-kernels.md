@@ -37,6 +37,9 @@ to run anywhere checks `available?` and keeps a native region for the other case
 `JOLT_GPU=vulkan` or `JOLT_GPU=metal` picks the backend. When a machine has several Vulkan devices, jolt
 takes a discrete GPU first; `JOLT_GPU_DEVICE` picks another by part of its name.
 
+On macOS, use Metal. Vulkan runs there through MoltenVK, which can lose the device when a buffer is freed
+while kernels run, and fails to compile some long loops.
+
 ## Buffers
 
 A kernel's arrays are buffers, in memory that both the CPU and the GPU see. Passing one to a kernel
@@ -69,6 +72,8 @@ The first vector names the locals the body reads, each with a hint:
 |---|---|
 | `^long`, `^float`, `^boolean` | a scalar (`^double` is accepted, and rounded to a float) |
 | `^floats`, `^ints`, `^longs` | a `:float`, `:int` or `:long` buffer |
+
+A kernel takes at most 30 buffers.
 
 Put the hints there and not on the enclosing `defn`, where `^floats` would promise a Jolt array.
 
@@ -156,6 +161,9 @@ kernel is raised when its batch is sent, not where the kernel was called.
   (gpu/fold + [^floats xs] [i (alength xs)]
     (* (aget xs i) (aget xs i))))
 ```
+
+Long `+` and `*` raise when a partial result overflows. The GPU adds up chunks of the range, so that can
+happen where `reduce` in order would not.
 
 It answers a long or a double, as the expression does. Float additions happen in a different order than in
 a sequential loop, so the last digits can differ.
