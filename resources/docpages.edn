@@ -20,6 +20,7 @@
   ["embedding-sci.md"              "Embedding SCI"                     "topic"]
   ["numeric-performance.md"        "Numeric Performance"               "topic"]
   ["native-regions.md"             "Native Regions"                    "topic"]
+  ["gpu-kernels.md"                "GPU Kernels"                       "topic"]
   ["performance-idioms.md"         "Performance Idioms"                "topic"]
   ["libraries.md"                  "Libraries"                          "topic"]
 
