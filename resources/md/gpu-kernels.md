@@ -37,6 +37,9 @@ to run anywhere checks `available?` and keeps a native region for the other case
 `JOLT_GPU=vulkan` or `JOLT_GPU=metal` picks the backend. When a machine has several Vulkan devices, jolt
 takes a discrete GPU first; `JOLT_GPU_DEVICE` picks another by part of its name.
 
+On macOS, use Metal. Vulkan works there too, through MoltenVK, but a freed buffer's memory comes back only
+once no kernel is running, and new kernels wait for that.
+
 ## Buffers
 
 A kernel's arrays are buffers, in memory that both the CPU and the GPU see. Passing one to a kernel
@@ -70,6 +73,8 @@ The first vector names the locals the body reads, each with a hint:
 | `^long`, `^float`, `^boolean` | a scalar (`^double` is accepted, and rounded to a float) |
 | `^floats`, `^ints`, `^longs` | a `:float`, `:int` or `:long` buffer |
 
+A kernel takes at most 30 buffers.
+
 Put the hints there and not on the enclosing `defn`, where `^floats` would promise a Jolt array.
 
 The second vector gives the index and how far it counts, which is long arithmetic over the parameters.
@@ -86,6 +91,25 @@ Two and three dimensions are `[y h x w]` and `[z d y h x w]`:
                         (aget src (- k w)) (aget src (+ k w))))
               (aget src k))))))
 ```
+
+Three is the most a kernel takes, because Metal and Vulkan run a grid of at most three. A fourth pair is a
+compile error. For more dimensions, count over one range and work the indexes out from it:
+
+```clojure
+;; n volumes of d x h x w: scale each by its own gain, except for its last x, y and z
+(defn scale-volumes! [vols gains n d h w]
+  (gpu/kernel [^floats vols ^floats gains ^long n ^long d ^long h ^long w] [i (* n d h w)]
+    (let [x (rem i w)
+          y (rem (quot i w) h)
+          z (rem (quot i (* w h)) d)
+          v (quot i (* w h d))]
+      (when (and (< x (dec w)) (< y (dec h)) (< z (dec d)))
+        (aset vols i (* (aget vols i) (aget gains v)))))))
+```
+
+An extent can't depend on another index: `[y h x y]`, a triangle, is a compile error. Run the full
+`[y h x w]` and skip the cells you don't want with `when`. On Vulkan, a range larger than the device allows
+raises when the kernel is called.
 
 The body is [what a native region can do](/docs/native-regions.html#what_a_region_can_do), your own macros and
 [`defnative` helpers](/docs/native-regions.html#helpers) included, with three things left out: a kernel can't
@@ -104,6 +128,7 @@ These indexes are allowed:
 |---|---|
 | `i` | `[i n]` |
 | `(+ x (* y w))` | `[y h x w]` |
+| `(+ x (* w (+ y (* h z))))` | `[z d y h x w]` |
 | `(+ (* 3 i) 1)` | `[i n]`: a constant stride, plus an offset below it, as for RGB pixels |
 
 Anything else is a compile error, for reads of that buffer too:
@@ -156,6 +181,9 @@ kernel is raised when its batch is sent, not where the kernel was called.
   (gpu/fold + [^floats xs] [i (alength xs)]
     (* (aget xs i) (aget xs i))))
 ```
+
+Long `+` and `*` raise when a partial result overflows. The GPU adds up chunks of the range, so that can
+happen where `reduce` in order would not.
 
 It answers a long or a double, as the expression does. Float additions happen in a different order than in
 a sequential loop, so the last digits can differ.
