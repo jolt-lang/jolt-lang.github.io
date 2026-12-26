@@ -4,7 +4,8 @@ steps, image filters, simulation grids. A kernel is written in the same subset o
 [native region](/docs/native-regions.html) and is checked when it is compiled, so a kernel whose iterations
 could race with each other doesn't compile.
 
-It needs jolt 0.8.37. [Matrices](#matrices), vectors in a kernel's body and `jolt.gpu.matrix` need a newer one.
+It needs jolt 0.8.37. [Matrices](#matrices), vectors in a kernel's body,
+`jolt.gpu.matrix` and `jolt.gpu.linalg` need a newer one.
 
 ```clojure
 (require '[jolt.gpu :as gpu])
@@ -133,9 +134,13 @@ The elements are kept row after row. Rows of different lengths raise.
 | `(gpu/row buf i)` | row `i`, as a buffer with one dimension less |
 | `(gpu/rows buf from to)` | the rows from `from` up to `to` |
 | `(gpu/reshape buf 3 2)` | the same elements in another shape |
+| `(gpu/col buf j)` | column `j` of a matrix, as a flat buffer |
+| `(gpu/submatrix buf i j h w)` | the `h` rows and `w` columns from row `i` and column `j` |
+| `(gpu/diagonal buf)` | the diagonal of a matrix, as a flat buffer |
+| `(gpu/trans buf)` | the transpose of a matrix |
 
-The last three are views. They copy nothing and share the buffer's memory: closing one does nothing, and it
-is closed when the buffer is.
+All but the first two are views. They copy nothing and share the buffer's memory: writing to one writes to
+the buffer, closing one does nothing, and it is closed when the buffer is. Views can be taken of views.
 
 A kernel names the sizes in the parameter, and then `aget` and `aset` take an index for each dimension:
 
@@ -167,7 +172,9 @@ A number in place of a name, `^floats [m 4 4]`, asks for exactly that size, and 
 of a matrix is its number of rows.
 
 A buffer of any shape can also be passed as a plain `^floats`, which sees one row after another. That suits a
-kernel that treats every element alike.
+kernel that treats every element alike. The exception is a view whose elements aren't next to each other in
+memory, as those of a column usually aren't. It has to go to a parameter that names its sizes, such as `^floats [x n]`,
+and `gpu/reshape` refuses it. `gpu/contiguous?` tells which kind a view is.
 
 A buffer that the kernel only reads can be given as a Clojure vector. It is copied to the device for that
 call, so use it for small ones:
@@ -219,14 +226,14 @@ bigger tables in a buffer.
 |---|---|
 | `(mm a b)`, `(mm a b c ...)` | the matrix product |
 | `(mv a x)` | matrix times vector |
-| `(trans a)` | the transpose |
+| `(trans a)` | the transpose; of a buffer, a view |
 | `(scal alpha x)`, `(axpy alpha x y)` | `alpha x`, and `alpha x + y` |
 | `(xpy x y)`, `(sub x y)`, `(mul x y)` | sum, difference and product, element by element |
 | `(copy x)` | a copy |
 | `(dot x y)`, `(sum x)`, `(asum x)`, `(nrm2 x)` | the dot product, the sum, the sum of magnitudes, the length |
 | `(amax x)`, `(iamax x)` | the largest magnitude, and the index of the first element with it |
 
-A new buffer is yours to close. All of these except `copy`, `amax` and `iamax` also work inside a kernel, on
+A new buffer is yours to close. Views work as arguments. All of these except `copy`, `amax` and `iamax` also work inside a kernel, on
 its vectors. `rotate!` can be written with `(m/mv [[c (- s)] [s c]] [x y])`.
 
 The functions that end in `!` write into their last argument, a `:float` buffer, and answer it. They make no
@@ -242,7 +249,50 @@ new buffers, so prefer them in a loop or a batch:
 | `(mul! x y z)`, `(trans! a b)` | `z = x y` element by element, `b` = the transpose of `a` |
 | `(rand-uniform! seed x)`, `(rand-normal! seed x)` | random numbers, the same for the same seed |
 
-The buffer written can't be one of the others. There are no solvers or factorizations.
+The buffer written can't share elements with one of the others. Two columns of one matrix are fine, so
+`(m/axpy! 2 (gpu/col a 0) (gpu/col a 1))` adds twice the first column to the second.
+
+## Solving equations
+
+`jolt.gpu.linalg` solves systems of linear equations. It also takes plain vectors or buffers:
+
+```clojure
+(require '[jolt.gpu.linalg :as la])
+
+(la/sv [[0 2] [1 0]] [3 5])                 ; the x with a x = b, computed on the CPU
+;=> [5.0 1.5]
+
+(with-open [a (gpu/buffer :float [[0 2] [1 0]])
+            x (la/sv a [3 5])]              ; on the GPU, answers a new buffer
+  (gpu/->vec x))
+;=> [5.0 1.5]
+```
+
+| Function | Answers |
+|---|---|
+| `(sv a b)` | the `x` with `a x = b`, for a square `a` |
+| `(psv a b)` | the same for a symmetric positive definite `a`, in about half the work |
+| `(ls a b)` | the `x` that brings `a x` closest to `b`, for an `a` with more rows than columns (least squares) |
+| `(trsv :lower a b)`, `(trsv :upper a b)` | the `x` for one triangle of `a` |
+| `(trf a)`, `(ptrf a)` | the LU factors of `a`, and its Cholesky factor |
+| `(trs factors b)` | the `x` with `a x = b`, from `a`'s factors |
+| `(det a)`, `(tri a)` | the determinant and the inverse, of a matrix or of its factors |
+
+`b` is a vector, or a matrix with one system in each column. None of these change their arguments. To solve
+with the same matrix many times, factor it once. Factors made from a buffer hold one, so close them:
+
+```clojure
+(with-open [f (la/trf a)
+            x (la/trs f b1)
+            y (la/trs f b2)]
+  ...)
+```
+
+A singular matrix raises `ArithmeticException`, and so does one that `ptrf` or `psv` finds isn't positive
+definite. Buffers are solved in 32-bit floats, about seven digits, and a matrix close to singular loses many
+of them. Plain vectors are solved in doubles.
+
+There are no eigenvalues and no singular value decomposition.
 
 ## No races
 
