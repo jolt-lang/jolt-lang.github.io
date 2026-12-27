@@ -1,7 +1,8 @@
 (ns site.search
-  (:require [clojure.data.json :as json]
+  (:require [jolt.time]
+            [clojure.data.json :as json]
             [clojure.string :as s]
-            [crouton.html :as html]
+            [buzz-parse.html :as html]
             [site.util :as util]))
 
 (defn- href [doc-id anchor]
@@ -42,22 +43,13 @@
     []
     nodes))
 
-(defn- body-content
-  "crouton parses fragments into a full document; page content lives under
-   the <body> node."
-  [nodes]
-  (if-let [body (some #(when (and (map? %) (= :body (:tag %))) %) nodes)]
-    (:content body)
-    nodes))
-
 (defn doc-sections
   "Split a rendered doc page into searchable sections: a page section
    linking to the top of the page (carrying any content before the first
    heading) plus one section per h2, with h3 subsections nested under their
    parent h2's heading path."
-  [doc-id title html]
-  (let [nodes (vec (body-content
-                     (:content (html/parse (java.io.ByteArrayInputStream. (.getBytes html))))))
+  [doc-id title page-html]
+  (let [nodes (vec (html/parse-fragment page-html))
         split (count (take-while #(not (and (map? %) (#{:h1 :h2} (:tag %)))) nodes))
         intro (take split nodes)]
     (for [{:keys [anchor heading text]}
