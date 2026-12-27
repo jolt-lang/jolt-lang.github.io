@@ -123,6 +123,10 @@
        :return (:return row)
        :support (:support row)})))
 
+(defn- official-methods [class-entry coverage]
+  (filter #(seq (coverage-variants class-entry :method % coverage))
+          (:methods class-entry)))
+
 (defn- member-variants [class-entry kind member coverage]
   (let [signatures (or (seq (:signatures member))
                        (seq (coverage-variants class-entry kind member coverage)))
@@ -206,11 +210,12 @@
 
 (defn class-content [{:keys [support supers] :as class-entry} coverage]
   (let [callable? (= :callable support)
+        methods (official-methods class-entry coverage)
         sections (when callable?
                    [[:constructor "Constructors" "constructors" (:constructors class-entry)]
                     [:fields "Fields" "fields" (:fields class-entry)]
-                    [:method "Static methods" "static-methods" (filter :static? (:methods class-entry))]
-                    [:method "Instance methods" "instance-methods" (remove :static? (:methods class-entry))]])]
+                    [:method "Static methods" "static-methods" (filter :static? methods)]
+                    [:method "Instance methods" "instance-methods" (remove :static? methods)]])]
     [:div.api-class
      [:p.api-class-support
       [:span.api-marker (if callable? "callable" "type model only")]
@@ -417,10 +422,11 @@
 
 (defn- class-llms-content [class-entry coverage]
   (let [callable? (= :callable (:support class-entry))
+        methods (official-methods class-entry coverage)
         sections [[:constructor "Constructors" (:constructors class-entry)]
                   [:fields "Fields" (:fields class-entry)]
-                  [:method "Static methods" (filter :static? (:methods class-entry))]
-                  [:method "Instance methods" (remove :static? (:methods class-entry))]]]
+                  [:method "Static methods" (filter :static? methods)]
+                  [:method "Instance methods" (remove :static? methods)]]]
     (str "Support: " (if callable? "callable" "type model only") "\n\n"
          (when-let [url (jdk-class-url class-entry)]
            (str "[JDK 21 class documentation](" url ")\n\n"))

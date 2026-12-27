@@ -147,7 +147,16 @@
                            :signatures []
                            :origin :registry
                            :targets :all}))
-        fixture (api/load-manifest (assoc manifest :classes [entry] :coverage []))
+        fixture (api/load-manifest
+                  (assoc manifest :classes [entry]
+                         :coverage [{:class "java.util.ArrayList"
+                                     :kind :method
+                                     :name "fixtureStatic"
+                                     :static? true
+                                     :params []
+                                     :return "void"
+                                     :support :arity
+                                     :review :reviewed}]))
         html (page-html (render/pages fixture) array-list-url)
         headings ["Constructors" "Fields" "Static methods" "Instance methods"]]
     (is (str/includes?
@@ -159,6 +168,19 @@
     (is (str/includes? html "fixtureStatic"))
     (let [positions (map #(str/index-of html %) headings)]
       (is (and (every? some? positions) (apply < positions))))))
+
+(deftest jolt-only-methods-render-only-as-extensions-without-jdk-links
+  (let [entry (update array-list :methods conj (first (:extensions array-list)))
+        fixture (api/load-manifest (assoc manifest :classes [entry]))
+        html (page-html (render/pages fixture) array-list-url)
+        instance-start (str/index-of html "id=\"instance-methods\"")
+        extensions-start (str/index-of html ">Jolt extensions<")
+        official-html (subs html instance-start extensions-start)
+        extension-html (subs html extensions-start)]
+    (is (not (str/includes? official-html ">add!<")))
+    (is (str/includes? extension-html ">add!<"))
+    (is (= 1 (count (re-seq #"<h3><code>add!</code></h3>" html))))
+    (is (not (str/includes? extension-html "api-jdk-link")))))
 
 (deftest overloads-render-honest-support-labels-and-stable-distinct-anchors
   (let [html (page-html (render/pages manifest) array-list-url)
