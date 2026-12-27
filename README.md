@@ -46,6 +46,14 @@ GitHub Pages is configured to serve from the `main` branch `/docs` folder.
 
 Keep the deployment workflow on the release-gated branch and merge or enable it
 on `main` only after the first stable release containing `jolt-api.edn` exists.
-Until then, preview with a local or nightly manifest. The download uses
-`curl -fL`, so a missing release asset fails the job before build or deployment
-instead of publishing stale pages.
+Pages-bound API pages, narrative HTML, search JSON, and `llms` output are
+generated only by that workflow after the stable manifest downloads and passes
+`check-api`. A capable stable release is required so development-only runtime
+inventory and unstable identities cannot become the public reference.
+
+Until then, preview with a local or nightly manifest, then restore `docs/` to
+its committed state. Do not commit preview output from a dirty, nightly, or
+development manifest: checked-in output can reach Pages independently of a
+failed validation or deployment workflow. The download uses `curl -fL`, so a
+missing release asset fails the job before build or deployment instead of
+publishing stale pages.

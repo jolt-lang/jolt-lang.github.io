@@ -1,7 +1,9 @@
 (ns site.search-test
   (:require [clojure.data.json :as json]
             [clojure.set :as set]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [hiccup.core :as hiccup]
             [site.api :as api]
             [site.api-render :as render]
             [site.search :as search]))
@@ -100,6 +102,36 @@
               namespace-sections))
     (is (some #(= "/api/java/java.util/ArrayList.html#instance-methods" (:href %))
               class-sections))))
+
+(deftest api-sections-have-stable-unique-hrefs
+  (let [namespace-url "/api/clojure/clojure.string.html"
+        class-url "/api/java/java.util/ArrayList.html"
+        namespace-sections (search/page-sections "clojure.string" namespace-url
+                                                 (api-content namespace-url))
+        class-sections (search/page-sections "java.util.ArrayList" class-url
+                                             (api-content class-url))
+        namespace-hrefs (mapv :href namespace-sections)
+        class-hrefs (mapv :href class-sections)]
+    (is (some #(= "/api/clojure/clojure.string.html#public-vars" %) namespace-hrefs))
+    (is (some #(= "/api/java/java.util/ArrayList.html#type-hierarchy" %) class-hrefs))
+    (is (some #(= "/api/java/java.util/ArrayList.html#jolt-extensions" %) class-hrefs))
+    (is (some #(= "/api/java/java.util/ArrayList.html#method-remove" %) class-hrefs))
+    (is (some #(= "/api/java/java.util/ArrayList.html#extension-add-" %) class-hrefs))
+    (is (= (count namespace-hrefs) (count (distinct namespace-hrefs))))
+    (is (= (count class-hrefs) (count (distinct class-hrefs))))))
+
+(deftest markdown-docstring-headings-have-unique-search-targets
+  (let [namespace-entry (assoc (first (:namespaces api-manifest))
+                               :doc "Intro\n\n## Two tiers\n\nFirst.\n\n## Two tiers\n\nSecond.")
+        html (hiccup/html (render/namespace-content namespace-entry))
+        sections (search/page-sections "jolt.reader" "/api/clojure/jolt.reader.html" html)
+        hrefs (mapv :href sections)]
+    (is (= 5 (count sections)))
+    (is (= (count hrefs) (count (distinct hrefs))))
+    (doseq [href hrefs
+            :let [[_ id] (re-find #"#(.+)$" href)]
+            :when id]
+      (is (str/includes? html (str "id=\"" id "\""))))))
 
 (deftest build-documents-merges-and-sorts-api-records
   (let [docs {:topics []

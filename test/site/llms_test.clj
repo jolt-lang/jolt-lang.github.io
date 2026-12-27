@@ -114,3 +114,20 @@
     (is (str/includes? out "remove(int)"))
     (is (str/includes? out "v0.0.0-test"))
     (is (str/includes? out "0123456789abcdef0123456789abcdef01234567"))))
+
+(deftest jolt-only-methods-appear-only-under-llms-extensions
+  (let [manifest (api/load-manifest "test/fixtures/jolt-api.edn")
+        array-list (second (:classes manifest))
+        entry (update array-list :methods conj (first (:extensions array-list)))
+        fixture (api/load-manifest (assoc manifest :classes [entry]))
+        page (->> (render/llms-pages fixture)
+                  (filter #(= "/api/java/java.util/ArrayList.html" (:url %)))
+                  first)
+        content (:content page)
+        extensions-start (str/index-of content "## Jolt extensions")
+        official-content (if extensions-start (subs content 0 extensions-start) content)
+        extension-content (if extensions-start (subs content extensions-start) "")]
+    (is extensions-start)
+    (is (not (str/includes? official-content "### `add!`")))
+    (is (str/includes? extension-content "### `add!`"))
+    (is (= 1 (count (re-seq #"### `add!`" content))))))

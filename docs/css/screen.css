@@ -397,46 +397,6 @@ code {
 .toc a { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
 .toc a:hover { color: var(--orange); }
 
-/* ── Generated API reference ─────────────────────────────────────────────── */
-.api-release {
-  display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline;
-  margin: -12px 0 28px; color: var(--muted); font-size: 0.85rem;
-}
-.api-release code { overflow-wrap: anywhere; }
-.api-var-summary { margin-bottom: 32px; }
-.api-var-list { columns: 2; }
-.api-var-list li { break-inside: avoid; }
-.api-var-list .api-marker { margin-left: 6px; }
-.api-var { padding: 24px 0; border-top: 1px solid var(--border); }
-.api-var h3 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.api-marker {
-  color: var(--orange); border: 1px solid var(--border-strong); border-radius: 4px;
-  padding: 0 5px; font-size: 0.7rem; font-weight: 500; line-height: 1.6;
-}
-.api-arglists { display: grid; gap: 6px; margin: 12px 0; }
-.api-arglist { white-space: pre-wrap; overflow-wrap: anywhere; }
-.api-source { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-size: 0.8rem; }
-.api-class-support { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.api-target {
-  color: var(--muted); border: 1px solid var(--border-strong); border-radius: 4px;
-  padding: 0 5px; font-family: var(--mono); font-size: 0.7rem; line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.api-member-section { margin-top: 32px; }
-.api-method-group { margin: 20px 0; }
-.api-member { padding: 16px 0; border-top: 1px solid var(--border); }
-.api-member h4 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.api-member h4 code, .api-field-list code { overflow-wrap: anywhere; }
-.api-return-type, .api-arities { font-size: 0.9rem; }
-.api-jdk-link { display: inline-block; margin-top: 8px; overflow-wrap: anywhere; }
-.api-field-list { list-style: none; padding-left: 0 !important; }
-.api-field-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.api-package-count { margin-left: 10px; color: var(--muted); font-size: 0.85rem; }
-.api-class-list .api-marker, .api-class-list .api-target { margin-left: 8px; }
-.api-coverage-group { margin-top: 32px; }
-.api-coverage td:last-child { min-width: 16rem; }
-.api-coverage .api-target { display: inline-block; margin: 2px; }
-
 /* ── 404 ─────────────────────────────────────────────────────────────────── */
 .notfound { text-align: center; padding: 140px 24px; }
 .notfound h1 {
@@ -482,8 +442,6 @@ footer a:hover { text-decoration: underline; }
   .table-scroll th, .table-scroll td { min-width: 10rem; }
   .docs-sidebar.menu-collapsible .docs-menu { display: none; }
   .docs-sidebar.menu-collapsible.open .docs-menu { display: block; }
-  .api-var-list { columns: 1; }
-  .api-release, .api-var h3 { align-items: flex-start; }
   .search-popover { position: fixed; top: var(--nav-h); left: 0; right: 0; width: auto; border-radius: 0; border-left: none; border-right: none; }
   .nav-search .search-field .search-kbd { display: none; }
 }

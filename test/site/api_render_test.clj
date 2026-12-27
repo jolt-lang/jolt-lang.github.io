@@ -148,6 +148,81 @@
 (def string-class (first (:classes manifest)))
 (def array-list-url "/api/java/java.util/ArrayList.html")
 (def string-url "/api/java/java.lang/String.html")
+(def uuid-url "/api/java/java.util/UUID.html")
+
+(defn class-page-for [entry coverage]
+  (let [fixture (api/load-manifest (assoc manifest :classes [entry] :coverage coverage))]
+    (page-html (render/pages fixture)
+               (str "/api/java/" (:package entry) "/"
+                    (subs (:name entry) (inc (count (:package entry)))) ".html"))))
+
+(defn class-llms-for [entry coverage]
+  (let [fixture (api/load-manifest (assoc manifest :classes [entry] :coverage coverage))
+        url (str "/api/java/" (:package entry) "/"
+                 (subs (:name entry) (inc (count (:package entry)))) ".html")]
+    (->> (render/llms-pages fixture)
+         (filter #(= url (:url %)))
+         first
+         :content)))
+
+(def uuid-entry
+  (assoc array-list
+         :name "java.util.UUID"
+         :package "java.util"
+         :supers []
+         :constructors [{:arities [1 2]
+                         :varargs false
+                         :precision :mixed
+                         :signatures []
+                         :targets :all}]
+         :fields []
+         :methods [{:name "nameUUIDFromBytes"
+                    :static? true
+                    :arities [1]
+                    :varargs false
+                    :precision :signature
+                    :signatures [{:declaring-class "java.util.UUID"
+                                  :params ["[B"]
+                                  :return "java.util.UUID"
+                                  :support :signature}]
+                    :targets :all}]
+         :extensions [{:kind :constructor
+                       :arities [1]
+                       :varargs false
+                       :precision :mixed
+                       :signatures [{:declaring-class "java.util.UUID"
+                                     :params ["long" "long"]
+                                     :return "java.util.UUID"
+                                     :support :signature}]
+                       :targets :all}]))
+
+(def uuid-coverage
+  [{:class "java.util.UUID"
+    :kind :constructor
+    :name "java.util.UUID"
+    :static? false
+    :params ["long" "long"]
+    :return "java.util.UUID"
+    :support :signature
+    :review :reviewed}
+   {:class "java.util.UUID"
+    :kind :method
+    :name "nameUUIDFromBytes"
+    :static? true
+    :params ["byte[]"]
+    :return "java.util.UUID"
+    :support :signature
+    :review :reviewed}])
+
+(defn member-articles [html]
+  (re-seq #"(?s)<article class=\"api-member\".*?</article>" html))
+
+(defn coverage-section [html review]
+  (let [start (str/index-of html (str "id=\"coverage-" review "\""))]
+    (when start
+      (let [remainder (subs html start)
+            end (str/index-of remainder "<section" 1)]
+        (if end (subs remainder 0 end) remainder)))))
 
 (deftest exposes-java-content-renderers
   (doseq [[symbol args] [['class-content [array-list []]]
@@ -169,7 +244,8 @@
 
 (deftest array-list-groups-all-member-kinds-and-links-to-jdk-21
   (let [entry (-> array-list
-                  (assoc :fields [{:name "fixtureField" :targets :all}])
+                  (assoc :fields [{:name "fixtureField" :static? false :targets :all}
+                                  {:name "runtimeOnlyField" :static? false :targets :all}])
                   (update :methods conj
                           {:name "fixtureStatic"
                            :static? true
@@ -188,6 +264,14 @@
                                      :params []
                                      :return "void"
                                      :support :arity
+                                     :review :reviewed}
+                                    {:class "java.util.ArrayList"
+                                     :kind :field
+                                     :name "fixtureField"
+                                     :static? false
+                                     :params []
+                                     :return "java.lang.String"
+                                     :support :signature
                                      :review :reviewed}]))
         html (page-html (render/pages fixture) array-list-url)
         headings ["Constructors" "Fields" "Static methods" "Instance methods"]]
@@ -197,6 +281,7 @@
     (doseq [heading headings]
       (is (str/includes? html (str ">" heading "<"))))
     (is (str/includes? html "fixtureField"))
+    (is (not (str/includes? html "runtimeOnlyField")))
     (is (str/includes? html "fixtureStatic"))
     (let [positions (map #(str/index-of html %) headings)]
       (is (and (every? some? positions) (apply < positions))))))
@@ -216,20 +301,133 @@
 
 (deftest overloads-render-honest-support-labels-and-stable-distinct-anchors
   (let [html (page-html (render/pages manifest) array-list-url)
+        articles (member-articles html)
+        exact-article (first (filter #(str/includes? % "remove(int)</code>") articles))
+        arity-article (first (filter #(str/includes? % "#remove(java.lang.Object)") articles))
         anchors (map second (re-seq #"id=\"([^\"]*remove-1-[0-9a-f]{12})\"" html))]
-    (is (str/includes? html "remove(int)"))
-    (is (str/includes? html "exact signature"))
-    (is (str/includes? html "arity-level support"))
-    (is (str/includes? html "Supported arities"))
-    (is (str/includes? html "#remove(java.lang.Object)"))
+    (is exact-article)
+    (is arity-article)
+    (is (str/includes? exact-article "exact signature"))
+    (is (not (str/includes? exact-article "arity-level support")))
+    (is (str/includes? arity-article "arity-level support"))
+    (is (str/includes? arity-article "Supported arities"))
+    (is (not (str/includes? arity-article "exact signature")))
+    (is (not (str/includes? arity-article "remove(java.lang.Object)</code>")))
     (is (str/includes? html "#removeIf(java.util.function.Predicate)"))
-    (is (not (str/includes? html "remove(java.lang.Object)</code>")))
     (is (= 2 (count anchors)))
     (is (= 2 (count (distinct anchors))))
     (is (= anchors
            (map second
                 (re-seq #"id=\"([^\"]*remove-1-[0-9a-f]{12})\""
                         (page-html (render/pages manifest) array-list-url)))))))
+
+(deftest official-constructors-use-qualified-coverage-identities
+  (let [html (class-page-for uuid-entry uuid-coverage)
+        constructors-start (str/index-of html "id=\"constructors\"")
+        extensions-start (str/index-of html "id=\"jolt-extensions\"")
+        official-html (if (and constructors-start extensions-start)
+                        (subs html constructors-start extensions-start)
+                        "")
+        extension-html (if extensions-start (subs html extensions-start) "")
+        llms (class-llms-for uuid-entry uuid-coverage)
+        llms-extensions-start (str/index-of llms "## Jolt extensions")
+        official-llms (if llms-extensions-start
+                        (subs llms 0 llms-extensions-start)
+                        llms)
+        extension-llms (if llms-extensions-start
+                         (subs llms llms-extensions-start)
+                         "")]
+    (is (str/includes? official-html "UUID(long, long)"))
+    (is (str/includes? official-html "#UUID(long,long)"))
+    (is (not (str/includes? official-html "UUID/1")))
+    (is (str/includes? extension-html "UUID/1"))
+    (is (not (str/includes? extension-html "api-jdk-link")))
+    (is (str/includes? official-llms "UUID(long, long)"))
+    (is (not (str/includes? official-llms "UUID/1")))
+    (is (str/includes? extension-llms "UUID/1"))))
+
+(deftest official-methods-use-coverage-types-for-display-and-jdk-anchors
+  (let [html (class-page-for uuid-entry uuid-coverage)
+        llms (class-llms-for uuid-entry uuid-coverage)]
+    (is (str/includes? html "nameUUIDFromBytes(byte[])"))
+    (is (str/includes? html "#nameUUIDFromBytes(byte[])"))
+    (is (not (str/includes? html "[B")))
+    (is (str/includes? llms "nameUUIDFromBytes(byte[])"))
+    (is (str/includes? llms "#nameUUIDFromBytes(byte[])"))
+    (is (not (str/includes? llms "[B")))))
+
+(deftest array-parameters-use-coverage-types-instead-of-runtime-descriptors
+  (let [to-array {:name "toArray"
+                  :static? false
+                  :arities [0 1]
+                  :varargs false
+                  :precision :mixed
+                  :signatures [{:declaring-class "java.util.Collection"
+                                :params []
+                                :return "[Ljava.lang.Object;"
+                                :support :arity}
+                               {:declaring-class "java.util.Collection"
+                                :params ["[Ljava.lang.Object;"]
+                                :return "[Ljava.lang.Object;"
+                                :support :arity}
+                               {:declaring-class "java.util.Collection"
+                                :params ["java.util.function.IntFunction"]
+                                :return "[Ljava.lang.Object;"
+                                :support :signature}]
+                  :targets :all}
+        entry (update array-list :methods conj to-array)
+        coverage (conj (:coverage manifest)
+                       {:class "java.util.ArrayList"
+                        :kind :method
+                        :name "toArray"
+                        :static? false
+                        :params []
+                        :return "java.lang.Object[]"
+                        :support :arity
+                        :review :reviewed}
+                       {:class "java.util.ArrayList"
+                        :kind :method
+                        :name "toArray"
+                        :static? false
+                        :params ["java.lang.Object[]"]
+                        :return "java.lang.Object[]"
+                        :support :arity
+                        :review :reviewed}
+                       {:class "java.util.ArrayList"
+                        :kind :method
+                        :name "toArray"
+                        :static? false
+                        :params ["java.util.function.IntFunction"]
+                        :return "java.lang.Object[]"
+                        :support :signature
+                        :review :reviewed})
+        html (class-page-for entry coverage)
+        llms (class-llms-for entry coverage)]
+    (is (str/includes? html "#toArray(java.lang.Object[])"))
+    (is (str/includes? html "Return type: <code>java.lang.Object[]</code>"))
+    (is (not (str/includes? html "[Ljava.lang.Object;")))
+    (is (str/includes? llms "#toArray(java.lang.Object[])"))
+    (is (str/includes? llms "Return type: `java.lang.Object[]`"))
+    (is (not (str/includes? llms "[Ljava.lang.Object;")))))
+
+(deftest fields-use-official-coverage-in-html-and-llms
+  (let [entry (assoc array-list :fields
+                     [{:name "officialField" :static? false :targets :all}
+                      {:name "runtimeOnlyField" :static? false :targets :all}])
+        coverage (conj (:coverage manifest)
+                       {:class "java.util.ArrayList"
+                        :kind :field
+                        :name "officialField"
+                        :static? false
+                        :params []
+                        :return "java.lang.String"
+                        :support :signature
+                        :review :reviewed})
+        html (class-page-for entry coverage)
+        llms (class-llms-for entry coverage)]
+    (doseq [content [html llms]]
+      (is (str/includes? content "officialField"))
+      (is (not (str/includes? content "runtimeOnlyField"))))))
 
 (deftest type-only-classes-describe-the-type-model-without-callable-claims
   (let [html (page-html (render/pages manifest) string-url)]
@@ -259,6 +457,80 @@
     (is (str/includes? html "Excluded by the fixture coverage policy."))
     (is (str/includes? html "removeIf"))
     (is (not (str/includes? html "%")))))
+
+(deftest coverage-support-assertions-are-scoped-to-their-review-headings
+  (let [html (page-html (render/pages manifest) "/api/java/coverage.html")
+        reviewed (coverage-section html "reviewed")
+        candidate (coverage-section html "candidate")]
+    (is (str/includes? reviewed "exact signature"))
+    (is (str/includes? reviewed "arity-level support"))
+    (is (not (str/includes? candidate "exact signature")))
+    (is (not (str/includes? candidate "arity-level support")))))
+
+(deftest coverage-reports-completion-support-totals-and-type-only-classes
+  (let [html (page-html (render/pages manifest) "/api/java/coverage.html")
+        llms-entry (->> (render/llms-pages manifest)
+                        (filter #(= "/api/java/coverage.html" (:url %)))
+                        first)
+        llms (:content llms-entry)]
+    (doseq [content [html llms]]
+      (is (str/includes? content "Review completion"))
+      (is (str/includes? content "4 of 5"))
+      (is (str/includes? content "Exact support"))
+      (is (str/includes? content "Arity-only support"))
+      (is (str/includes? content "Type-only classes"))
+      (is (str/includes? content "java.lang.String"))
+      (is (not (str/includes? content "%"))))
+    (is (str/includes? html "id=\"coverage-summary\""))
+    (is (str/includes? html "id=\"coverage-type-only-classes\""))
+    (is (str/includes? html "/api/java/java.lang/String.html"))
+    (is (str/includes? llms "Exact support: 1"))
+    (is (str/includes? llms "Arity-only support: 2"))))
+
+(deftest renders-structured-manifest-divergences-in-html-and-llms
+  (let [divergence {:id "java-varargs-loose-calls"
+                    :category :permissive
+                    :behavior "(String/format \"%s\" (to-array []))"
+                    :jvm "uses JVM varargs dispatch"
+                    :jolt "uses Jolt varargs dispatch"
+                    :note "Calls with explicit arrays agree on both hosts."
+                    :url "https://github.com/jolt-lang/jolt/blob/example/known-divergences.edn"}
+        format-method {:name "format"
+                       :static? true
+                       :arities []
+                       :varargs true
+                       :varargs-min 1
+                       :precision :signature
+                       :signatures [{:declaring-class "java.lang.String"
+                                     :params ["java.lang.String" "java.lang.Object[]"]
+                                     :return "java.lang.String"
+                                     :support :signature}]
+                       :divergences [divergence]
+                       :targets :all}
+        entry (update array-list :methods conj format-method)
+        coverage (conj (:coverage manifest)
+                       {:class "java.util.ArrayList"
+                        :kind :method
+                        :name "format"
+                        :static? true
+                        :params ["java.lang.String" "java.lang.Object[]"]
+                        :return "java.lang.String"
+                        :support :signature
+                        :review :reviewed
+                        :divergences [divergence]})
+        html (class-page-for entry coverage)
+        llms (class-llms-for entry coverage)]
+    (doseq [content [html llms]]
+      (is (str/includes? content "Known divergences"))
+      (is (str/includes? content "permissive"))
+      (is (str/includes? content "JVM"))
+      (is (str/includes? content "Jolt"))
+      (is (str/includes? content "uses JVM varargs dispatch"))
+      (is (str/includes? content "uses Jolt varargs dispatch"))
+      (is (str/includes? content "Calls with explicit arrays agree on both hosts."))
+      (is (str/includes? content "https://github.com/jolt-lang/jolt/blob/example/known-divergences.edn")))
+    (is (= 1 (count (re-seq #"known-divergences\.edn" html))))
+    (is (= 1 (count (re-seq #"known-divergences\.edn" llms))))))
 
 (deftest java-pages-have-no-duplicate-ids-and-generate-deterministically
   (let [pages (render/pages manifest)]
@@ -380,6 +652,10 @@
         (is (some #(= "/api/java/java.util/ArrayList.html#instance-methods" (:href %))
                   api-documents))
         (is (seq api-documents))
+        (let [hrefs (mapv :href api-documents)]
+          (is (= (count hrefs) (count (distinct hrefs)))
+              (str "duplicate API search hrefs: "
+                   (pr-str (sort (for [[href n] (frequencies hrefs) :when (> n 1)] href))))))
         (is (every? #(= "v0.0.0-test" (:release %)) api-documents))
         (is (every? #(= revision (:revision %)) api-documents))
         (is (str/includes? full-document

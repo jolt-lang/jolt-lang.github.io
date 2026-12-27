@@ -14,8 +14,17 @@
     [:a.api-source {:href url :target "_blank" :rel "noopener"}
      (h (str (:file source) ":" (:line source)))]))
 
-(defn- markdown-doc [doc]
-  (md-to-html-string doc))
+(defn- anchor-slug [value]
+  (str/replace value #"[^A-Za-z0-9_-]+" "-"))
+
+(defn- markdown-doc [prefix doc]
+  (let [heading-index (atom 0)
+        prefix (anchor-slug prefix)]
+    (str/replace (md-to-html-string doc)
+                 #"<h([23])(?![^>]*\bid=)([^>]*)>"
+                 (fn [[_ level attrs]]
+                   (str "<h" level " id=\"" prefix "-heading-"
+                        (swap! heading-index inc) "\"" attrs ">")))))
 
 (defn- var-signature [var-name arglist]
   (pr-str (list (symbol var-name) arglist)))
@@ -32,15 +41,15 @@
    [:div.api-docstring
     (if (str/blank? doc)
       "No docstring provided"
-      (markdown-doc doc))]
+      (markdown-doc (str name "-doc") doc))]
    (source-link revision source)])
 
 (defn namespace-content [{:keys [name doc source vars revision]}]
   [:div.api-namespace
    (when-not (str/blank? doc)
-     [:div.api-namespace-doc (markdown-doc doc)])
+     [:div.api-namespace-doc (markdown-doc (str name "-namespace-doc") doc)])
    (source-link revision source)
-   [:section.api-var-summary
+   [:section.api-var-summary {:id "public-vars"}
     [:h2 "Public vars"]
     [:ul.api-var-list
      (for [{var-name :name var-macro :macro var-dynamic :dynamic} (sort-by :name vars)]
@@ -110,26 +119,32 @@
     (:name member)))
 
 (defn- coverage-variants [class-entry kind member coverage]
-  (let [name (member-name class-entry kind member)]
+  (let [name (member-name class-entry kind member)
+        coverage-name (if (= :constructor kind) (:name class-entry) name)]
     (for [row coverage
           :when (and (= (:name class-entry) (:class row))
                      (= kind (:kind row))
-                     (= name (:name row))
+                     (= coverage-name (:name row))
                      (= (boolean (:static? member)) (:static? row))
-                     (contains? (set (:arities member)) (count (:params row)))
                      (#{:signature :arity} (:support row)))]
       {:declaring-class (:class row)
        :params (:params row)
        :return (:return row)
-       :support (:support row)})))
+       :support (:support row)
+       :divergences (:divergences row)})))
+
+(defn- official-members [class-entry kind members coverage]
+  (filter #(seq (coverage-variants class-entry kind % coverage)) members))
 
 (defn- official-methods [class-entry coverage]
-  (filter #(seq (coverage-variants class-entry :method % coverage))
-          (:methods class-entry)))
+  (official-members class-entry :method (:methods class-entry) coverage))
 
 (defn- member-variants [class-entry kind member coverage]
-  (let [signatures (or (seq (:signatures member))
-                       (seq (coverage-variants class-entry kind member coverage)))
+  (let [signatures (or (when-not (= :extension kind)
+                         (seq (coverage-variants class-entry kind member coverage)))
+                       (when-not (and (= :extension kind)
+                                      (= :constructor (:kind member)))
+                         (seq (:signatures member))))
         name (member-name class-entry kind member)]
     (for [signature (or signatures
                         (for [arity (:arities member)]
@@ -139,14 +154,12 @@
              :member member
              :name name
              :static? (boolean (:static? member))
-             :arity (or (:arity signature) (count (:params signature)))))))
+             :arity (or (:arity signature) (count (:params signature)))
+             :divergences (or (:divergences signature) (:divergences member))))))
 
 (defn- signature-identity [variant]
   (select-keys variant
                [:kind :name :static? :arity :params :return :support :declaring-class]))
-
-(defn- anchor-slug [value]
-  (str/replace value #"[^A-Za-z0-9_-]+" "-"))
 
 (defn- anchor-variants [variants]
   (let [variants (->> variants
@@ -192,13 +205,35 @@
          [:a.api-jdk-link {:href url :target "_blank" :rel "noopener"}
           "JDK 21 overload details"]))]))
 
+(defn- divergence-content [{:keys [id category behavior jvm jolt note url]}]
+  [:div.api-divergence
+   [:p (when category [:span.api-marker (h (name category))])
+    (when id [:code (h id)])]
+   (when behavior [:p "Behavior: " [:code (h behavior)]])
+   (when jvm [:p "JVM: " (h jvm)])
+   (when jolt [:p "Jolt: " (h jolt)])
+   (when note [:p (h note)])
+   (when url [:a.api-divergence-link {:href url :target "_blank" :rel "noopener"}
+              "Divergence reference"])])
+
+(defn- divergences-content [variants]
+  (let [divergences (distinct (mapcat :divergences variants))]
+    (when (seq divergences)
+      [:div.api-divergences
+       [:h4 "Known divergences"]
+       (map divergence-content divergences)])))
+
 (defn- callable-group-content [class-entry kind coverage members]
   (let [variants (anchor-variants
                    (mapcat #(member-variants class-entry kind % coverage) members))]
-    (for [[member-name variants] (sort-by key (group-by :name variants))]
-      [:section.api-method-group
+    (for [[member-name variants] (sort-by key (group-by :name variants))
+          :let [group-id (str (name kind) "-"
+                              (when (:static? (first variants)) "static-")
+                              (anchor-slug member-name))]]
+      [:section.api-method-group {:id group-id}
        [:h3 [:code (h member-name)]]
-       (map #(variant-content class-entry %) variants)])))
+       (map #(variant-content class-entry %) variants)
+       (divergences-content variants)])))
 
 (defn- fields-content [fields]
   [:ul.api-field-list
@@ -212,8 +247,10 @@
   (let [callable? (= :callable support)
         methods (official-methods class-entry coverage)
         sections (when callable?
-                   [[:constructor "Constructors" "constructors" (:constructors class-entry)]
-                    [:fields "Fields" "fields" (:fields class-entry)]
+                   [[:constructor "Constructors" "constructors"
+                     (official-members class-entry :constructor (:constructors class-entry) coverage)]
+                    [:fields "Fields" "fields"
+                     (official-members class-entry :field (:fields class-entry) coverage)]
                     [:method "Static methods" "static-methods" (filter :static? methods)]
                     [:method "Instance methods" "instance-methods" (remove :static? methods)]])]
     [:div.api-class
@@ -227,7 +264,7 @@
        [:p.api-type-only-note
         "This entry records the Java type hierarchy only; it makes no callable JDK member support claim."])
      (when (seq supers)
-       [:section.api-supers
+       [:section.api-supers {:id "type-hierarchy"}
         [:h2 "Type hierarchy"]
         [:ul (for [super supers] [:li [:code (h super)]])]])
      (when callable?
@@ -238,7 +275,7 @@
             (fields-content members)
             (callable-group-content class-entry kind coverage members))]))
      (when (and callable? (seq (:extensions class-entry)))
-       [:section.api-member-section
+       [:section.api-member-section {:id "jolt-extensions"}
         [:h2 "Jolt extensions"]
         (callable-group-content class-entry :extension coverage (:extensions class-entry))])]))
 
@@ -283,12 +320,43 @@
      [:td (target-badges (:targets row))]
      [:td (or (:reason row) "")]]))
 
+(defn- coverage-totals [coverage]
+  {:total (count coverage)
+   :reviewed (count (remove #(= :unreviewed (:review %)) coverage))
+   :exact (count (filter #(= :signature (:support %)) coverage))
+   :arity (count (filter #(= :arity (:support %)) coverage))})
+
+(defn- coverage-summary-content [coverage]
+  (let [{:keys [total reviewed exact arity]} (coverage-totals coverage)]
+    [:section.api-coverage-summary {:id "coverage-summary"}
+     [:h2 "Coverage summary"]
+     [:dl
+      [:dt "Review completion"]
+      [:dd (str reviewed " of " total " entries have explicit dispositions")]
+      [:dt "Exact support"]
+      [:dd (str exact)]
+      [:dt "Arity-only support"]
+      [:dd (str arity)]]]))
+
+(defn- type-only-classes-content [classes]
+  (let [classes (sort-by :name (filter #(= :type-only (:support %)) classes))]
+    [:section.api-coverage-type-only {:id "coverage-type-only-classes"}
+     [:h2 "Type-only classes"]
+     [:p "These entries record Java type hierarchies without callable member support claims."]
+     (if (seq classes)
+       [:ul (for [class-entry classes]
+              [:li [:a {:href (class-route class-entry)}
+                    [:code (h (:name class-entry))]]])]
+       [:p "None recorded."])]))
+
 (defn coverage-content [manifest]
   (let [index (api/index-manifest manifest)
         reviews [:reviewed :candidate :excluded :unreviewed]
         rows-by-review (group-by :review (:coverage manifest))]
     [:div.api-coverage
      [:p "Support and review status for the Java members recorded in this manifest."]
+     (coverage-summary-content (:coverage manifest))
+     (type-only-classes-content (:classes manifest))
      (for [review reviews
            :let [rows (sort-by (juxt :class :kind :name :static? :params)
                                (get rows-by-review review))]
@@ -305,11 +373,11 @@
 (defn- landing-content []
   [:div.api-landing
    [:p "Generated documentation for the APIs shipped in this Jolt release."]
-   [:section
+   [:section {:id "clojure-api"}
     [:h2 "Clojure API"]
     [:p "Browse public namespaces, vars, signatures, documentation, and source links."]
     [:a {:href "/api/clojure/"} "Browse Clojure namespaces"]]
-   [:section
+   [:section {:id "java-api"}
     [:h2 "Java API"]
     [:p "Browse Java packages, type support, member signatures, and review status."]
     [:a {:href "/api/java/"} "Browse Java packages"]]])
@@ -392,7 +460,7 @@
                        "\n\n"))
                 (if (str/blank? doc) "No docstring provided" doc))))))
 
-(defn- variant-llms-content [{:keys [name params return support arity]}]
+(defn- variant-llms-content [class-entry {:keys [kind name params return support arity] :as variant}]
   (let [exact? (= :signature support)]
     (str "#### `" (if exact?
                     (exact-signature name params)
@@ -400,7 +468,25 @@
          "Support: " (get support-labels support (clojure.core/name support)) "\n\n"
          (if exact?
            (str "Return type: `" (or return "void") "`")
-           (str "Supported arity: " arity)))))
+           (str "Supported arity: " arity))
+         (when-not (= :extension kind)
+           (when-let [url (jdk-member-url class-entry kind name variant)]
+             (str "\n\n[JDK 21 overload details](" url ")"))))))
+
+(defn- divergences-llms-content [variants]
+  (let [divergences (distinct (mapcat :divergences variants))]
+    (when (seq divergences)
+      (str "#### Known divergences\n\n"
+           (str/join
+             "\n\n"
+             (for [{:keys [id category behavior jvm jolt note url]} divergences]
+               (str (when id (str "`" id "`"))
+                    (when category (str " (" (name category) ")"))
+                    (when behavior (str "\n\nBehavior: `" behavior "`"))
+                    (when jvm (str "\n\nJVM: " jvm))
+                    (when jolt (str "\n\nJolt: " jolt))
+                    (when note (str "\n\n" note))
+                    (when url (str "\n\n[Divergence reference](" url ")")))))))))
 
 (defn- callable-llms-content [class-entry kind coverage members]
   (let [variants (anchor-variants
@@ -410,7 +496,9 @@
         "\n\n"
         (for [[member-name member-variants] (sort-by key (group-by :name variants))]
           (str "### `" member-name "`\n\n"
-               (str/join "\n\n" (map variant-llms-content member-variants)))))
+               (str/join "\n\n" (map #(variant-llms-content class-entry %) member-variants))
+               (when-let [divergences (divergences-llms-content member-variants)]
+                 (str "\n\n" divergences)))))
       "None recorded.")))
 
 (defn- fields-llms-content [fields]
@@ -423,8 +511,10 @@
 (defn- class-llms-content [class-entry coverage]
   (let [callable? (= :callable (:support class-entry))
         methods (official-methods class-entry coverage)
-        sections [[:constructor "Constructors" (:constructors class-entry)]
-                  [:fields "Fields" (:fields class-entry)]
+        sections [[:constructor "Constructors"
+                   (official-members class-entry :constructor (:constructors class-entry) coverage)]
+                  [:fields "Fields"
+                   (official-members class-entry :field (:fields class-entry) coverage)]
                   [:method "Static methods" (filter :static? methods)]
                   [:method "Instance methods" (remove :static? methods)]]]
     (str "Support: " (if callable? "callable" "type model only") "\n\n"
@@ -451,8 +541,21 @@
                                        (:extensions class-entry)))))))
 
 (defn- coverage-llms-content [manifest]
-  (let [rows-by-review (group-by :review (:coverage manifest))]
+  (let [rows-by-review (group-by :review (:coverage manifest))
+        {:keys [total reviewed exact arity]} (coverage-totals (:coverage manifest))
+        type-only (sort-by :name (filter #(= :type-only (:support %)) (:classes manifest)))]
     (str "Support and review status for the Java members recorded in this manifest.\n\n"
+         "## Coverage summary\n\n"
+         "Review completion: " reviewed " of " total " entries have explicit dispositions.\n\n"
+         "Exact support: " exact "\n\n"
+         "Arity-only support: " arity "\n\n"
+         "## Type-only classes\n\n"
+         "These entries record Java type hierarchies without callable member support claims.\n\n"
+         (if (seq type-only)
+           (str/join "\n" (for [class-entry type-only]
+                            (str "- [`" (:name class-entry) "`](" (class-route class-entry) ")")))
+           "None recorded.")
+         "\n\n"
          (str/join
            "\n\n"
            (for [review [:reviewed :candidate :excluded :unreviewed]
