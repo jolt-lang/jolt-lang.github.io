@@ -67,6 +67,25 @@
                "/stdlib/clojure/string.clj#L100")))
     (is (str/includes? html "clojure/string.clj:100"))))
 
+(deftest legacy-file-only-source-links-are-preserved
+  (let [html (namespace-html (assoc namespace-entry :revision revision))]
+    (is (str/includes?
+          html
+          (str "https://github.com/jolt-lang/jolt/blob/" revision
+               "/stdlib/clojure/string.clj#L100")))
+    (is (str/includes? html ">stdlib/clojure/string.clj:100</a>"))))
+
+(deftest source-less-vars-render-without-source-links
+  (let [entry (update namespace-entry :vars
+                      (fn [vars] (mapv #(dissoc % :source) vars)))
+        html (namespace-html (assoc entry :revision revision))
+        join-html (re-find #"(?s)<section class=\"api-var\" id=\"join\">.*?</section>"
+                           html)]
+    (is join-html)
+    (is (not (str/includes? (or join-html "") "api-source")))
+    (is (not (str/includes? (or join-html "")
+                            "github.com/jolt-lang/jolt/blob")))))
+
 (deftest renders-markdown-and-var-metadata-markers
   (let [entry (update-in namespace-entry [:vars 0]
                          assoc :macro true :dynamic true :doc "Joins **collections**.")
