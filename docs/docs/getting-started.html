@@ -259,93 +259,520 @@
     </nav>
     
     <div id="content">
-      <p>Jolt is a Clojure implementation that runs on <a href='https://cisco.github.io/ChezScheme/'>Chez Scheme</a>. It reads Clojure source, analyzes it to a host-neutral IR, emits Scheme, and runs it on Chez. The compiler is self-hosted (written in Clojure and compiling itself) and ships a Clojure-compatible standard library.</p><h2 id="requirements">Requirements</h2><p>Prebuilt binaries ship for <strong>Linux x86<i>64 and aarch64</strong>, <strong>macOS arm64 and x86</i>64</strong>, <strong>Windows x86_64</strong> and **Android aarch64** (Termux). They need only the base system libraries. The Linux binaries are built in manylinux2014, so they run on glibc 2.17 or newer (CentOS 7+, Ubuntu 14.04+, Debian 8+, Amazon Linux 2+); the installer checks that the binary runs and reports the glibc it needs if not. The macOS binaries need macOS 11 or newer. Anything else (musl/Alpine, other architectures) builds from source; see <a href='#from_source'>From source</a>.</p><h2 id="install">Install</h2><p><strong>On musl/Alpine or an architecture not listed above there is no prebuilt binary. Follow the <a href='#from_source'>From source</a> instructions instead.</strong></p><p>The quickest way is the prebuilt <code>jolt</code> binary. It bundles the runtime, compiler, and standard library, so there is no JVM, no Chez, and nothing else to install.</p><p>With Homebrew:</p><pre><code class="bash">brew install jolt-lang/jolt/jolt
-</code></pre><p>Or with the install script, which picks the release archive for the machine it runs on (<code>jolt-&lt;version&gt;-&lt;arch&gt;-&lt;os&gt;.tar.gz</code>, for example <code>jolt-v0.8.34-aarch64-linux.tar.gz</code> on arm64 Linux). It installs to <code>&#126;/.local/bin</code>, or <code>/usr/local/bin</code> when run as root; <code>PREFIX=&lt;dir&gt;</code> puts the binary in <code>&lt;dir&gt;/bin</code>, and <code>--dir &lt;dir&gt;</code> / <code>--version &lt;version&gt;</code> override everything:</p><pre><code class="bash">curl -sL https://raw.githubusercontent.com/jolt-lang/jolt/main/install | bash
-</code></pre><p>Then:</p><pre><code class="bash">jolt -e '&#40;+ 1 2&#41;'        # =&gt; 3
-</code></pre><h3 id="from_source">From source</h3><p>Jolt also runs straight from a clone. <code>make seed</code> builds the patched <a href='https://cisco.github.io/ChezScheme/'>Chez Scheme</a> jolt runs on and mints the bootstrap seed from a pinned stage0 seed, once:</p><pre><code class="bash">git clone --recurse-submodules https://github.com/jolt-lang/jolt.git
+      <p>Jolt is a Clojure implementation that runs on <a href="https://cisco.github.io/ChezScheme/">Chez Scheme</a>. It reads Clojure source, analyzes it to a
+host-neutral IR, emits Scheme, and runs it on Chez. The compiler is self-hosted (written in Clojure
+and compiling itself) and ships a Clojure-compatible standard library.</p>
+<h2 id="requirements">Requirements</h2>
+<p>Prebuilt binaries ship for <strong>Linux x86_64 and aarch64</strong>, <strong>macOS arm64 and x86_64</strong>, <strong>Windows x86_64</strong> and <strong>Android
+aarch64</strong> (Termux). They need only the base system libraries. The Linux binaries are built in manylinux2014, so they
+run on glibc 2.17 or newer (CentOS 7+, Ubuntu 14.04+, Debian 8+, Amazon Linux 2+); the installer checks that the binary
+runs and reports the glibc it needs if not. The macOS binaries need macOS 11 or newer. Anything else (musl/Alpine, other
+architectures) builds from source; see <a href="#from_source">From source</a>.</p>
+<h2 id="install">Install</h2>
+<p><strong>On musl/Alpine or an architecture not listed above there is no prebuilt binary. Follow the <a href="#from_source">From source</a> instructions instead.</strong></p>
+<p>The quickest way is the prebuilt <code>jolt</code> binary. It bundles the runtime, compiler,
+and standard library, so there is no JVM, no Chez, and nothing else to install.</p>
+<p>With Homebrew:</p>
+<pre><code class="bash">brew install jolt-lang/jolt/jolt
+</code></pre>
+<p>Or with the install script, which picks the release archive for the machine it runs on (<code>jolt-&lt;version&gt;-&lt;arch&gt;-&lt;os&gt;.tar.gz</code>,
+for example <code>jolt-v0.8.34-aarch64-linux.tar.gz</code> on arm64 Linux). It installs to <code>~/.local/bin</code>, or <code>/usr/local/bin</code> when run as root; <code>PREFIX=&lt;dir&gt;</code> puts the
+binary in <code>&lt;dir&gt;/bin</code>, and <code>--dir &lt;dir&gt;</code> / <code>--version &lt;version&gt;</code> override everything:</p>
+<pre><code class="bash">curl -sL https://raw.githubusercontent.com/jolt-lang/jolt/main/install | bash
+</code></pre>
+<p>Then:</p>
+<pre><code class="bash">jolt -e '(+ 1 2)'        # =&gt; 3
+</code></pre>
+<h3 id="from_source">From source</h3>
+<p>Jolt also runs straight from a clone. <code>make seed</code> builds the patched
+<a href="https://cisco.github.io/ChezScheme/">Chez Scheme</a> jolt runs on and mints the bootstrap seed from a pinned
+stage0 seed, once:</p>
+<pre><code class="bash">git clone --recurse-submodules https://github.com/jolt-lang/jolt.git
 cd jolt
 make seed
-bin/jolt -e '&#40;+ 1 2&#41;'        # =&gt; 3
-</code></pre><p>The submodules pull the vendored regex and SCI sources used by the tests. (The conformance test suite additionally uses Clojure on the JVM as an oracle, but running Jolt does not.)</p><p>The examples below assume the installed <code>jolt</code>; from a clone, run <code>bin/jolt</code> instead.</p><h2 id="evaluating_code">Evaluating code</h2><p><code>jolt -e EXPR</code> evaluates a Clojure expression and prints the result:</p><pre><code class="bash">$ jolt -e '&#40;-&gt;&gt; &#40;range 10&#41; &#40;filter even?&#41; &#40;map &#40;fn &#91;x&#93; &#40;&#42; x x&#41;&#41;&#41; &#40;reduce +&#41;&#41;'
+bin/jolt -e '(+ 1 2)'        # =&gt; 3
+</code></pre>
+<p>The submodules pull the vendored regex and SCI sources used by the tests. (The conformance test
+suite additionally uses Clojure on the JVM as an oracle, but running Jolt does not.)</p>
+<p>The examples below assume the installed <code>jolt</code>; from a clone, run <code>bin/jolt</code> instead.</p>
+<h2 id="evaluating_code">Evaluating code</h2>
+<p><code>jolt -e EXPR</code> evaluates a Clojure expression and prints the result:</p>
+<pre><code class="bash">$ jolt -e '(-&gt;&gt; (range 10) (filter even?) (map (fn [x] (* x x))) (reduce +))'
 120
-$ jolt -e '&#40;/ 1 2&#41;'
+$ jolt -e '(/ 1 2)'
 1/2
-</code></pre><h2 id="running_a_project">Running a project</h2><p><code>jolt</code> is both the runtime and the dependency front-end. Point it at a file, a namespace, or a <code>deps.edn</code> project:</p><pre><code class="bash">jolt run FILE          # run a Clojure file
+</code></pre>
+<h2 id="running_a_project">Running a project</h2>
+<p><code>jolt</code> is both the runtime and the dependency front-end. Point it at a file, a namespace, or a
+<code>deps.edn</code> project:</p>
+<pre><code class="bash">jolt run FILE          # run a Clojure file
 jolt run -m myapp.core # resolve deps.edn, load the ns, call -main
-jolt -M:alias &#91;args&#93;   # run an alias's :main-opts
+jolt -M:alias [args]   # run an alias's :main-opts
 jolt path              # print the resolved source roots
-</code></pre><p>You can also point Jolt at a directory of Clojure source with no dependency machinery, using <code>JOLT&#95;PATH</code> (a colon-separated list of directories, like a classpath):</p><pre><code class="bash">JOLT&#95;PATH=/path/to/lib/src jolt run myfile.clj
-</code></pre><h2 id="running_a_script">Running a script</h2><p>A file runs with <code>run</code> or without it, and needs no extension and no build step:</p><pre><code class="bash">jolt script.clj            # load a file &#40;`jolt run script.clj` is the same&#41;
+</code></pre>
+<p>You can also point Jolt at a directory of Clojure source with no dependency machinery, using <code>JOLT_PATH</code>
+(a colon-separated list of directories, like a classpath):</p>
+<pre><code class="bash">JOLT_PATH=/path/to/lib/src jolt run myfile.clj
+</code></pre>
+<h2 id="running_a_script">Running a script</h2>
+<p>A file runs with <code>run</code> or without it, and needs no extension and no build step:</p>
+<pre><code class="bash">jolt script.clj            # load a file (`jolt run script.clj` is the same)
 jolt -f build              # ...when the file's name is a command or a task
 jolt script script.clj     # compile each fn only when it is first called
 jolt - &lt; script.clj        # read the program from stdin
-</code></pre><p>So a first line of <code>#!/usr/bin/env jolt</code> makes the file an executable script, the way a <code>bb</code> one is: all it needs is a <code>jolt</code> on <code>PATH</code>: an installed binary, or a symlink to a checkout's <code>bin/jolt</code>. <code>#!</code> is a comment to end of line in Clojure's reader, so the line costs the program nothing:</p><pre><code class="bash">$ cat hello
+</code></pre>
+<p>So a first line of <code>#!/usr/bin/env jolt</code> makes the file an executable script, the way a <code>bb</code> one is: all it
+needs is a <code>jolt</code> on <code>PATH</code>: an installed binary, or a symlink to a checkout's <code>bin/jolt</code>. <code>#!</code> is
+a comment to end of line in Clojure's reader, so the line costs the program nothing:</p>
+<pre><code class="bash">$ cat hello
 #!/usr/bin/env jolt
-&#40;println &quot;hello&quot; &#40;first &#42;command-line-args&#42;&#41;&#41;
+(println &quot;hello&quot; (first *command-line-args*))
 $ chmod +x hello
 $ ./hello world
 hello world
-</code></pre><p>Arguments after the script are <code>&#42;command-line-args&#42;</code> (the first standalone <code>--</code> ends option parsing) <code>&#42;file&#42;</code> is the script, stdin is left for the program to read, and <code>&#40;System/exit n&#41;</code> sets the process's exit status (an uncaught exception exits 1). An <code>&#40;ns …&#41;</code> form with <code>:require</code>s is fine, and when the directory has a <code>deps.edn</code> the script sees the project's paths and dependencies, like any other run. A script can also declare its dependencies inline, with no <code>deps.edn</code> at all: see <a href='/docs/building-and-deps.html#adding_deps_from_a_script'>Adding deps from a script</a>.</p><p>Running a file sets the <code>jolt.file</code> system property to its absolute path, as babashka sets <code>babashka.file</code>. A script that another one may <code>load-file</code> (to reuse its functions) can compare it with <code>&#42;file&#42;</code> to run its entry point only when it is the file being run:</p><pre><code class="clojure">&#40;ns tool&#41;
+</code></pre>
+<p>Arguments after the script are <code>*command-line-args*</code> (the first standalone <code>--</code> ends option parsing) <code>*file*</code> is
+the script, stdin is left for the program to read, and <code>(System/exit n)</code> sets the process's exit status (an
+uncaught exception exits 1). An <code>(ns …)</code> form with <code>:require</code>s is fine, and when the directory has a
+<code>deps.edn</code> the script sees the project's paths and dependencies, like any other run. A script can also
+declare its dependencies inline, with no <code>deps.edn</code> at all: see <a href="/docs/building-and-deps.html#adding_deps_from_a_script">Adding deps from a script</a>.</p>
+<p>Running a file sets the <code>jolt.file</code> system property to its absolute path, as babashka sets <code>babashka.file</code>. A script that
+another one may <code>load-file</code> (to reuse its functions) can compare it with <code>*file*</code> to run its entry point only when it is
+the file being run:</p>
+<pre><code class="clojure">(ns tool)
 
-&#40;defn -main &#91;&amp; args&#93; &#40;println &quot;running tool with&quot; args&#41;&#41;
+(defn -main [&amp; args] (println &quot;running tool with&quot; args))
 
-&#40;when &#40;= &#42;file&#42; &#40;System/getProperty &quot;jolt.file&quot;&#41;&#41;
-  &#40;apply -main &#42;command-line-args&#42;&#41;&#41;
-</code></pre><p><code>jolt tool.clj a b</code> prints <code>running tool with &#40;a b&#41;</code>; a script that does <code>&#40;load-file &quot;tool.clj&quot;&#41;</code> gets <code>tool/-main</code> without running it, because the property names the file given on the command line, not the one being loaded. A program read from stdin or given with <code>-e</code> leaves the property unset. A task whose <code>:main-opts</code> run a script sets it too, except for the <code>:depends</code> that <code>run --parallel</code> runs side by side, where one process-wide property could name only one of them.</p><p>A built-in command wins a name it shares with a file (<code>jolt build</code> is always the compiler) which is what <code>-f</code> is for. A task loses to one: a <code>greet</code> file on disk is what <code>jolt greet</code> means when the project also has a <code>greet</code> task. Windows has no kernel shebang, so there <code>jolt script</code> is how a script runs.</p><p>Startup is Jolt's boot floor. The runtime and compiler image are instantiated on every run, which measures around 0.17s against babashka's 0.01s on the same machine. A script called in a loop is better compiled once: give it an <code>&#40;ns …&#41;</code> with a <code>-main</code> and <a href='#compiling_a_standalone_binary'>build it into a binary</a>. A script that loads a large library but calls little of it starts several times faster under <code>jolt script</code>, which compiles each fn when it is first called rather than at load: requiring <code>sci.core</code> takes about 0.3s instead of 1.2–2s. A shebang line of <code>#!/usr/bin/env -S jolt script</code> runs a script that way. The cost is later compile errors and thinner stack traces; see <a href='/docs/performance-idioms.html#load_a_large_project_lazily'>Load a large project lazily</a>.</p><h2 id="diagnostics">Diagnostics</h2><p>Jolt has a few compile-time diagnostics beyond the default error report.</p><p><strong>"Did you mean?"</strong>: when a bare symbol doesn't resolve, the error lists the closest in-scope names by edit distance (current-namespace vars, <code>clojure.core</code> publics, and lexical locals):</p><pre><code class="bash">$ jolt -e '&#40;prinltn 1&#41;'
-Unable to resolve symbol: prinltn in this context &#40;did you mean print, printf, println?&#41;
-</code></pre><p><strong><code>JOLT&#95;DIAG=edn</code></strong>: emit an uncaught error as a single line of valid EDN to stderr instead of the human report, so an editor or tool can read it back. The map carries the human <code>:message</code> and the source <code>:line</code>/<code>:column</code>/<code>:file</code>; an unresolved symbol also carries structured <code>:type</code>/<code>:symbol</code>/<code>:suggestions</code>/<code>:ns</code>. Default output is unchanged.</p><p><strong>Calls that can never succeed</strong> are compile errors. When the form itself proves an argument has a type the call always throws on, compilation stops with <code>analyze/type-error</code>, located at the call, and lists every such call in the form:</p><pre><code class="bash">$ jolt -e '&#40;defn f &#91;&#93; &#40;+ &quot;s&quot; 1&#41;&#41;'
-error&#91;analyze/type-error&#93;: `+` requires a number, but argument 1 &#40;&quot;s&quot;&#41; is a string, so this call always throws
+(when (= *file* (System/getProperty &quot;jolt.file&quot;))
+  (apply -main *command-line-args*))
+</code></pre>
+<p><code>jolt tool.clj a b</code> prints <code>running tool with (a b)</code>; a script that does <code>(load-file &quot;tool.clj&quot;)</code> gets <code>tool/-main</code> without
+running it, because the property names the file given on the command line, not the one being loaded. A program read from
+stdin or given with <code>-e</code> leaves the property unset. A task whose <code>:main-opts</code> run a script sets it too, except for the
+<code>:depends</code> that <code>run --parallel</code> runs side by side, where one process-wide property could name only one of them.</p>
+<p>A built-in command wins a name it shares with a file (<code>jolt build</code> is always the compiler) which is what
+<code>-f</code> is for. A task loses to one: a <code>greet</code> file on disk is what <code>jolt greet</code> means when the project
+also has a <code>greet</code> task. Windows has no kernel shebang, so there <code>jolt script</code> is how a script runs.</p>
+<p>Startup is Jolt's boot floor. The runtime and compiler image are instantiated on every run, which
+measures around 0.17s against babashka's 0.01s on the same machine. A script called in a loop is
+better compiled once: give it an <code>(ns …)</code> with a <code>-main</code> and <a href="#compiling_a_standalone_binary">build it into a binary</a>.
+A script that loads a large library but calls little of it starts several times faster under
+<code>jolt script</code>, which compiles each fn when it is first called rather than at load: requiring <code>sci.core</code> takes
+about 0.3s instead of 1.2–2s. A shebang line of <code>#!/usr/bin/env -S jolt script</code> runs a script that way. The
+cost is later compile errors and thinner stack traces; see
+<a href="/docs/performance-idioms.html#load_a_large_project_lazily">Load a large project lazily</a>.</p>
+<h2 id="diagnostics">Diagnostics</h2>
+<p>Jolt has a few compile-time diagnostics beyond the default error report.</p>
+<p><strong>&quot;Did you mean?&quot;</strong>: when a bare symbol doesn't resolve, the error lists the closest in-scope names by edit
+distance (current-namespace vars, <code>clojure.core</code> publics, and lexical locals):</p>
+<pre><code class="bash">$ jolt -e '(prinltn 1)'
+Unable to resolve symbol: prinltn in this context (did you mean print, printf, println?)
+</code></pre>
+<p><strong><code>JOLT_DIAG=edn</code></strong>: emit an uncaught error as a single line of valid EDN to stderr instead of the human report,
+so an editor or tool can read it back. The map carries the human <code>:message</code> and the source
+<code>:line</code>/<code>:column</code>/<code>:file</code>; an unresolved symbol also carries structured
+<code>:type</code>/<code>:symbol</code>/<code>:suggestions</code>/<code>:ns</code>. Default output is unchanged.</p>
+<p><strong>Calls that can never succeed</strong> are compile errors. When the form itself proves an argument has a type the
+call always throws on, compilation stops with <code>analyze/type-error</code>, located at the call, and lists every such call in the form:</p>
+<pre><code class="bash">$ jolt -e '(defn f [] (+ &quot;s&quot; 1))'
+error[analyze/type-error]: `+` requires a number, but argument 1 (&quot;s&quot;) is a string, so this call always throws
   --&gt; 1:12
-</code></pre><p>Only what the form proves feeds the check: literals, what core functions return, and locals a type test narrowed, so <code>&#40;inc x&#41;</code> inside <code>&#40;if &#40;string? x&#41; …&#41;</code> is refused too. A type hint, a var's value or a caller never does, so a call that could succeed is never rejected. The JVM compiles such a call and throws only if it runs, so a call in a branch that never runs is refused here and not there.</p><p>A likely mistake that could still be meant is a warning instead (<code>line:col: warning: …</code>): a mismatch only a <code>&#94;String</code> hint claims, <code>min</code>/<code>max</code> beside a value that may be NaN, or a call inside a <code>try</code> that catches what it throws, as a <code>thrown?</code> assertion does. <code>jolt build</code> prints the warnings, once each. The REPL, <code>jolt run</code> and <code>-e</code> keep quiet about them unless <code>JOLT&#95;CHECK=1</code>:</p><pre><code class="bash">$ JOLT&#95;CHECK=1 jolt -e '&#40;try &#40;+ &quot;s&quot; 1&#41; &#40;catch ClassCastException &#95; :caught&#41;&#41;'
-1:6: warning: `+` requires a number, but argument 1 &#40;&quot;s&quot;&#41; is a string, so this call always throws
+</code></pre>
+<p>Only what the form proves feeds the check: literals, what core functions return, and locals a type test
+narrowed, so <code>(inc x)</code> inside <code>(if (string? x) …)</code> is refused too. A type hint, a var's value or a caller never
+does, so a call that could succeed is never rejected. The JVM compiles such a call and throws only if it runs,
+so a call in a branch that never runs is refused here and not there.</p>
+<p>A likely mistake that could still be meant is a warning instead (<code>line:col: warning: …</code>): a mismatch only a
+<code>^String</code> hint claims, <code>min</code>/<code>max</code> beside a value that may be NaN, or a call inside a <code>try</code> that catches what it
+throws, as a <code>thrown?</code> assertion does. <code>jolt build</code> prints the warnings, once each. The REPL, <code>jolt run</code> and
+<code>-e</code> keep quiet about them unless <code>JOLT_CHECK=1</code>:</p>
+<pre><code class="bash">$ JOLT_CHECK=1 jolt -e '(try (+ &quot;s&quot; 1) (catch ClassCastException _ :caught))'
+1:6: warning: `+` requires a number, but argument 1 (&quot;s&quot;) is a string, so this call always throws
 :caught
-</code></pre><p><strong><code>JOLT&#95;CHECK</code></strong>: <code>1</code> prints the warnings above, plus advice-only notes such as type hints that do nothing (<a href='/docs/rfc'>RFC 0006</a>). <code>0</code> turns the check off, errors included.</p><p><strong>A def whose value throws</strong> while a file loads is reported at the call that threw, as on the JVM, not at the <code>def</code>. For <code>&#40;def v &#40;inc &#40;/ 1 0&#41;&#41;&#41;</code> the report points at <code>&#40;/ 1 0&#41;</code>. An <code>eval</code> of such a def (the REPL, nREPL, <code>-e</code>) raises a <code>CompilerException</code> located at that call, as <code>Compiler.eval</code> does.</p><p><strong><code>JOLT&#95;DEBUG</code></strong>: verbose dependency resolution (the fetching / using-cache / skipping progress lines that are otherwise quiet) plus the host static-shim drift warning. See <a href='#dependencies'>dependency resolution</a> below.</p><p><strong><code>JOLT&#95;WARNINGS=1</code></strong>: the runtime's own warnings about the process. A library claiming a class this jolt already provides, a registration dropped because another dependency declares the class, a native symbol defined by two declared libraries (<code>jolt.ffi/defining-libraries</code> answers that without it), a <code>data&#95;readers</code> namespace that failed to load. Off by default, because stderr belongs to your program: a full-screen TUI can't intercept them and can't live with them interleaved into its frames. Errors and uncaught-exception reports are not affected.</p><p><strong><code>JOLT&#95;GC&#95;STALL</code></strong>: report a garbage collection stalled by a thread parked in a foreign call that isn't <code>:blocking</code> (see <a href='/docs/native-interop.html'>native interop</a>). <code>JOLT&#95;GC&#95;STALL=1</code> reports after two seconds; <code>JOLT&#95;GC&#95;STALL=&lt;seconds&gt;</code> sets the threshold (<code>1.0</code> for one second). Off by default; the stall itself is the same either way.</p><p><strong>Memory faults</strong>: when the process hits an invalid memory reference (a bad pointer passed to a native library, a use of memory a foreign call freed, or a bug in the runtime itself), Jolt writes what it was doing to stderr before it raises the error:</p><pre><code>jolt: invalid memory reference &#40;SIGSEGV&#41; #1 at address 0x7ab421e850c0, pc 0x4065e714, thread main
+</code></pre>
+<p><strong><code>JOLT_CHECK</code></strong>: <code>1</code> prints the warnings above, plus advice-only notes such as type hints that do nothing
+(<a href="/docs/rfc">RFC 0006</a>). <code>0</code> turns the check off, errors included.</p>
+<p><strong>A def whose value throws</strong> while a file loads is reported at the call that threw, as on the JVM, not at the
+<code>def</code>. For <code>(def v (inc (/ 1 0)))</code> the report points at <code>(/ 1 0)</code>. An <code>eval</code> of such a def (the REPL, nREPL,
+<code>-e</code>) raises a <code>CompilerException</code> located at that call, as <code>Compiler.eval</code> does.</p>
+<p><strong><code>JOLT_DEBUG</code></strong>: verbose dependency resolution (the fetching / using-cache / skipping progress lines that
+are otherwise quiet) plus the host static-shim drift warning. See <a href="#dependencies">dependency resolution</a> below.</p>
+<p><strong><code>JOLT_WARNINGS=1</code></strong>: the runtime's own warnings about the process. A library claiming a class this jolt already
+provides, a registration dropped because another dependency declares the class, a native symbol
+defined by two declared libraries (<code>jolt.ffi/defining-libraries</code> answers that without it), a <code>data_readers</code> namespace that failed
+to load. Off by default, because stderr belongs to your program: a full-screen TUI can't intercept
+them and can't live with them interleaved into its frames. Errors and uncaught-exception reports are
+not affected.</p>
+<p><strong><code>JOLT_GC_STALL</code></strong>: report a garbage collection stalled by a thread parked in a foreign call that isn't <code>:blocking</code>
+(see <a href="/docs/native-interop.html">native interop</a>). <code>JOLT_GC_STALL=1</code> reports after two seconds; <code>JOLT_GC_STALL=&lt;seconds&gt;</code> sets the threshold (<code>1.0</code> for one
+second). Off by default; the stall itself is the same either way.</p>
+<p><strong>Memory faults</strong>: when the process hits an invalid memory reference (a bad pointer passed to a native
+library, a use of memory a foreign call freed, or a bug in the runtime itself), Jolt writes what it was
+doing to stderr before it raises the error:</p>
+<pre><code>jolt: invalid memory reference (SIGSEGV) #1 at address 0x7ab421e850c0, pc 0x4065e714, thread main
 jolt:   after 2399 collections
-jolt:   in Scheme code &#40;its code object is not the closure register's&#41;
+jolt:   in Scheme code (its code object is not the closure register's)
 jolt:   from string-hasheq+0x162
 jolt:   from pmap-hash-assoc+0x30c
 jolt:   from jolt-assoc3+0x16f
 ...
-</code></pre><p>That is the faulting address and program counter, the thread, how many collections had run, the code the program counter was in (or the C library and symbol, for a fault in native code), and up to 40 frames under it. The error the program sees keeps those frames too, so a caught fault's <code>.getStackTrace</code>, a <code>clojure.test</code> error and the uncaught-exception report show the functions that were running. At most three reports are written per process.</p><p><strong><code>JOLT&#95;FAULT</code></strong>: what a memory fault does. <code>report</code> (the default) is the above. <code>abort</code> writes the report, then lets the signal take its default action, which leaves a core dump with the faulting program counter intact where <code>ulimit -c</code> allows (open it with gdb). <code>off</code> raises the error without a report.</p><p><strong><code>JOLT&#95;CHECK&#95;HEAP=1</code></strong>: run the collector's heap verifier before and after every collection. It checks that every pointer lands on a live object and that the write barrier recorded every pointer from an older object to a younger one. At the first collection that finds a problem, it prints what it found as <code>!!!</code> lines and <code>heap check failed</code> on stdout, then aborts. So corruption is reported at most one collection after it happens, not whenever the program next trips over it. It walks the whole heap twice per collection, which makes a program several times slower (about 9x on a small one). Use it to chase a fault, not in production.</p><p><strong><code>JOLT&#95;GC&#95;POLICY=chez</code></strong>: collect on Chez Scheme's own schedule instead of Jolt's collection policy (described under <a href='#memory'>Memory</a>). There is no heap ceiling under it, so <code>JOLT&#95;MAX&#95;HEAP</code> is not enforced, and <code>JOLT&#95;GC&#95;LOG</code> prints nothing. If a fault goes away with it, the policy, or a collector path only the policy exercises, is involved; if not, look elsewhere.</p><h2 id="memory">Memory</h2><p>Jolt bounds its heap the way the JVM does. By default the ceiling is <strong>25% of physical memory</strong> (the share the JVM's <code>MaxRAMPercentage</code> uses), and under a container limit it reads the container's memory rather than the host's, as <code>UseContainerSupport</code> does. Exceeding it raises <code>java.lang.OutOfMemoryError</code>, so it is catchable:</p><pre><code class="clojure">&#40;try
-  &#40;doall &#40;repeatedly 100000000 #&#40;object-array 1024&#41;&#41;&#41;
-  &#40;catch OutOfMemoryError e
-    &#40;println &quot;over the ceiling:&quot; &#40;.getMessage e&#41;&#41;&#41;&#41;
-</code></pre><p>The ceiling bounds the heap's <strong>total</strong> size, as <code>-Xmx</code> does: the live data, the space new objects are allocated in, and the free memory the collector keeps. Near the ceiling Jolt allocates in smaller windows and hands free memory back to the operating system rather than growing past it; the error is raised only when the live data itself no longer fits. The boot image (Chez's static generation: the compiled runtime and standard library, about 96 MB) is not counted, as <code>-Xmx</code> leaves out code and metaspace, so a process can hold up to the image's size more than the ceiling. <code>&#40;jolt.host/static-memory-bytes&#41;</code> reports the image's size. <code>&#40;.maxMemory &#40;Runtime/getRuntime&#41;&#41;</code> reports the ceiling in bytes, and <code>totalMemory</code>/<code>freeMemory</code> report the heap inside it. Unlike the JVM's collector, Chez's cannot compact in place, so near the ceiling a collection needs some working room: the total stays within about 10% of it.</p><p>The ceiling leaves out the runtime's own image (the compiled runtime and standard library, about 90 MB), the way <code>-Xmx</code> leaves out the JVM's code cache and metaspace. So the whole ceiling is room for your program's data, and the process as a whole uses the image's size on top of it. <code>jolt.host/static-memory-bytes</code> reports the image's size. Before 0.8.32 the ceiling counted the image too.</p><p><strong><code>JOLT&#95;MAX&#95;HEAP</code></strong> overrides the default, the way <code>-Xmx</code> does. An integer of bytes with an optional <code>k</code>, <code>m</code> or <code>g</code> suffix:</p><pre><code class="bash">JOLT&#95;MAX&#95;HEAP=2g    jolt run build.clj    # cap at 2 GB
-JOLT&#95;MAX&#95;HEAP=512m  jolt run build.clj    # cap at 512 MB
-JOLT&#95;MAX&#95;HEAP=off   jolt run build.clj    # no ceiling
-</code></pre><p>Raise it for a workload that legitimately needs more than a quarter of the machine: a large generative test suite, or compiling a big dependency tree. <code>off</code> restores the behaviour of releases before 0.8.5, where nothing bounded the heap at all.</p><p>Since the image isn't counted, size the ceiling for your data, as you would <code>-Xmx</code>: even a small setting starts, and a program raises <code>OutOfMemoryError</code> once what it holds no longer fits:<pre><code class="bash">$ JOLT&#95;MAX&#95;HEAP=16m jolt -e '&#40;println &#40;count &#40;vec &#40;range 1000000&#41;&#41;&#41;&#41;'
-Unhandled exception &#40;OutOfMemoryError&#41;: jolt: out of memory: the heap ceiling of
-16777216 bytes was exceeded &#40;live 17008992&#41;. Raise or disable it with
-JOLT&#95;MAX&#95;HEAP=&lt;n&gt;&#91;k|m|g&#93; or JOLT&#95;MAX&#95;HEAP=off.
-</code></pre></p><p>As with <code>-Xmx</code>, a ceiling under 2 MB is refused at startup:<pre><code class="bash">$ JOLT&#95;MAX&#95;HEAP=1m jolt -e '&#40;println :hi&#41;'
-Exception in jolt: JOLT&#95;MAX&#95;HEAP is too small: asked for 1048576 bytes, and the smallest ceiling is 2097152 &#40;2m&#41;, as for -Xmx. Raise it, or JOLT&#95;MAX&#95;HEAP=off for no ceiling.
-</code></pre></p><p>Before 0.8.32 the ceiling counted the boot image too, so <code>JOLT&#95;MAX&#95;HEAP=256m</code> left a program about 160 MB and anything under roughly 100 MB could not hold the runtime at all. A setting carried over from then now gives the program the whole amount.<h3 id="why_there_is_a_ceiling">Why there is a ceiling</h3></p><p>Chez grows its heap on demand and has no <code>-Xmx</code>, so before 0.8.5 a program that outgrew the machine was killed by the kernel's OOM killer: <code>SIGKILL</code>, no diagnostic, no stack, and an empty log, because the kill gives the process no chance to flush. The ceiling turns that into an error you can read, catch and act on.</p><p>It also collects harder before giving up. Chez defers a maximum-generation collection until the live set has doubled, which is the wrong instinct when memory is tight, so above three quarters of the ceiling Jolt forces the collection that would otherwise have been deferred. A program that was merely holding reclaimable garbage keeps running; one that genuinely needs the memory gets the error. When even a full collection leaves the live data above that three-quarter mark, the next forced one waits until half the remaining room is used, so a program working close to the ceiling keeps making progress instead of collecting after every allocation burst. Below the mark it waits for a quarter of the room, which leaves the collection space to work in. When the older generations hold more than the free room, that collection also goes a generation at a time, so it never holds copies of all of them at once.</p><h3 id="tuning_the_collector">Tuning the collector</h3><p>The nursery, the space new objects are allocated in between collections, is sized automatically. It starts at 16 MB and grows while collection takes a large share of the run time, bounded by how much data the program actually keeps, so a program that allocates heavily but holds little does not pay for a large nursery in memory. A program that allocates little never leaves 16 MB. As with the JVM's adaptive sizing, nothing is resized until five collections have been seen, and the share of time counts each collection by how long it ran, so a short program is not moved off 16 MB by the first collection after startup.</p><p>The defaults suit most programs. For the rest, each knob is named after the JVM flag it mirrors:</p><div class="table-scroll"><table><thead><tr><th>Variable</th><th>JVM flag</th><th>Default</th><th>Meaning</th></tr></thead><tbody><tr><td><code>JOLT&#95;MAX&#95;HEAP</code></td><td><code>-Xmx</code></td><td>25% of RAM</td><td>the heap ceiling (its total size, without the runtime image), above</td></tr><tr><td><code>JOLT&#95;MAX&#95;RAM&#95;PERCENTAGE</code></td><td><code>-XX:MaxRAMPercentage</code></td><td><code>25</code></td><td>the ceiling as a percentage of RAM (or of the cgroup limit), when <code>JOLT&#95;MAX&#95;HEAP</code> is not set</td></tr><tr><td><code>JOLT&#95;GC&#95;TIME&#95;RATIO</code></td><td><code>-XX:GCTimeRatio</code></td><td><code>9</code></td><td>aim for at most 1/(1+N) of the time in collection; lower it to trade memory for speed</td></tr><tr><td><code>JOLT&#95;MAX&#95;HEAP&#95;FREE&#95;RATIO</code></td><td><code>-XX:MaxHeapFreeRatio</code></td><td><code>50</code></td><td>how much of the heap may be nursery headroom over the live data (50 = a nursery up to the size of the live data); raise it to trade memory for speed</td></tr><tr><td><code>JOLT&#95;NEW&#95;SIZE</code></td><td><code>-XX:NewSize</code></td><td><code>16m</code></td><td>the smallest nursery</td></tr><tr><td><code>JOLT&#95;MAX&#95;NEW&#95;SIZE</code></td><td><code>-XX:MaxNewSize</code></td><td><code>1g</code></td><td>the largest nursery (never more than an eighth of the ceiling)</td></tr><tr><td><code>JOLT&#95;GC&#95;TRIP&#95;BYTES</code></td><td></td><td></td><td>pin the nursery at this size and turn the sizing off</td></tr><tr><td><code>JOLT&#95;GC&#95;OVERHEAD&#95;LIMIT</code></td><td><code>-XX:-UseGCOverheadLimit</code></td><td>on</td><td><code>off</code> turns off the GC overhead limit below</td></tr><tr><td><code>JOLT&#95;GC&#95;TIME&#95;LIMIT</code></td><td><code>-XX:GCTimeLimit</code></td><td><code>98</code></td><td>the share of time in collection, over the long term, that counts as overhead</td></tr><tr><td><code>JOLT&#95;GC&#95;HEAP&#95;FREE&#95;LIMIT</code></td><td><code>-XX:GCHeapFreeLimit</code></td><td><code>2</code></td><td>the free share of the ceiling below which it counts</td></tr><tr><td><code>JOLT&#95;STACK&#95;LIMIT</code></td><td><code>-Xss</code></td><td>an eighth of the heap ceiling, 64 MB to 1 GB</td><td>how deep one thread's stack may grow; see <a href='#stack_depth'>Stack depth</a> below</td></tr></tbody></table></div><p>The GC overhead limit is the JVM's: when five collections in a row find the program spending more than <code>JOLT&#95;GC&#95;TIME&#95;LIMIT</code> percent of its time collecting with less than <code>JOLT&#95;GC&#95;HEAP&#95;FREE&#95;LIMIT</code> percent of the ceiling free, it gets an <code>OutOfMemoryError</code> ("GC overhead limit exceeded") instead of running on at a crawl.</p><p>The headroom bound is soft: when collection takes more than twice the target share three collections running at the bound, the nursery doubles past it, since that is a program the larger nursery is for. That growth is checked: if the share of time spent collecting over the next eight collections rose by more than a tenth, the nursery tries one jump to 8x, since some programs only gain once most of a big window dies, and otherwise goes back and holds at the old size for a while. Sizes take a <code>k</code>, <code>m</code> or <code>g</code> suffix. A value Jolt cannot read is refused at startup with its name, rather than ignored.</p><p>The older generations are collected once the heap grows past twice what was live after the last full collection (and at least 64 MB past it), so garbage promoted out of the nursery does not wait for a schedule. When full collections take more than the target share of the time, that allowance grows by half at a time, up to 8x the live data, and it shrinks back toward 2x when they get cheap. A program that promotes a lot of medium-lived data runs far fewer full collections that way, at the cost of a higher peak. <code>System/gc</code> and <code>&#40;.gc &#40;Runtime/getRuntime&#41;&#41;</code> run a full collection and re-measure the live data the allowance is sized from.</p><p><code>JOLT&#95;GC&#95;LOG=1</code> prints one line per collection to stderr, the way <code>-verbose:gc</code> does:</p><pre><code>gc: 57ms &#40;88% of 65ms&#41; heap 159MB total 204MB peak 268MB live-after-full 159MB trip 24MB full:ceiling 34ms old-x2.0
-</code></pre><p>That is how long the collection took and its share of the time since the last one; the heap in use after it and the total the collector holds from the operating system; <code>peak</code>, the most the process has held so far, so the collection that set a high-water mark is the one where it jumps; the live data after the last full collection; and <code>trip</code>, the nursery it leaves. A trailing <code>full:</code> says the policy also collected every generation, and why: <code>grown</code> when the heap passed its allowance over the live data, <code>ceiling</code> when it passed three quarters of the ceiling. It then gives that collection's time and the current allowance factor.</p><h3 id="stack_depth">Stack depth</h3><p>Chez keeps a deep stack on the heap: when a thread's stack outgrows its segment, the frames below move into a heap object and the call carries on. Recursion is therefore cheap and deep (ten million frames take well under a second and about 100 MB), and Jolt does not cap it at the JVM's size. The JVM throws <code>StackOverflowError</code> at the end of the thread's stack (<code>-Xss</code>, 512 KB to 1 MB by default), which is ten to twenty thousand Clojure frames.</p><p>Instead the limit is sized from memory. A stack starts small and grows on the heap as it is used, and by default it may grow to <strong>an eighth of the <a href='#memory'>heap ceiling</a></strong>, never less than 64 MB or more than 1 GB: 1 GB on a machine with 32 GB of RAM or more, 512 MB with 16 GB. (Under a ceiling so small that 64 MB is most of it, the limit is 80% of the ceiling.) With no ceiling (<code>JOLT&#95;MAX&#95;HEAP=off</code>) it is taken from <code>RLIMIT&#95;AS</code> (<code>ulimit -v</code>) if that is set, else from <code>RLIMIT&#95;DATA</code> (<code>ulimit -d</code>), else from physical RAM. It is set at startup and applies to each thread's stack on its own. Past it the recursion throws <code>java.lang.StackOverflowError</code>, as on the JVM:</p><pre><code class="clojure">&#40;defn f &#91;x&#93; &#40;inc &#40;f x&#41;&#41;&#41;
+</code></pre>
+<p>That is the faulting address and program counter, the thread, how many collections had run, the code
+the program counter was in (or the C library and symbol, for a fault in native code), and up to 40
+frames under it. The error the program sees keeps those frames too, so a caught fault's
+<code>.getStackTrace</code>, a <code>clojure.test</code> error and the uncaught-exception report show the functions that
+were running. At most three reports are written per process.</p>
+<p><strong><code>JOLT_FAULT</code></strong>: what a memory fault does. <code>report</code> (the default) is the above. <code>abort</code> writes the
+report, then lets the signal take its default action, which leaves a core dump with the faulting
+program counter intact where <code>ulimit -c</code> allows (open it with gdb). <code>off</code> raises the error without a
+report.</p>
+<p><strong><code>JOLT_CHECK_HEAP=1</code></strong>: run the collector's heap verifier before and after every collection. It checks
+that every pointer lands on a live object and that the write barrier recorded every pointer from an
+older object to a younger one. At the first collection that finds a problem, it prints what it found as
+<code>!!!</code> lines and <code>heap check failed</code> on stdout, then aborts. So corruption is reported at most one
+collection after it happens, not whenever the program next trips over it. It walks the whole heap
+twice per collection, which makes a program several times slower (about 9x on a small one). Use it to
+chase a fault, not in production.</p>
+<p><strong><code>JOLT_GC_POLICY=chez</code></strong>: collect on Chez Scheme's own schedule instead of Jolt's collection policy
+(described under <a href="#memory">Memory</a>). There is no heap ceiling under it, so <code>JOLT_MAX_HEAP</code> is not
+enforced, and <code>JOLT_GC_LOG</code> prints nothing. If a fault goes away with it, the policy, or a collector path
+only the policy exercises, is involved; if not, look elsewhere.</p>
+<h2 id="memory">Memory</h2>
+<p>Jolt bounds its heap the way the JVM does. By default the ceiling is <strong>25% of physical memory</strong> (the share the JVM's
+<code>MaxRAMPercentage</code> uses), and under a container limit it reads the container's memory rather than the host's,
+as <code>UseContainerSupport</code> does. Exceeding it raises <code>java.lang.OutOfMemoryError</code>, so it is catchable:</p>
+<pre><code class="clojure">(try
+  (doall (repeatedly 100000000 #(object-array 1024)))
+  (catch OutOfMemoryError e
+    (println &quot;over the ceiling:&quot; (.getMessage e))))
+</code></pre>
+<p>The ceiling bounds the heap's <strong>total</strong> size, as <code>-Xmx</code> does: the live data, the space new objects
+are allocated in, and the free memory the collector keeps. Near the ceiling Jolt allocates in
+smaller windows and hands free memory back to the operating system rather than growing past it; the
+error is raised only when the live data itself no longer fits. The boot image (Chez's static generation: the
+compiled runtime and standard library, about 96 MB) is not counted, as <code>-Xmx</code> leaves out code and metaspace, so a
+process can hold up to the image's size more than the ceiling. <code>(jolt.host/static-memory-bytes)</code> reports the image's
+size. <code>(.maxMemory (Runtime/getRuntime))</code> reports the ceiling in bytes,
+and <code>totalMemory</code>/<code>freeMemory</code> report the heap inside it. Unlike the JVM's collector, Chez's cannot compact in
+place, so near the ceiling a collection needs some working room: the total stays within about 10% of
+it.</p>
+<p>The ceiling leaves out the runtime's own image (the compiled runtime and standard library, about
+90 MB), the way <code>-Xmx</code> leaves out the JVM's code cache and metaspace. So the whole ceiling is room
+for your program's data, and the process as a whole uses the image's size on top of it.
+<code>jolt.host/static-memory-bytes</code> reports the image's size. Before 0.8.32 the ceiling counted the
+image too.</p>
+<p><strong><code>JOLT_MAX_HEAP</code></strong> overrides the default, the way <code>-Xmx</code> does. An integer of bytes with an optional <code>k</code>,
+<code>m</code> or <code>g</code> suffix:</p>
+<pre><code class="bash">JOLT_MAX_HEAP=2g    jolt run build.clj    # cap at 2 GB
+JOLT_MAX_HEAP=512m  jolt run build.clj    # cap at 512 MB
+JOLT_MAX_HEAP=off   jolt run build.clj    # no ceiling
+</code></pre>
+<p>Raise it for a workload that legitimately needs more than a quarter of the machine: a large
+generative test suite, or compiling a big dependency tree. <code>off</code> restores the behaviour of
+releases before 0.8.5, where nothing bounded the heap at all.</p>
+<p>Since the image isn't counted, size the ceiling for your data, as you would <code>-Xmx</code>: even a small
+setting starts, and a program raises <code>OutOfMemoryError</code> once what it holds no longer fits:</p>
+<pre><code class="bash">$ JOLT_MAX_HEAP=16m jolt -e '(println (count (vec (range 1000000))))'
+Unhandled exception (OutOfMemoryError): jolt: out of memory: the heap ceiling of
+16777216 bytes was exceeded (live 17008992). Raise or disable it with
+JOLT_MAX_HEAP=&lt;n&gt;[k|m|g] or JOLT_MAX_HEAP=off.
+</code></pre>
+<p>As with <code>-Xmx</code>, a ceiling under 2 MB is refused at startup:</p>
+<pre><code class="bash">$ JOLT_MAX_HEAP=1m jolt -e '(println :hi)'
+Exception in jolt: JOLT_MAX_HEAP is too small: asked for 1048576 bytes, and the smallest ceiling is 2097152 (2m), as for -Xmx. Raise it, or JOLT_MAX_HEAP=off for no ceiling.
+</code></pre>
+<p>Before 0.8.32 the ceiling counted the boot image too, so <code>JOLT_MAX_HEAP=256m</code> left a program about 160 MB and
+anything under roughly 100 MB could not hold the runtime at all. A setting carried over from then now gives the
+program the whole amount.</p>
+<h3 id="why_there_is_a_ceiling">Why there is a ceiling</h3>
+<p>Chez grows its heap on demand and has no <code>-Xmx</code>, so before 0.8.5 a program that outgrew the machine
+was killed by the kernel's OOM killer: <code>SIGKILL</code>, no diagnostic, no stack, and an empty log, because
+the kill gives the process no chance to flush. The ceiling turns that into an error you can read,
+catch and act on.</p>
+<p>It also collects harder before giving up. Chez defers a maximum-generation collection until the live
+set has doubled, which is the wrong instinct when memory is tight, so above three quarters of the
+ceiling Jolt forces the collection that would otherwise have been deferred. A program that was
+merely holding reclaimable garbage keeps running; one that genuinely needs the memory gets the
+error. When even a full collection leaves the live data above that three-quarter mark, the next
+forced one waits until half the remaining room is used, so a program working close to the ceiling
+keeps making progress instead of collecting after every allocation burst. Below the mark it waits
+for a quarter of the room, which leaves the collection space to work in. When the older generations
+hold more than the free room, that collection also goes a generation at a time, so it never holds
+copies of all of them at once.</p>
+<h3 id="tuning_the_collector">Tuning the collector</h3>
+<p>The nursery, the space new objects are allocated in between collections, is sized automatically. It
+starts at 16 MB and grows while collection takes a large share of the run time, bounded by how much
+data the program actually keeps, so a program that allocates heavily but holds little does not pay
+for a large nursery in memory. A program that allocates little never leaves 16 MB. As with the JVM's
+adaptive sizing, nothing is resized until five collections have been seen, and the share of time
+counts each collection by how long it ran, so a short program is not moved off 16 MB by the first
+collection after startup.</p>
+<p>The defaults suit most programs. For the rest, each knob is named after the JVM flag it mirrors:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>JVM flag</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>JOLT_MAX_HEAP</code></td>
+<td><code>-Xmx</code></td>
+<td>25% of RAM</td>
+<td>the heap ceiling (its total size, without the runtime image), above</td>
+</tr>
+<tr>
+<td><code>JOLT_MAX_RAM_PERCENTAGE</code></td>
+<td><code>-XX:MaxRAMPercentage</code></td>
+<td><code>25</code></td>
+<td>the ceiling as a percentage of RAM (or of the cgroup limit), when <code>JOLT_MAX_HEAP</code> is not set</td>
+</tr>
+<tr>
+<td><code>JOLT_GC_TIME_RATIO</code></td>
+<td><code>-XX:GCTimeRatio</code></td>
+<td><code>9</code></td>
+<td>aim for at most 1/(1+N) of the time in collection; lower it to trade memory for speed</td>
+</tr>
+<tr>
+<td><code>JOLT_MAX_HEAP_FREE_RATIO</code></td>
+<td><code>-XX:MaxHeapFreeRatio</code></td>
+<td><code>50</code></td>
+<td>how much of the heap may be nursery headroom over the live data (50 = a nursery up to the size of the live data); raise it to trade memory for speed</td>
+</tr>
+<tr>
+<td><code>JOLT_NEW_SIZE</code></td>
+<td><code>-XX:NewSize</code></td>
+<td><code>16m</code></td>
+<td>the smallest nursery</td>
+</tr>
+<tr>
+<td><code>JOLT_MAX_NEW_SIZE</code></td>
+<td><code>-XX:MaxNewSize</code></td>
+<td><code>1g</code></td>
+<td>the largest nursery (never more than an eighth of the ceiling)</td>
+</tr>
+<tr>
+<td><code>JOLT_GC_TRIP_BYTES</code></td>
+<td></td>
+<td></td>
+<td>pin the nursery at this size and turn the sizing off</td>
+</tr>
+<tr>
+<td><code>JOLT_GC_OVERHEAD_LIMIT</code></td>
+<td><code>-XX:-UseGCOverheadLimit</code></td>
+<td>on</td>
+<td><code>off</code> turns off the GC overhead limit below</td>
+</tr>
+<tr>
+<td><code>JOLT_GC_TIME_LIMIT</code></td>
+<td><code>-XX:GCTimeLimit</code></td>
+<td><code>98</code></td>
+<td>the share of time in collection, over the long term, that counts as overhead</td>
+</tr>
+<tr>
+<td><code>JOLT_GC_HEAP_FREE_LIMIT</code></td>
+<td><code>-XX:GCHeapFreeLimit</code></td>
+<td><code>2</code></td>
+<td>the free share of the ceiling below which it counts</td>
+</tr>
+<tr>
+<td><code>JOLT_STACK_LIMIT</code></td>
+<td><code>-Xss</code></td>
+<td>an eighth of the heap ceiling, 64 MB to 1 GB</td>
+<td>how deep one thread's stack may grow; see <a href="#stack_depth">Stack depth</a> below</td>
+</tr>
+</tbody>
+</table></div>
+<p>The GC overhead limit is the JVM's: when five collections in a row find the program spending more
+than <code>JOLT_GC_TIME_LIMIT</code> percent of its time collecting with less than <code>JOLT_GC_HEAP_FREE_LIMIT</code> percent of the ceiling free, it
+gets an <code>OutOfMemoryError</code> (&quot;GC overhead limit exceeded&quot;) instead of running on at a crawl.</p>
+<p>The headroom bound is soft: when collection takes more than twice the target share three collections
+running at the bound, the nursery doubles past it, since that is a program the larger nursery is
+for. That growth is checked: if the share of time spent collecting over the next eight collections
+rose by more than a tenth, the nursery tries one jump to 8x, since some programs only gain once most
+of a big window dies, and otherwise goes back and holds at the old size for a while. Sizes take a
+<code>k</code>, <code>m</code> or <code>g</code> suffix. A value Jolt cannot read is refused at startup with its name,
+rather than ignored.</p>
+<p>The older generations are collected once the heap grows past twice what was live after the last full
+collection (and at least 64 MB past it), so garbage promoted out of the nursery does not wait for a
+schedule. When full collections take more than the target share of the time, that allowance grows by
+half at a time, up to 8x the live data, and it shrinks back toward 2x when they get cheap. A program
+that promotes a lot of medium-lived data runs far fewer full collections that way, at the cost of a
+higher peak. <code>System/gc</code> and <code>(.gc (Runtime/getRuntime))</code> run a full collection and re-measure the live data the allowance is
+sized from.</p>
+<p><code>JOLT_GC_LOG=1</code> prints one line per collection to stderr, the way <code>-verbose:gc</code> does:</p>
+<pre><code>gc: 57ms (88% of 65ms) heap 159MB total 204MB peak 268MB live-after-full 159MB trip 24MB full:ceiling 34ms old-x2.0
+</code></pre>
+<p>That is how long the collection took and its share of the time since the last one; the heap in use
+after it and the total the collector holds from the operating system; <code>peak</code>, the most the process
+has held so far, so the collection that set a high-water mark is the one where it jumps; the live
+data after the last full collection; and <code>trip</code>, the nursery it leaves. A trailing <code>full:</code> says the
+policy also collected every generation, and why: <code>grown</code> when the heap passed its allowance over the
+live data, <code>ceiling</code> when it passed three quarters of the ceiling. It then gives that collection's
+time and the current allowance factor.</p>
+<h3 id="stack_depth">Stack depth</h3>
+<p>Chez keeps a deep stack on the heap: when a thread's stack outgrows its segment, the frames below
+move into a heap object and the call carries on. Recursion is therefore cheap and deep (ten million
+frames take well under a second and about 100 MB), and Jolt does not cap it at the JVM's size. The
+JVM throws <code>StackOverflowError</code> at the end of the thread's stack (<code>-Xss</code>, 512 KB to 1 MB by default), which is
+ten to twenty thousand Clojure frames.</p>
+<p>Instead the limit is sized from memory. A stack starts small and grows on the heap as it is used, and by
+default it may grow to <strong>an eighth of the <a href="#memory">heap ceiling</a></strong>, never less than 64 MB or more than 1 GB: 1 GB
+on a machine with 32 GB of RAM or more, 512 MB with 16 GB. (Under a ceiling so small that 64 MB is most of it, the
+limit is 80% of the ceiling.) With no ceiling (<code>JOLT_MAX_HEAP=off</code>) it is taken from <code>RLIMIT_AS</code> (<code>ulimit -v</code>) if
+that is set, else from <code>RLIMIT_DATA</code> (<code>ulimit -d</code>),
+else from physical RAM. It is set at startup and applies to each thread's stack on its own. Past it
+the recursion throws <code>java.lang.StackOverflowError</code>, as on the JVM:</p>
+<pre><code class="clojure">(defn f [x] (inc (f x)))
 
-&#40;try &#40;f 1&#41;
-  &#40;catch StackOverflowError e
-    &#40;println &quot;too deep:&quot; &#40;.getMessage e&#41;&#41;&#41;&#41;
-</code></pre><p><code>StackOverflowError</code> is an <code>Error</code>, not an <code>Exception</code>, so <code>&#40;catch Exception e …&#41;</code> lets it through; <code>&#40;catch StackOverflowError e …&#41;</code>, <code>&#40;catch Error e …&#41;</code> and <code>&#40;catch Throwable e …&#41;</code> catch it. Unwinding gives the stack's memory back, and the thread (a REPL, an nREPL session, a future) carries on. A caught one keeps its stack trace but not the stack it was thrown from, so holding on to it is cheap. Its message names the limit and how to change it; the JVM's is <code>nil</code>.</p><p><strong><code>JOLT&#95;STACK&#95;LIMIT</code></strong> sets the limit, in bytes with an optional <code>k</code>, <code>m</code> or <code>g</code> suffix in either case, or turns it off with <code>-1</code>, <code>0</code>, <code>off</code> or <code>none</code>:</p><pre><code class="bash">JOLT&#95;STACK&#95;LIMIT=512m jolt run app.clj    # overflow past 512 MB of stack
-JOLT&#95;STACK&#95;LIMIT=2g   jolt run app.clj    # past 2 GB
-JOLT&#95;STACK&#95;LIMIT=off  jolt run app.clj    # no limit: grow until the heap ceiling, as before 0.8.22
-</code></pre><p>Any other value is refused at startup with its name, as <code>JOLT&#95;MAX&#95;HEAP</code>'s are. <code>&#40;jolt.host/stack-limit&#41;</code> answers the limit in effect, in bytes, or <code>nil</code> when there is none.</p><p>An explicit limit is used as given, even above the heap ceiling, where the recursion would meet the ceiling first and get an <code>OutOfMemoryError</code> instead. 64 MB of stack is up to about 8 million of the smallest frames, 2-3 million of a typical function's, or 20 thousand nested <code>try</code>s. Before 0.8.36 the default was 80% of the heap ceiling.</p><p>The limit is checked when the collector runs rather than on every call, which is what keeps it free for ordinary code. A stack can pass it by up to one nursery's worth (16 MB and up) before the check sees it.</p><p>On the <a href='/docs/scheme-backends.html'>Gambit backend</a> there is no limit: the stack grows until Gambit's own memory runs out, as it did everywhere before. On Windows with no heap ceiling, where there is nothing to size it from, the default is 256 MB.</p><h2 id="compiling_a_standalone_binary">Compiling a standalone binary</h2><p><code>jolt build</code> ahead-of-time compiles a project into a single self-contained executable. The runtime, <code>clojure.core</code>, the standard library, and your application (together with its <code>deps.edn</code> dependencies) are linked in, so the result needs no Chez install, no JVM, and no source on disk to run.</p><pre><code class="bash">jolt build -m myapp.core -o myapp   # compile myapp.core's -main into ./myapp
+(try (f 1)
+  (catch StackOverflowError e
+    (println &quot;too deep:&quot; (.getMessage e))))
+</code></pre>
+<p><code>StackOverflowError</code> is an <code>Error</code>, not an <code>Exception</code>, so <code>(catch Exception e …)</code> lets it through; <code>(catch StackOverflowError e …)</code>, <code>(catch Error e …)</code> and <code>(catch Throwable e …)</code>
+catch it. Unwinding gives the stack's memory back, and the thread (a REPL, an nREPL session, a
+future) carries on. A caught one keeps its stack trace but not the stack it was thrown from, so
+holding on to it is cheap. Its message names the limit and how to change it; the JVM's is <code>nil</code>.</p>
+<p><strong><code>JOLT_STACK_LIMIT</code></strong> sets the limit, in bytes with an optional <code>k</code>, <code>m</code> or <code>g</code> suffix in either case,
+or turns it off with <code>-1</code>, <code>0</code>, <code>off</code> or <code>none</code>:</p>
+<pre><code class="bash">JOLT_STACK_LIMIT=512m jolt run app.clj    # overflow past 512 MB of stack
+JOLT_STACK_LIMIT=2g   jolt run app.clj    # past 2 GB
+JOLT_STACK_LIMIT=off  jolt run app.clj    # no limit: grow until the heap ceiling, as before 0.8.22
+</code></pre>
+<p>Any other value is refused at startup with its name, as <code>JOLT_MAX_HEAP</code>'s are. <code>(jolt.host/stack-limit)</code> answers the limit in
+effect, in bytes, or <code>nil</code> when there is none.</p>
+<p>An explicit limit is used as given, even above the heap ceiling, where the recursion would meet the
+ceiling first and get an <code>OutOfMemoryError</code> instead. 64 MB of stack is up to about 8 million of the smallest
+frames, 2-3 million of a typical function's, or 20 thousand nested <code>try</code>s. Before 0.8.36 the default was 80% of
+the heap ceiling.</p>
+<p>The limit is checked when the collector runs rather than on every call, which is what keeps it free
+for ordinary code. A stack can pass it by up to one nursery's worth (16 MB and up) before the check
+sees it.</p>
+<p>On the <a href="/docs/scheme-backends.html">Gambit backend</a> there is no limit: the stack grows until Gambit's own memory runs out, as it did
+everywhere before. On Windows with no heap ceiling, where there is nothing to size it from, the default is 256 MB.</p>
+<h2 id="compiling_a_standalone_binary">Compiling a standalone binary</h2>
+<p><code>jolt build</code> ahead-of-time compiles a project into a single self-contained executable. The runtime,
+<code>clojure.core</code>, the standard library, and your application (together with its <code>deps.edn</code> dependencies) are
+linked in, so the result needs no Chez install, no JVM, and no source on disk to run.</p>
+<pre><code class="bash">jolt build -m myapp.core -o myapp   # compile myapp.core's -main into ./myapp
 ./myapp arg1 arg2                    # runs anywhere; args reach -main
-</code></pre><p>Three build modes trade dynamism for speed:</p><ul><li>default (<strong>release</strong>): a closed-world binary on the proven code generator.</li><li><code>--opt</code> (<strong>optimized</strong>): also runs the type-inference, inlining, and scalar-replacement passes over the  closed-world program.</li><li><code>--dev</code>: an unoptimized build.</li></ul><h3 id="closed-world_optimizations">Closed-world optimizations</h3><p>Two opt-in flags trade runtime dynamism for speed and a smaller binary. They commit to a <em>closed world</em> (the program is known in full at build time and isn't extended at runtime), so they are off by default; a plain build stays fully dynamic.</p><ul><li><code>--direct-link</code>: a call between your own functions binds to its target directly, skipping the var lookup  and generic dispatch a dynamic call pays. The cost is that those vars can no longer be redefined at  runtime (mark one <code>&#94;:redef</code> or <code>&#94;:dynamic</code> to keep it dynamic). On a call-heavy workload this is several  times faster.</li><li><code>--tree-shake</code>: ship only the code reachable from <code>-main</code>. The build walks the call graph across your  app, its libraries, <strong>and</strong> <code>clojure.core</code>, and drops every function that nothing on the path to <code>-main</code>  can reach. An app that never <code>eval</code>s also drops the compiler (analyzer + back end) from the binary.</li></ul><p>You can set either in <code>deps.edn</code> instead of on the command line:</p><pre><code class="clojure">{:jolt/build {:direct-link true :tree-shake true}}
-</code></pre><p>A third flag trades the other way. The boot image ships as a prebuilt heap image (<em>vfasl</em>), which starts faster and takes more room; <code>--boot small</code> keeps the image but compresses it with gzip, and <code>--boot plain</code> drops it altogether. For an app whose download size matters more than its startup (typically a mobile one) <code>small</code> is usually the one: on the apps measured it is about a third smaller than a plain boot <em>and</em> still faster to start. <code>JOLT&#95;BOOT=small</code> and <code>:jolt/build {:boot :small}</code> do the same. Measure on your own target; the ratios depend on what your image holds. See <a href='/docs/building-and-deps.html#the_boot_image'>The boot image</a>.</p><p>Tree-shaking typically removes 1-2 MB. A small app pulls in a handful of <code>clojure.core</code> functions and a few functions per library, but a normal build bakes in all of them; tree-shaking keeps only what runs. For example, <code>malli-app</code> goes from ~10.0 MB to ~8.1 MB with identical behavior.</p><h3 id="native_libraries">Native libraries</h3><p>If your app binds a C library through the FFI, a build <strong>statically links</strong> it into the executable by default when the <code>:jolt/native</code> spec provides a <code>:static</code> archive, so the binary runs with no shared object on the target. Pass <code>--dynamic</code> (or set <code>:jolt/build {:dynamic-natives true}</code>) to keep the runtime <code>load-shared-object</code> behavior instead. Static linking needs a C compiler at build time; the produced binary needs none. See <a href='native-interop.html#static_vs_dynamic_linking_in_a_built_binary'>Native interop</a> for the spec and details.</p><h3 id="when_tree-shaking_can%27t_help%3A_runtime_resolution">When tree-shaking can't help: runtime resolution</h3><p>Tree-shaking is <strong>sound</strong>. It never drops code that could actually run. To stay sound it has to give up on any program whose reachable code looks a function up <em>by name at runtime</em>: <code>eval</code>, <code>resolve</code>, <code>ns-resolve</code>, <code>requiring-resolve</code>, <code>find-var</code>, <code>load-string</code>, and friends. A static call graph can't see where those land, so if any reachable code uses one, the build keeps everything and tells you why:</p><pre><code>jolt build: tree-shake skipped &#40;reachable code resolves vars at runtime&#41;:
+</code></pre>
+<p>Three build modes trade dynamism for speed:</p>
+<ul>
+<li>default (<strong>release</strong>): a closed-world binary on the proven code generator.</li>
+<li><code>--opt</code> (<strong>optimized</strong>): also runs the type-inference, inlining, and scalar-replacement passes over the
+closed-world program.</li>
+<li><code>--dev</code>: an unoptimized build.</li>
+</ul>
+<h3 id="closed-world_optimizations">Closed-world optimizations</h3>
+<p>Two opt-in flags trade runtime dynamism for speed and a smaller binary. They commit to a <em>closed world</em>
+(the program is known in full at build time and isn't extended at runtime), so they are off by
+default; a plain build stays fully dynamic.</p>
+<ul>
+<li><code>--direct-link</code>: a call between your own functions binds to its target directly, skipping the var lookup
+and generic dispatch a dynamic call pays. The cost is that those vars can no longer be redefined at
+runtime (mark one <code>^:redef</code> or <code>^:dynamic</code> to keep it dynamic). On a call-heavy workload this is several
+times faster.</li>
+<li><code>--tree-shake</code>: ship only the code reachable from <code>-main</code>. The build walks the call graph across your
+app, its libraries, <strong>and</strong> <code>clojure.core</code>, and drops every function that nothing on the path to <code>-main</code>
+can reach. An app that never <code>eval</code>s also drops the compiler (analyzer + back end) from the binary.</li>
+</ul>
+<p>You can set either in <code>deps.edn</code> instead of on the command line:</p>
+<pre><code class="clojure">{:jolt/build {:direct-link true :tree-shake true}}
+</code></pre>
+<p>A third flag trades the other way. The boot image ships as a prebuilt heap image (<em>vfasl</em>), which
+starts faster and takes more room; <code>--boot small</code> keeps the image but compresses it with gzip, and <code>--boot plain</code>
+drops it altogether. For an app whose download size matters more than its startup (typically a
+mobile one) <code>small</code> is usually the one: on the apps measured it is about a third smaller than a
+plain boot <em>and</em> still faster to start. <code>JOLT_BOOT=small</code> and <code>:jolt/build {:boot :small}</code> do the same. Measure on your own
+target; the ratios depend on what your image holds. See <a href="/docs/building-and-deps.html#the_boot_image">The boot image</a>.</p>
+<p>Tree-shaking typically removes 1-2 MB. A small app pulls in a handful of <code>clojure.core</code> functions and a few
+functions per library, but a normal build bakes in all of them; tree-shaking keeps only what runs.
+For example, <code>malli-app</code> goes from ~10.0 MB to ~8.1 MB with identical behavior.</p>
+<h3 id="native_libraries">Native libraries</h3>
+<p>If your app binds a C library through the FFI, a build <strong>statically links</strong> it into the executable by default
+when the <code>:jolt/native</code> spec provides a <code>:static</code> archive, so the binary runs with no shared object on the
+target. Pass <code>--dynamic</code> (or set <code>:jolt/build {:dynamic-natives true}</code>) to keep the runtime <code>load-shared-object</code> behavior instead. Static linking
+needs a C compiler at build time; the produced binary needs none. See <a href="native-interop.html#static_vs_dynamic_linking_in_a_built_binary">Native interop</a> for the spec and
+details.</p>
+<h3 id="when_tree-shaking_can%27t_help%3A_runtime_resolution">When tree-shaking can't help: runtime resolution</h3>
+<p>Tree-shaking is <strong>sound</strong>. It never drops code that could actually run. To stay sound it has to give
+up on any program whose reachable code looks a function up <em>by name at runtime</em>: <code>eval</code>, <code>resolve</code>, <code>ns-resolve</code>,
+<code>requiring-resolve</code>, <code>find-var</code>, <code>load-string</code>, and friends. A static call graph can't see where those land, so if any
+reachable code uses one, the build keeps everything and tells you why:</p>
+<pre><code>jolt build: tree-shake skipped (reachable code resolves vars at runtime):
   selmer.filters/generate-json -&gt; clojure.core/resolve
   clojure.tools.logging/call-str -&gt; clojure.core/ns-resolve
-</code></pre><p>This is almost always a <strong>library</strong>, not your code. Mature Clojure libraries use <code>resolve</code> for plugin systems and optional integrations (a logging backend chosen at runtime, a template filter that lazily loads an optional JSON or pretty-printing dependency). On the JVM that flexibility is free; in a closed-world binary it blocks the analysis.</p><p>To make an app tree-shakeable, remove runtime resolution from the <em>reachable</em> path:</p><ul><li>A library that resolves a backend or factory that is fixed on Jolt can reference it directly. (The  Jolt <code>tools.logging</code> port does this; it has one native backend, so it dropped the JVM's dynamic factory  selection.)</li><li>An optional integration (a Selmer <code>|json</code> filter resolving a JSON library you don't use) keeps the  whole binary unshakeable even when the feature is never invoked; dropping or hard-wiring it on Jolt  frees the analysis.</li></ul><p>Unreached code that uses <code>resolve</code> is fine; it's shaken away like anything else and never triggers the bail. Only resolution on the live path matters.</p><h2 id="repl_and_editor_integration">REPL and editor integration</h2><pre><code class="bash">jolt                       # no arguments starts a REPL, like bb or clj
+</code></pre>
+<p>This is almost always a <strong>library</strong>, not your code. Mature Clojure libraries use <code>resolve</code> for plugin
+systems and optional integrations (a logging backend chosen at runtime, a template filter that
+lazily loads an optional JSON or pretty-printing dependency). On the JVM that flexibility is free;
+in a closed-world binary it blocks the analysis.</p>
+<p>To make an app tree-shakeable, remove runtime resolution from the <em>reachable</em> path:</p>
+<ul>
+<li>A library that resolves a backend or factory that is fixed on Jolt can reference it directly. (The
+Jolt <code>tools.logging</code> port does this; it has one native backend, so it dropped the JVM's dynamic factory
+selection.)</li>
+<li>An optional integration (a Selmer <code>|json</code> filter resolving a JSON library you don't use) keeps the
+whole binary unshakeable even when the feature is never invoked; dropping or hard-wiring it on Jolt
+frees the analysis.</li>
+</ul>
+<p>Unreached code that uses <code>resolve</code> is fine; it's shaken away like anything else and never triggers the
+bail. Only resolution on the live path matters.</p>
+<h2 id="repl_and_editor_integration">REPL and editor integration</h2>
+<pre><code class="bash">jolt                       # no arguments starts a REPL, like bb or clj
 jolt repl                  # the same, explicitly
-jolt nrepl-server &#91;port&#93;   # an nREPL server &#40;default port 7888&#41;
-                           # &#91;--no-port-file | --port-file PATH&#93;
+jolt nrepl-server [port]   # an nREPL server (default port 7888)
+                           # [--no-port-file | --port-file PATH]
 jolt watch -m NS           # run NS's -main, reloading what you edit
-</code></pre><p><code>nrepl-server</code> writes a <code>.nrepl-port</code> file and auto-resolves a <code>deps.edn</code> in the directory, so the server starts with your app and its dependencies loaded. Connect CIDER, Calva, or Cursive to the port. <code>watch</code> runs a program, a file, or with neither a REPL, and reloads each namespace whose file changes. See <a href='/docs/repl-driven-development.html'>REPL-Driven Development</a> for the full workflow.</p><h2 id="dependencies">Dependencies</h2><p><code>jolt</code> reads a <code>deps.edn</code> in the current directory, fetches its dependencies, and prepends the resolved source directories to the load path for the run. Git, local, and Maven dependencies are supported (a Maven jar carries Clojure source, which is what Jolt loads):</p><pre><code class="clojure">{:paths &#91;&quot;src&quot;&#93;
+</code></pre>
+<p><code>nrepl-server</code> writes a <code>.nrepl-port</code> file and auto-resolves a <code>deps.edn</code> in the directory, so the server starts
+with your app and its dependencies loaded. Connect CIDER, Calva, or Cursive to the port. <code>watch</code> runs a program, a file, or with neither a
+REPL, and reloads each namespace whose file changes. See <a href="/docs/repl-driven-development.html">REPL-Driven Development</a>
+for the full workflow.</p>
+<h2 id="dependencies">Dependencies</h2>
+<p><code>jolt</code> reads a <code>deps.edn</code> in the current directory, fetches its dependencies, and prepends the
+resolved source directories to the load path for the run. Git, local, and Maven dependencies are
+supported (a Maven jar carries Clojure source, which is what Jolt loads):</p>
+<pre><code class="clojure">{:paths [&quot;src&quot;]
  :deps {weavejester/medley {:git/url &quot;https://github.com/weavejester/medley&quot;
                             :git/sha &quot;&lt;full-sha&gt;&quot;}
         org.clojure/math.combinatorics {:mvn/version &quot;0.2.0&quot;}
         my/helpers          {:local/root &quot;../helpers&quot;}}}
-</code></pre><pre><code class="bash">jolt run -m myapp.main
-</code></pre><p>As in tools.deps, a git dependency whose lib name encodes a host can omit <code>:git/url</code>; <code>io.github.OWNER/REPO</code> (and the <code>com.github.</code>, <code>io.gitlab.</code>/<code>com.gitlab.</code>, <code>io.bitbucket.</code>/<code>org.bitbucket.</code>, and <code>ht.sr.&#126;OWNER</code> prefixes) derives the clone URL from the name, so <code>io.github.paintparty/lasertag {:git/sha &quot;aa898c1967d10fc198385f1914893b9c75410d16&quot;}</code> resolves with no URL. The <code>:git/sha</code> (a full commit SHA) is still required.</p><p>See <a href='/docs/writing-libraries.html'>Writing Libraries</a> for the full <code>deps.edn</code> surface (aliases, tasks, transitive deps), and <a href='/docs/libraries.html'>Supported Libraries</a> for Clojure libraries known to work.</p><h3 id="system_requirements_for_dependency_resolution">System requirements for dependency resolution</h3><p>The <code>jolt</code> binary itself is self-contained. Resolving <em>dependencies</em> uses a few standard tools, each needed only for the coordinate types you use; a dependency that can't be fetched is skipped, never fatal:</p><ul><li><strong>Git dependencies</strong> (<code>:git/url</code> + <code>:git/sha</code>) need <code>git</code> on <code>PATH</code>.</li><li><strong>Maven dependencies</strong> (<code>:mvn/version</code>) are downloaded over HTTPS with Jolt's own TLS (no <code>curl</code>), which uses the  system <strong>OpenSSL</strong> (<code>libssl</code>/<code>libcrypto</code>) via FFI, and extracted with <code>unzip</code>. A jar already in your local  <code>&#126;/.m2/repository</code> (e.g. fetched by a JVM Clojure toolchain) is reused with no download.</li></ul><p>By platform:</p><ul><li><strong>macOS</strong>: install OpenSSL with Homebrew (<code>brew install openssl@3</code>); Jolt loads the Homebrew copy because the  protected system <code>/usr/lib</code> OpenSSL can't be loaded into a non-Apple binary. <code>git</code> and <code>unzip</code> ship  with the Xcode command-line tools.</li><li><strong>Linux</strong>: the distro <code>libssl3</code>/<code>libcrypto3</code> (or <code>libssl</code>/<code>libcrypto</code>) packages, plus <code>git</code> and <code>unzip</code>, all  from your package manager.</li><li><strong>Windows</strong>: install <a href='https://git-scm.com/download/win'>Git for Windows</a>; it puts <code>git</code> on <code>PATH</code> and bundles the OpenSSL (<code>libssl-3-x64.dll</code>/<code>libcrypto-3-x64.dll</code>) and  <code>unzip</code> that Jolt needs (or install <a href='https://slproweb.com/products/Win32OpenSSL.html'>OpenSSL for Windows</a> and <code>unzip</code> separately). Run <code>jolt</code> from a shell where  those are on <code>PATH</code> (Git Bash works).</li></ul><p>Cross-compilation and <code>jolt build</code> additionally need a C toolchain (<code>cc</code>, <code>ar</code>); see <a href='/docs/building-and-deps.html'>Building & Deps</a>.</p>
+</code></pre>
+<pre><code class="bash">jolt run -m myapp.main
+</code></pre>
+<p>As in tools.deps, a git dependency whose lib name encodes a host can omit <code>:git/url</code>; <code>io.github.OWNER/REPO</code> (and the
+<code>com.github.</code>, <code>io.gitlab.</code>/<code>com.gitlab.</code>, <code>io.bitbucket.</code>/<code>org.bitbucket.</code>, and <code>ht.sr.~OWNER</code> prefixes) derives the clone URL from the
+name, so <code>io.github.paintparty/lasertag {:git/sha &quot;aa898c1967d10fc198385f1914893b9c75410d16&quot;}</code> resolves with no URL. The <code>:git/sha</code> (a full commit SHA) is still required.</p>
+<p>See <a href="/docs/writing-libraries.html">Writing Libraries</a> for the full <code>deps.edn</code> surface (aliases, tasks, transitive deps), and <a href="/docs/libraries.html">Supported Libraries</a> for Clojure
+libraries known to work.</p>
+<h3 id="system_requirements_for_dependency_resolution">System requirements for dependency resolution</h3>
+<p>The <code>jolt</code> binary itself is self-contained. Resolving <em>dependencies</em> uses a few standard tools, each
+needed only for the coordinate types you use; a dependency that can't be fetched is skipped, never
+fatal:</p>
+<ul>
+<li><strong>Git dependencies</strong> (<code>:git/url</code> + <code>:git/sha</code>) need <code>git</code> on <code>PATH</code>.</li>
+<li><strong>Maven dependencies</strong> (<code>:mvn/version</code>) are downloaded over HTTPS with Jolt's own TLS (no <code>curl</code>), which uses the
+system <strong>OpenSSL</strong> (<code>libssl</code>/<code>libcrypto</code>) via FFI, and extracted with <code>unzip</code>. A jar already in your local
+<code>~/.m2/repository</code> (e.g. fetched by a JVM Clojure toolchain) is reused with no download.</li>
+</ul>
+<p>By platform:</p>
+<ul>
+<li><strong>macOS</strong>: install OpenSSL with Homebrew (<code>brew install openssl@3</code>); Jolt loads the Homebrew copy because the
+protected system <code>/usr/lib</code> OpenSSL can't be loaded into a non-Apple binary. <code>git</code> and <code>unzip</code> ship
+with the Xcode command-line tools.</li>
+<li><strong>Linux</strong>: the distro <code>libssl3</code>/<code>libcrypto3</code> (or <code>libssl</code>/<code>libcrypto</code>) packages, plus <code>git</code> and <code>unzip</code>, all
+from your package manager.</li>
+<li><strong>Windows</strong>: install <a href="https://git-scm.com/download/win">Git for Windows</a>; it puts <code>git</code> on <code>PATH</code> and bundles the OpenSSL (<code>libssl-3-x64.dll</code>/<code>libcrypto-3-x64.dll</code>) and
+<code>unzip</code> that Jolt needs (or install <a href="https://slproweb.com/products/Win32OpenSSL.html">OpenSSL for Windows</a> and <code>unzip</code> separately). Run <code>jolt</code> from a shell where
+those are on <code>PATH</code> (Git Bash works).</li>
+</ul>
+<p>Cross-compilation and <code>jolt build</code> additionally need a C toolchain (<code>cc</code>, <code>ar</code>); see <a href="/docs/building-and-deps.html">Building &amp; Deps</a>.</p>
+
     </div>
   </main>
 </div>

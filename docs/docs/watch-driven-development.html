@@ -259,81 +259,161 @@
     </nav>
     
     <div id="content">
-      <p><code>jolt watch</code> runs your program and keeps it running while you edit. Each time you save a file, jolt reloads that namespace along with every namespace that depends on it. If the reload fails, jolt reports the error and the program carries on with the code it had. There's no REPL to connect and no editor integration to set up: you edit, save, and watch the program change.</p><pre><code class="bash">jolt watch -m my.app              # run my.app's -main
+      <p><code>jolt watch</code> runs your program and keeps it running while you edit. Each time you save a file, jolt
+reloads that namespace along with every namespace that depends on it. If the reload fails, jolt
+reports the error and the program carries on with the code it had. There's no REPL to connect and no
+editor integration to set up: you edit, save, and watch the program change.</p>
+<pre><code class="bash">jolt watch -m my.app              # run my.app's -main
 jolt watch scripts/job.clj        # run a script
 jolt watch                        # a plain REPL, reloading as you edit
 jolt watch --interval 200 -m my.app
-</code></pre><p>jolt checks the project's source directories every 500 ms, or every <code>--interval</code> milliseconds. Dependencies fetched into the cache aren't watched. A script you run by path is run again from the top each time you save it. Each reload is reported on stderr:</p><pre><code>jolt watch: reloaded app.handler app.system
-</code></pre><p>A file that doesn't read, or a namespace that throws while loading, is reported once. Save a fix and the reload goes through.</p><pre><code>jolt watch: Failed to read ./src/app/handler.clj
-java.lang.RuntimeException: Unmatched delimiter: &#93;
-</code></pre><p>The <a href='https://github.com/jolt-lang/examples/tree/main/watch-example'>watch-example</a> project is a small web server built this way, and the rest of this page uses its code.</p><h2 id="what_a_reload_does">What a reload does</h2><p><code>jolt watch</code> reloads each namespace on top of itself, using <a href='/docs/api/reload.html'><code>jolt.reload</code></a>. The vars stay the same and get new values, so running code picks up a new definition on its next call: a loop calling <code>step</code> calls the new <code>step</code> on its next pass. Three things follow from this:</p><ul><li><code>defonce</code> keeps its value across reloads. Plain <code>def</code>s are evaluated again.</li><li>A definition you delete from the file stays defined until the program restarts.</li><li>Nothing is unloaded, so a <code>before-ns-unload</code> hook never runs. An <code>after-ns-reload</code> function in a  namespace runs right after that namespace loads.</li></ul><p>Reloading code doesn't touch data the old code already produced. An atom filled by the old code keeps its contents. A thread started by the old code keeps running whatever function it was given. A server keeps the handler it was started with. For the running program to match its source, it has to be built so that it can be torn down and started again quickly.</p><h2 id="designing_for_reload">Designing for reload</h2><p>This is the reloaded workflow Clojure programmers have used for years: make the running application a value that you can throw away and build again, instead of a set of global vars that the code changes.</p><ol><li><strong>Keep state out of code.</strong> Functions take what they need as arguments instead of reaching for a   global atom, connection or server. The handler gets the database from its caller, not from a   <code>def</code>.</li><li><strong>Create and release every resource in one place.</strong> Whatever opens a socket, starts a thread or   connects to a database has a matching function that closes it. Starting the system builds all of   them, and stopping it releases all of them.</li><li><strong>Mark the state that has to outlive a reload.</strong> Usually that's a single <code>defonce</code> holding the   running system. A reload replaces the code around it, and the program uses that <code>defonce</code> to find   the old system, stop it, and start a new one on the new code.</li></ol><p>When a program follows these rules, a restart costs little: the old instance is stopped, the code reloads, and a new instance starts, all within the process that is already running. Code can then be reloaded freely, because none of the program's state lives in it.</p><h2 id="integrant">Integrant</h2><p><a href='https://github.com/weavejester/integrant'>Integrant</a> runs on jolt and fits this model well. The system is declared as data, a map of components and the references between them. Integrant starts the components in dependency order and stops them in reverse order:</p><pre><code class="clojure">&#40;ns app.system
-  &#40;:require &#91;app.counter&#93;
-            &#91;app.handler&#93;
-            &#91;app.server&#93;
-            &#91;integrant.core :as ig&#93;&#41;&#41;
+</code></pre>
+<p>jolt checks the project's source directories every 500 ms, or every <code>--interval</code> milliseconds.
+Dependencies fetched into the cache aren't watched. A script you run by path is run again from the
+top each time you save it. Each reload is reported on stderr:</p>
+<pre><code>jolt watch: reloaded app.handler app.system
+</code></pre>
+<p>A file that doesn't read, or a namespace that throws while loading, is reported once. Save a fix and
+the reload goes through.</p>
+<pre><code>jolt watch: Failed to read ./src/app/handler.clj
+java.lang.RuntimeException: Unmatched delimiter: ]
+</code></pre>
+<p>The <a href="https://github.com/jolt-lang/examples/tree/main/watch-example">watch-example</a> project is a
+small web server built this way, and the rest of this page uses its code.</p>
+<h2 id="what_a_reload_does">What a reload does</h2>
+<p><code>jolt watch</code> reloads each namespace on top of itself, using <a href="/docs/api/reload.html"><code>jolt.reload</code></a>.
+The vars stay the same and get new values, so running code picks up a new definition on its next
+call: a loop calling <code>step</code> calls the new <code>step</code> on its next pass. Three things follow from this:</p>
+<ul>
+<li><code>defonce</code> keeps its value across reloads. Plain <code>def</code>s are evaluated again.</li>
+<li>A definition you delete from the file stays defined until the program restarts.</li>
+<li>Nothing is unloaded, so a <code>before-ns-unload</code> hook never runs. An <code>after-ns-reload</code> function in a
+namespace runs right after that namespace loads.</li>
+</ul>
+<p>Reloading code doesn't touch data the old code already produced. An atom filled by the old code
+keeps its contents. A thread started by the old code keeps running whatever function it was given. A
+server keeps the handler it was started with. For the running program to match its source, it has to
+be built so that it can be torn down and started again quickly.</p>
+<h2 id="designing_for_reload">Designing for reload</h2>
+<p>This is the reloaded workflow Clojure programmers have used for years: make the running application
+a value that you can throw away and build again, instead of a set of global vars that the code
+changes.</p>
+<ol>
+<li><strong>Keep state out of code.</strong> Functions take what they need as arguments instead of reaching for a
+global atom, connection or server. The handler gets the database from its caller, not from a
+<code>def</code>.</li>
+<li><strong>Create and release every resource in one place.</strong> Whatever opens a socket, starts a thread or
+connects to a database has a matching function that closes it. Starting the system builds all of
+them, and stopping it releases all of them.</li>
+<li><strong>Mark the state that has to outlive a reload.</strong> Usually that's a single <code>defonce</code> holding the
+running system. A reload replaces the code around it, and the program uses that <code>defonce</code> to find
+the old system, stop it, and start a new one on the new code.</li>
+</ol>
+<p>When a program follows these rules, a restart costs little: the old instance is stopped, the code
+reloads, and a new instance starts, all within the process that is already running. Code can then
+be reloaded freely, because none of the program's state lives in it.</p>
+<h2 id="integrant">Integrant</h2>
+<p><a href="https://github.com/weavejester/integrant">Integrant</a> runs on jolt and fits this model well. The
+system is declared as data, a map of components and the references between them. Integrant starts
+the components in dependency order and stops them in reverse order:</p>
+<pre><code class="clojure">(ns app.system
+  (:require [app.counter]
+            [app.handler]
+            [app.server]
+            [integrant.core :as ig]))
 
-&#40;def config
+(def config
   {:app/counter {:start 0}
-   :app/handler {:counter &#40;ig/ref :app/counter&#41;}
-   :app/server  {:port 3000 :handler &#40;ig/ref :app/handler&#41;}}&#41;
-</code></pre><p>Each component is a pair of multimethods: <code>init-key</code> builds it from its config, and <code>halt-key!</code> releases what it holds.</p><pre><code class="clojure">&#40;ns app.server
-  &#40;:require &#91;integrant.core :as ig&#93;
-            &#91;ring-chez.adapter :as adapter&#93;&#41;&#41;
+   :app/handler {:counter (ig/ref :app/counter)}
+   :app/server  {:port 3000 :handler (ig/ref :app/handler)}})
+</code></pre>
+<p>Each component is a pair of multimethods: <code>init-key</code> builds it from its config, and <code>halt-key!</code>
+releases what it holds.</p>
+<pre><code class="clojure">(ns app.server
+  (:require [integrant.core :as ig]
+            [ring-chez.adapter :as adapter]))
 
-&#40;defmethod ig/init-key :app/server &#91;&#95; {:keys &#91;handler port&#93;}&#93;
-  &#40;adapter/run-server handler {:port port}&#41;&#41;
+(defmethod ig/init-key :app/server [_ {:keys [handler port]}]
+  (adapter/run-server handler {:port port}))
 
-&#40;defmethod ig/halt-key! :app/server &#91;&#95; server&#93;
-  &#40;adapter/stop-server server&#41;&#41;
-</code></pre><p>The counter's state is an atom created by its component. The handler gets that atom from the system, so no namespace holds a global:</p><pre><code class="clojure">&#40;defmethod ig/init-key :app/counter &#91;&#95; {:keys &#91;start&#93;}&#93;
-  &#40;atom start&#41;&#41;
+(defmethod ig/halt-key! :app/server [_ server]
+  (adapter/stop-server server))
+</code></pre>
+<p>The counter's state is an atom created by its component. The handler gets that atom from the
+system, so no namespace holds a global:</p>
+<pre><code class="clojure">(defmethod ig/init-key :app/counter [_ {:keys [start]}]
+  (atom start))
 
-&#40;defmethod ig/init-key :app/handler &#91;&#95; {:keys &#91;counter&#93;}&#93;
-  &#40;fn &#91;request&#93; &#40;handle counter request&#41;&#41;&#41;
-</code></pre><h3 id="restarting_on_reload">Restarting on reload</h3><p>The system namespace requires every component namespace. Whichever file you change, the system namespace is reloaded too, and it is reloaded last. Its <code>after-ns-reload</code> hook restarts the system:</p><pre><code class="clojure">&#40;defonce system &#40;atom nil&#41;&#41;
+(defmethod ig/init-key :app/handler [_ {:keys [counter]}]
+  (fn [request] (handle counter request)))
+</code></pre>
+<h3 id="restarting_on_reload">Restarting on reload</h3>
+<p>The system namespace requires every component namespace. Whichever file you change, the system
+namespace is reloaded too, and it is reloaded last. Its <code>after-ns-reload</code> hook restarts the system:</p>
+<pre><code class="clojure">(defonce system (atom nil))
 
-&#40;defn start! &#91;&#93;
-  &#40;let &#91;old @system&#93;
-    &#40;reset! system nil&#41;
-    &#40;reset! system &#40;if old
-                     &#40;do &#40;ig/suspend! old&#41;
-                         &#40;build #&#40;ig/resume config old&#41; old&#41;&#41;
-                     &#40;build #&#40;ig/init config&#41; nil&#41;&#41;&#41;&#41;&#41;
+(defn start! []
+  (let [old @system]
+    (reset! system nil)
+    (reset! system (if old
+                     (do (ig/suspend! old)
+                         (build #(ig/resume config old) old))
+                     (build #(ig/init config) nil)))))
 
-&#40;defn stop! &#91;&#93;
-  &#40;some-&gt; @system ig/halt!&#41;
-  &#40;reset! system nil&#41;&#41;
+(defn stop! []
+  (some-&gt; @system ig/halt!)
+  (reset! system nil))
 
-&#40;defn after-ns-reload &#91;&#93;
-  &#40;start!&#41;&#41;
+(defn after-ns-reload []
+  (start!))
 
-&#40;defn -main &#91;&amp; &#95;&#93;
-  &#40;start!&#41;
-  &#40;loop &#91;&#93; &#40;Thread/sleep 3600000&#41; &#40;recur&#41;&#41;&#41;
-</code></pre><p>This is the <code>reset</code> from <a href='https://github.com/weavejester/integrant-repl'>integrant-repl</a>, run by <code>jolt watch</code> instead of called by hand. <code>ig/suspend!</code> followed by <code>ig/resume</code> does a halt and a fresh init for every component, unless a component defines how to carry itself over. Two components here do:</p><pre><code class="clojure">;; the count survives a restart, unless the counter's config changed
-&#40;defmethod ig/resume-key :app/counter &#91;k opts old-opts counter&#93;
-  &#40;if &#40;= opts old-opts&#41;
+(defn -main [&amp; _]
+  (start!)
+  (loop [] (Thread/sleep 3600000) (recur)))
+</code></pre>
+<p>This is the <code>reset</code> from <a href="https://github.com/weavejester/integrant-repl">integrant-repl</a>, run by
+<code>jolt watch</code> instead of called by hand. <code>ig/suspend!</code> followed by <code>ig/resume</code> does a halt and a fresh
+init for every component, unless a component defines how to carry itself over. Two components here
+do:</p>
+<pre><code class="clojure">;; the count survives a restart, unless the counter's config changed
+(defmethod ig/resume-key :app/counter [k opts old-opts counter]
+  (if (= opts old-opts)
     counter
-    &#40;ig/init-key k opts&#41;&#41;&#41;
+    (ig/init-key k opts)))
 
 ;; the server keeps its socket open and serves the new handler
-&#40;defmethod ig/suspend-key! :app/server &#91;&#95; &#95;server&#93;&#41;
+(defmethod ig/suspend-key! :app/server [_ _server])
 
-&#40;defmethod ig/resume-key :app/server &#91;k opts old-opts server&#93;
-  &#40;if &#40;= &#40;:port opts&#41; &#40;:port old-opts&#41;&#41;
-    &#40;adapter/swap-handler! server &#40;:handler opts&#41;&#41;
-    &#40;do &#40;ig/halt-key! k server&#41;
-        &#40;ig/init-key k opts&#41;&#41;&#41;&#41;
-</code></pre><p>So editing the handler swaps the new code into the running server without closing a connection. The visit count carries on, and changing the port in <code>config</code> moves the server to the new port.</p><h3 id="when_a_restart_fails">When a restart fails</h3><p>If a component throws while starting, Integrant puts the part of the system it did build into the exception's data. <code>build</code> halts that part, along with any piece of the old system that was never resumed, so nothing is left holding a port. Then it rethrows, and <code>jolt watch</code> reports the error:</p><pre><code class="clojure">&#40;defn- build &#91;f old&#93;
-  &#40;try
-    &#40;f&#41;
-    &#40;catch clojure.lang.ExceptionInfo e
-      &#40;let &#91;built &#40;:system &#40;ex-data e&#41;&#41;&#93;
-        &#40;some-&gt; built ig/halt!&#41;
-        &#40;doseq &#91;&#91;k v&#93; old :when &#40;not &#40;contains? built k&#41;&#41;&#93;
-          &#40;ig/halt-key! k v&#41;&#41;&#41;
-      &#40;throw e&#41;&#41;&#41;&#41;
-</code></pre><p>The system stays down until the next save, and then <code>start!</code> builds it from scratch.</p><h2 id="watch_or_a_repl">Watch or a REPL</h2><p><code>jolt watch</code> suits programs that run continuously, such as servers, games and long-running jobs, when you want to see each change take effect without managing a REPL session. Use <a href='/docs/repl-driven-development.html'>REPL-driven development</a> when you want to evaluate single expressions, inspect values, or try things out against the running program. The two work together: <code>jolt watch</code> with no arguments starts a REPL that also reloads files as you save them.</p>
+(defmethod ig/resume-key :app/server [k opts old-opts server]
+  (if (= (:port opts) (:port old-opts))
+    (adapter/swap-handler! server (:handler opts))
+    (do (ig/halt-key! k server)
+        (ig/init-key k opts))))
+</code></pre>
+<p>So editing the handler swaps the new code into the running server without closing a connection.
+The visit count carries on, and changing the port in <code>config</code> moves the server to the new port.</p>
+<h3 id="when_a_restart_fails">When a restart fails</h3>
+<p>If a component throws while starting, Integrant puts the part of the system it did build into the
+exception's data. <code>build</code> halts that part, along with any piece of the old system that was never
+resumed, so nothing is left holding a port. Then it rethrows, and <code>jolt watch</code> reports the error:</p>
+<pre><code class="clojure">(defn- build [f old]
+  (try
+    (f)
+    (catch clojure.lang.ExceptionInfo e
+      (let [built (:system (ex-data e))]
+        (some-&gt; built ig/halt!)
+        (doseq [[k v] old :when (not (contains? built k))]
+          (ig/halt-key! k v)))
+      (throw e))))
+</code></pre>
+<p>The system stays down until the next save, and then <code>start!</code> builds it from scratch.</p>
+<h2 id="watch_or_a_repl">Watch or a REPL</h2>
+<p><code>jolt watch</code> suits programs that run continuously, such as servers, games and long-running jobs,
+when you want to see each change take effect without managing a REPL session. Use
+<a href="/docs/repl-driven-development.html">REPL-driven development</a> when you want to evaluate single
+expressions, inspect values, or try things out against the running program. The two work together:
+<code>jolt watch</code> with no arguments starts a REPL that also reloads files as you save them.</p>
+
     </div>
   </main>
 </div>

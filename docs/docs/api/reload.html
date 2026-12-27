@@ -259,63 +259,235 @@
     </nav>
     
     <div id="content">
-      <p><code>jolt.reload</code> reloads the namespaces you changed, plus every namespace that depends on them, in dependency order. It is a port of Nikita Prokopov's <a href='https://github.com/tonsky/clj-reload'>clj-reload</a> (MIT) and ships with jolt, so there is nothing to add to <code>deps.edn</code>.</p><pre><code class="clojure">&#40;require '&#91;jolt.reload :as reload&#93;&#41;
+      <p><code>jolt.reload</code> reloads the namespaces you changed, plus every namespace that depends on them, in
+dependency order. It is a port of Nikita Prokopov's <a href="https://github.com/tonsky/clj-reload">clj-reload</a>
+(MIT) and ships with jolt, so there is nothing to add to <code>deps.edn</code>.</p>
+<pre><code class="clojure">(require '[jolt.reload :as reload])
 
-&#40;reload/init {:dirs &#91;&quot;src&quot; &quot;dev&quot; &quot;test&quot;&#93;}&#41;
+(reload/init {:dirs [&quot;src&quot; &quot;dev&quot; &quot;test&quot;]})
 ;; ... edit some files ...
-&#40;reload/reload&#41;
+(reload/reload)
 ;; Reloaded 3 namespaces in 21 ms
-;; =&gt; {:unloaded &#91;app.core app.db app.util&#93;, :loaded &#91;app.util app.db app.core&#93;}
-</code></pre><p>Evaluating one form at a time stops working once state is involved. If you change <code>app.db</code>, every namespace that required it still holds its old definitions. <code>reload</code> scans your source dirs and builds the require graph from the <code>ns</code> forms without loading anything. It checks file modification times, then unloads the changed namespaces and everything downstream of them, last dependent first. After that it loads them back in topological order. Namespaces you didn't touch, and that don't depend on what you touched, are left alone. Unloading removes the namespace before it loads again, so a function deleted from the file is gone afterwards, which re-evaluating the file over the old namespace does not do.</p><h2 id="init"><code>init</code></h2><pre><code class="clojure">&#40;init opts&#41;
-</code></pre><p><code>init</code> sets what <code>reload</code> watches and records the current state of those files. Later calls to <code>reload</code> compare against that state. The options:</p><div class="table-scroll"><table><thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead><tbody><tr><td><code>:dirs</code></td><td>every source dir on the class path</td><td>Directories to scan, relative to the working directory.</td></tr><tr><td><code>:files</code></td><td><code>.clj</code>, <code>.cljc</code> and <code>.jolt</code> files</td><td>A regex that file names must match to count as source. See below.</td></tr><tr><td><code>:no-reload</code></td><td><code>#{}</code></td><td>Namespaces never unloaded or reloaded, such as <code>user</code> or a namespace that owns a running server.</td></tr><tr><td><code>:no-unload</code></td><td><code>#{}</code></td><td>Namespaces that are reloaded on top of their current state but never unloaded first. Their <code>defonce</code>s survive. A set of symbols, or a predicate on the namespace symbol.</td></tr><tr><td><code>:unload-hook</code></td><td><code>'before-ns-unload</code></td><td>A function with this name in a namespace is called just before that namespace is unloaded. <code>nil</code> turns hooks off.</td></tr><tr><td><code>:reload-hook</code></td><td><code>'after-ns-reload</code></td><td>A function with this name is called right after the namespace is loaded back.</td></tr><tr><td><code>:output</code></td><td><code>:quieter</code></td><td><code>:verbose</code> prints each namespace as it unloads and loads, <code>:quieter</code> prints one summary line, and <code>:quiet</code> prints nothing.</td></tr></tbody></table></div><p>To reload other file types as well, pass your own pattern. Write out the extensions jolt reads too, since your pattern replaces the default:</p><pre><code class="clojure">&#40;reload/init {:dirs &#91;&quot;src&quot;&#93; :files #&quot;.&#42;\.&#40;clj|cljc|jolt|repl&#41;&quot;}&#41;
-</code></pre><p>When <code>foo.jolt</code>, <code>foo.clj</code> and <code>foo.cljc</code> sit side by side, the reload loads the same one <code>require</code> would pick.</p><p>Calling <code>init</code> again replaces the configuration and starts tracking from scratch.</p><h3 id="without_init">Without <code>init</code></h3><p>When <code>jolt.reload</code> loads, it initializes itself with every directory on the class path. That covers your <code>deps.edn</code> <code>:paths</code> and the source dirs of any <code>:local/root</code> or git dependencies. So in a fresh REPL, <code>&#40;reload/reload&#41;</code> works without any setup. To turn this off, set the environment variable <code>JOLT&#95;RELOAD&#95;AUTO&#95;INIT=false</code> or the system property <code>jolt.reload.auto-init=false</code>. clj-reload's <code>CLJ&#95;RELOAD&#95;AUTO&#95;INIT</code> and <code>clj-reload.auto-init</code> work too.</p><h2 id="reload"><code>reload</code></h2><pre><code class="clojure">&#40;reload&#41;
-&#40;reload opts&#41;
-</code></pre><p><code>reload</code> unloads what changed, loads it back, and returns what it did:</p><pre><code class="clojure">{:unloaded &#91;&lt;symbol&gt; ...&#93;    ; in the order they were unloaded
- :loaded   &#91;&lt;symbol&gt; ...&#93;}   ; in the order they were loaded
-</code></pre><div class="table-scroll"><table><thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead><tbody><tr><td><code>:only</code></td><td><code>:changed</code></td><td>What to reload; see below.</td></tr><tr><td><code>:throw</code></td><td><code>true</code></td><td>When <code>false</code>, a failed load is returned instead of thrown.</td></tr><tr><td><code>:log-fn</code></td><td><code>println</code></td><td>Receives each log line's parts in place of <code>println</code>. <code>nil</code> silences the log.</td></tr></tbody></table></div><p><code>:only</code> chooses the namespaces:</p><ul><li><strong><code>:changed</code></strong> (the default) reloads namespaces that are already loaded and whose files changed,  plus their dependents.</li><li><strong><code>:loaded</code></strong> reloads every loaded namespace under <code>:dirs</code>, changed or not.</li><li><strong><code>:all</code></strong> loads every namespace found under <code>:dirs</code>, whether or not it was loaded before.</li><li><strong>A regex</strong> reloads what changed, then also loads every namespace whose name matches the regex,  even if it was never loaded. <code>#&quot;.&#42;-test&quot;</code> is a quick way to pull in all your test namespaces.</li></ul><h3 id="when_a_load_fails">When a load fails</h3><p>If a namespace fails to load, <code>reload</code> stops there and throws an <code>ex-info</code> with the cause attached:</p><pre><code class="clojure">&#40;ex-data e&#41;
-;; =&gt; {:unloaded &#91;app.core app.db&#93;, :loaded &#91;app.db&#93;, :failed app.core}
-</code></pre><p>With <code>{:throw false}</code>, the same map comes back as the return value, with the exception under <code>:exception</code>. Either way, nothing is lost. Fix the code and call <code>reload</code> again, and it picks up from the failed namespace onward. A failed namespace that is never unloaded (<code>:no-unload</code>) keeps the definitions it had before the failed load.</p><p>A changed file that doesn't parse makes <code>reload</code> throw its read error before anything is unloaded. Fix the file and call <code>reload</code> again.</p><h2 id="reloading_a_running_program">Reloading a running program</h2><p><code>jolt watch</code> runs a program, or a REPL, and calls <code>reload</code> whenever a project source file changes. See <a href='/docs/repl-driven-development.html#reloading_on_save'>REPL-driven development</a>.</p><h2 id="unload"><code>unload</code></h2><pre><code class="clojure">&#40;unload&#41;
-&#40;unload opts&#41;
-</code></pre><p><code>unload</code> does the first half of <code>reload</code>: it unloads everything that changed, along with the namespaces that depend on it, and loads nothing back. It returns <code>{:unloaded &#91;...&#93;}</code>. The next <code>reload</code> loads them. Use it to clear out broken code before you fix it.</p><h2 id="find_namespaces"><code>find-namespaces</code></h2><pre><code class="clojure">&#40;find-namespaces&#41;
-&#40;find-namespaces regex&#41;
-</code></pre><p>Returns the set of namespaces found under <code>:dirs</code>, or only those whose names match <code>regex</code>. It reads the files without loading them.</p><pre><code class="clojure">&#40;reload/find-namespaces #&quot;.&#42;-test&quot;&#41;
+;; =&gt; {:unloaded [app.core app.db app.util], :loaded [app.util app.db app.core]}
+</code></pre>
+<p>Evaluating one form at a time stops working once state is involved. If you change <code>app.db</code>, every
+namespace that required it still holds its old definitions. <code>reload</code> scans your source dirs and
+builds the require graph from the <code>ns</code> forms without loading anything. It checks file modification
+times, then unloads the changed namespaces and everything downstream of them, last dependent first.
+After that it loads them back in topological order. Namespaces you didn't touch, and that don't
+depend on what you touched, are left alone. Unloading removes the namespace before it loads again,
+so a function deleted from the file is gone afterwards, which re-evaluating the file over the old
+namespace does not do.</p>
+<h2 id="init"><code>init</code></h2>
+<pre><code class="clojure">(init opts)
+</code></pre>
+<p><code>init</code> sets what <code>reload</code> watches and records the current state of those files. Later calls to
+<code>reload</code> compare against that state. The options:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:dirs</code></td>
+<td>every source dir on the class path</td>
+<td>Directories to scan, relative to the working directory.</td>
+</tr>
+<tr>
+<td><code>:files</code></td>
+<td><code>.clj</code>, <code>.cljc</code> and <code>.jolt</code> files</td>
+<td>A regex that file names must match to count as source. See below.</td>
+</tr>
+<tr>
+<td><code>:no-reload</code></td>
+<td><code>#{}</code></td>
+<td>Namespaces never unloaded or reloaded, such as <code>user</code> or a namespace that owns a running server.</td>
+</tr>
+<tr>
+<td><code>:no-unload</code></td>
+<td><code>#{}</code></td>
+<td>Namespaces that are reloaded on top of their current state but never unloaded first. Their <code>defonce</code>s survive. A set of symbols, or a predicate on the namespace symbol.</td>
+</tr>
+<tr>
+<td><code>:unload-hook</code></td>
+<td><code>'before-ns-unload</code></td>
+<td>A function with this name in a namespace is called just before that namespace is unloaded. <code>nil</code> turns hooks off.</td>
+</tr>
+<tr>
+<td><code>:reload-hook</code></td>
+<td><code>'after-ns-reload</code></td>
+<td>A function with this name is called right after the namespace is loaded back.</td>
+</tr>
+<tr>
+<td><code>:output</code></td>
+<td><code>:quieter</code></td>
+<td><code>:verbose</code> prints each namespace as it unloads and loads, <code>:quieter</code> prints one summary line, and <code>:quiet</code> prints nothing.</td>
+</tr>
+</tbody>
+</table></div>
+<p>To reload other file types as well, pass your own pattern. Write out the extensions jolt reads too,
+since your pattern replaces the default:</p>
+<pre><code class="clojure">(reload/init {:dirs [&quot;src&quot;] :files #&quot;.*\.(clj|cljc|jolt|repl)&quot;})
+</code></pre>
+<p>When <code>foo.jolt</code>, <code>foo.clj</code> and <code>foo.cljc</code> sit side by side, the reload loads the same one <code>require</code>
+would pick.</p>
+<p>Calling <code>init</code> again replaces the configuration and starts tracking from scratch.</p>
+<h3 id="without_init">Without <code>init</code></h3>
+<p>When <code>jolt.reload</code> loads, it initializes itself with every directory on the class path. That covers
+your <code>deps.edn</code> <code>:paths</code> and the source dirs of any <code>:local/root</code> or git dependencies. So in a fresh
+REPL, <code>(reload/reload)</code> works without any setup. To turn this off, set the environment variable
+<code>JOLT_RELOAD_AUTO_INIT=false</code> or the system property <code>jolt.reload.auto-init=false</code>. clj-reload's
+<code>CLJ_RELOAD_AUTO_INIT</code> and <code>clj-reload.auto-init</code> work too.</p>
+<h2 id="reload"><code>reload</code></h2>
+<pre><code class="clojure">(reload)
+(reload opts)
+</code></pre>
+<p><code>reload</code> unloads what changed, loads it back, and returns what it did:</p>
+<pre><code class="clojure">{:unloaded [&lt;symbol&gt; ...]    ; in the order they were unloaded
+ :loaded   [&lt;symbol&gt; ...]}   ; in the order they were loaded
+</code></pre>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:only</code></td>
+<td><code>:changed</code></td>
+<td>What to reload; see below.</td>
+</tr>
+<tr>
+<td><code>:throw</code></td>
+<td><code>true</code></td>
+<td>When <code>false</code>, a failed load is returned instead of thrown.</td>
+</tr>
+<tr>
+<td><code>:log-fn</code></td>
+<td><code>println</code></td>
+<td>Receives each log line's parts in place of <code>println</code>. <code>nil</code> silences the log.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>:only</code> chooses the namespaces:</p>
+<ul>
+<li><strong><code>:changed</code></strong> (the default) reloads namespaces that are already loaded and whose files changed,
+plus their dependents.</li>
+<li><strong><code>:loaded</code></strong> reloads every loaded namespace under <code>:dirs</code>, changed or not.</li>
+<li><strong><code>:all</code></strong> loads every namespace found under <code>:dirs</code>, whether or not it was loaded before.</li>
+<li><strong>A regex</strong> reloads what changed, then also loads every namespace whose name matches the regex,
+even if it was never loaded. <code>#&quot;.*-test&quot;</code> is a quick way to pull in all your test namespaces.</li>
+</ul>
+<h3 id="when_a_load_fails">When a load fails</h3>
+<p>If a namespace fails to load, <code>reload</code> stops there and throws an <code>ex-info</code> with the cause attached:</p>
+<pre><code class="clojure">(ex-data e)
+;; =&gt; {:unloaded [app.core app.db], :loaded [app.db], :failed app.core}
+</code></pre>
+<p>With <code>{:throw false}</code>, the same map comes back as the return value, with the exception under
+<code>:exception</code>. Either way, nothing is lost. Fix the code and call <code>reload</code> again, and it picks up from
+the failed namespace onward. A failed namespace that is never unloaded (<code>:no-unload</code>) keeps the
+definitions it had before the failed load.</p>
+<p>A changed file that doesn't parse makes <code>reload</code> throw its read error before anything is unloaded.
+Fix the file and call <code>reload</code> again.</p>
+<h2 id="reloading_a_running_program">Reloading a running program</h2>
+<p><code>jolt watch</code> runs a program, or a REPL, and calls <code>reload</code> whenever a project source file changes.
+See <a href="/docs/repl-driven-development.html#reloading_on_save">REPL-driven development</a>.</p>
+<h2 id="unload"><code>unload</code></h2>
+<pre><code class="clojure">(unload)
+(unload opts)
+</code></pre>
+<p><code>unload</code> does the first half of <code>reload</code>: it unloads everything that changed, along with the
+namespaces that depend on it, and loads nothing back. It returns <code>{:unloaded [...]}</code>. The next
+<code>reload</code> loads them. Use it to clear out broken code before you fix it.</p>
+<h2 id="find_namespaces"><code>find-namespaces</code></h2>
+<pre><code class="clojure">(find-namespaces)
+(find-namespaces regex)
+</code></pre>
+<p>Returns the set of namespaces found under <code>:dirs</code>, or only those whose names match <code>regex</code>. It reads
+the files without loading them.</p>
+<pre><code class="clojure">(reload/find-namespaces #&quot;.*-test&quot;)
 ;; =&gt; #{app.core-test app.db-test}
-</code></pre><p><code>classpath-dirs</code> returns the directories <code>init</code> would use when <code>:dirs</code> is not given.</p><h2 id="keeping_state_across_a_reload">Keeping state across a reload</h2><p>A reload removes the whole namespace and its vars with it. That is how stale definitions are cleared, but it would also throw away a database connection or a cache. Some forms survive a reload:</p><ul><li><strong><code>defonce</code></strong> keeps its value automatically.</li><li><strong><code>def</code>, <code>defn</code>, <code>deftype</code>, <code>defrecord</code> and <code>defprotocol</code></strong> keep theirs when marked with  <code>&#94;:jolt.reload/keep</code>:<pre><code class="clojure">&#40;ns app.db&#41;
+</code></pre>
+<p><code>classpath-dirs</code> returns the directories <code>init</code> would use when <code>:dirs</code> is not given.</p>
+<h2 id="keeping_state_across_a_reload">Keeping state across a reload</h2>
+<p>A reload removes the whole namespace and its vars with it. That is how stale definitions are
+cleared, but it would also throw away a database connection or a cache. Some forms survive a
+reload:</p>
+<ul>
+<li><strong><code>defonce</code></strong> keeps its value automatically.</li>
+<li><strong><code>def</code>, <code>defn</code>, <code>deftype</code>, <code>defrecord</code> and <code>defprotocol</code></strong> keep theirs when marked with
+<code>^:jolt.reload/keep</code>:</li>
+</ul>
+<pre><code class="clojure">(ns app.db)
 
-&#40;defonce conn &#40;connect!&#41;&#41;              ; kept, as always
+(defonce conn (connect!))              ; kept, as always
 
-&#94;:jolt.reload/keep
-&#40;def cache &#40;atom {}&#41;&#41;                  ; kept
+^:jolt.reload/keep
+(def cache (atom {}))                  ; kept
 
-&#40;def &#94;:jolt.reload/keep pool &#40;pool!&#41;&#41;  ; the marker can also go on the name
+(def ^:jolt.reload/keep pool (pool!))  ; the marker can also go on the name
 
-&#94;:jolt.reload/keep
-&#40;defrecord Row &#91;id data&#93;&#41;              ; keeps its class, so old Rows still match
-</code></pre></li></ul><p>When the namespace loads back, each kept form is replaced with a binding to its previous value, and everything else in the file is evaluated again. A kept protocol keeps its identity, so records and types that extended it before the reload still satisfy it afterwards.</p><p>To keep other <code>def</code>-like forms, extend the <code>keep-methods</code> multimethod. It dispatches on the form's head symbol. The simplest extension borrows an existing implementation:</p><pre><code class="clojure">&#40;defmethod reload/keep-methods 'defstate &#91;&#95;&#93;
-  &#40;reload/keep-methods 'def&#41;&#41;
-</code></pre><p>A marked form with no <code>keep-methods</code> implementation makes <code>reload</code> throw.</p><h2 id="namespace_metadata">Namespace metadata</h2><p>A namespace can opt out on its own instead of being listed in <code>init</code>:</p><pre><code class="clojure">&#40;ns &#94;:jolt.reload/no-reload app.system&#41;   ; never unloaded or reloaded
-&#40;ns &#94;:jolt.reload/no-unload app.state&#41;    ; reloaded on top of its current state
-</code></pre><p>Code written for clj-reload loads unchanged. <code>:clj-reload/keep</code>, <code>:clj-reload/no-reload</code> and <code>:clj-reload/no-unload</code> mean the same things as their <code>:jolt.reload/</code> spellings.</p><h2 id="hooks">Hooks</h2><p>When a namespace holds a resource, such as a server, a window or a thread, unloading it leaves that resource running with nothing pointing to it. Define an unload hook to shut it down:</p><pre><code class="clojure">&#40;ns app.server&#41;
+^:jolt.reload/keep
+(defrecord Row [id data])              ; keeps its class, so old Rows still match
+</code></pre>
+<p>When the namespace loads back, each kept form is replaced with a binding to its previous value, and
+everything else in the file is evaluated again. A kept protocol keeps its identity, so records and
+types that extended it before the reload still satisfy it afterwards.</p>
+<p>To keep other <code>def</code>-like forms, extend the <code>keep-methods</code> multimethod. It dispatches on the form's
+head symbol. The simplest extension borrows an existing implementation:</p>
+<pre><code class="clojure">(defmethod reload/keep-methods 'defstate [_]
+  (reload/keep-methods 'def))
+</code></pre>
+<p>A marked form with no <code>keep-methods</code> implementation makes <code>reload</code> throw.</p>
+<h2 id="namespace_metadata">Namespace metadata</h2>
+<p>A namespace can opt out on its own instead of being listed in <code>init</code>:</p>
+<pre><code class="clojure">(ns ^:jolt.reload/no-reload app.system)   ; never unloaded or reloaded
+(ns ^:jolt.reload/no-unload app.state)    ; reloaded on top of its current state
+</code></pre>
+<p>Code written for clj-reload loads unchanged. <code>:clj-reload/keep</code>, <code>:clj-reload/no-reload</code> and
+<code>:clj-reload/no-unload</code> mean the same things as their <code>:jolt.reload/</code> spellings.</p>
+<h2 id="hooks">Hooks</h2>
+<p>When a namespace holds a resource, such as a server, a window or a thread, unloading it leaves that
+resource running with nothing pointing to it. Define an unload hook to shut it down:</p>
+<pre><code class="clojure">(ns app.server)
 
-&#40;defonce server &#40;atom nil&#41;&#41;
+(defonce server (atom nil))
 
-&#40;defn start! &#91;&#93; &#40;reset! server &#40;http/start app {:port 8080}&#41;&#41;&#41;
+(defn start! [] (reset! server (http/start app {:port 8080})))
 
-&#40;defn before-ns-unload &#91;&#93;
-  &#40;some-&gt; @server .close&#41;&#41;
+(defn before-ns-unload []
+  (some-&gt; @server .close))
 
-&#40;defn after-ns-reload &#91;&#93;
-  &#40;start!&#41;&#41;
-</code></pre><p><code>reload</code> calls <code>before-ns-unload</code> before unloading the namespace and <code>after-ns-reload</code> after loading it back. Rename either hook, or turn it off with <code>nil</code>, through <code>init</code>'s <code>:unload-hook</code> and <code>:reload-hook</code>. An exception in an unload hook is logged and the unload continues. An exception in a reload hook counts as a failed load.</p><h2 id="holding_on_to_old_vars">Holding on to old vars</h2><p>Because a reload replaces the vars themselves rather than only their values, anything that captured a var or a function from a reloaded namespace still points at the old one. From the REPL or <code>user</code>, look things up again after a reload instead of capturing them:</p><pre><code class="clojure">&#40;ns user
-  &#40;:require &#91;jolt.reload :as reload&#93;&#41;&#41;   ; not app.core: user would keep the old one
+(defn after-ns-reload []
+  (start!))
+</code></pre>
+<p><code>reload</code> calls <code>before-ns-unload</code> before unloading the namespace and <code>after-ns-reload</code> after loading
+it back. Rename either hook, or turn it off with <code>nil</code>, through <code>init</code>'s <code>:unload-hook</code> and
+<code>:reload-hook</code>. An exception in an unload hook is logged and the unload continues. An exception in a
+reload hook counts as a failed load.</p>
+<h2 id="holding_on_to_old_vars">Holding on to old vars</h2>
+<p>Because a reload replaces the vars themselves rather than only their values, anything that captured
+a var or a function from a reloaded namespace still points at the old one. From the REPL or <code>user</code>,
+look things up again after a reload instead of capturing them:</p>
+<pre><code class="clojure">(ns user
+  (:require [jolt.reload :as reload]))   ; not app.core: user would keep the old one
 
-&#40;reload/init {:dirs &#91;&quot;src&quot; &quot;dev&quot;&#93; :no-reload '#{user}}&#41;
+(reload/init {:dirs [&quot;src&quot; &quot;dev&quot;] :no-reload '#{user}})
 
-&#40;defn reset &#91;&#93;
-  &#40;&#40;requiring-resolve 'app.system/stop!&#41;&#41;
-  &#40;reload/reload&#41;
-  &#40;&#40;requiring-resolve 'app.system/start!&#41;&#41;&#41;
-</code></pre><p>For the editor side of this workflow, see <a href='/docs/repl-driven-development.html'>REPL-Driven Development</a>.</p>
+(defn reset []
+  ((requiring-resolve 'app.system/stop!))
+  (reload/reload)
+  ((requiring-resolve 'app.system/start!)))
+</code></pre>
+<p>For the editor side of this workflow, see <a href="/docs/repl-driven-development.html">REPL-Driven Development</a>.</p>
+
     </div>
   </main>
 </div>

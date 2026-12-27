@@ -259,82 +259,232 @@
     </nav>
     
     <div id="content">
-      <p>Jolt is built for the Clojure workflow: keep a process running, connect your editor to it, and grow the program by evaluating one form at a time. Because the REPL and the nREPL server run in <strong>dev mode</strong> (every call derefs its var, so a redefinition takes effect on the next call), you can redefine a function or restart a component without bouncing the process.</p><h2 id="the_line_repl">The line REPL</h2><p><code>jolt repl</code> starts a plain REPL in the current directory. It resolves the <code>deps.edn</code> first, so your project's source roots and native libraries are already on the load path:</p><pre><code class="bash">$ jolt repl
-user=&gt; &#40;require '&#91;myapp.core :as app&#93;&#41;
+      <p>Jolt is built for the Clojure workflow: keep a process running, connect your editor to it, and grow
+the program by evaluating one form at a time. Because the REPL and the nREPL server run in <strong>dev mode</strong>
+(every call derefs its var, so a redefinition takes effect on the next call), you can redefine a
+function or restart a component without bouncing the process.</p>
+<h2 id="the_line_repl">The line REPL</h2>
+<p><code>jolt repl</code> starts a plain REPL in the current directory. It resolves the <code>deps.edn</code> first, so your
+project's source roots and native libraries are already on the load path:</p>
+<pre><code class="bash">$ jolt repl
+user=&gt; (require '[myapp.core :as app])
 nil
-user=&gt; &#40;app/greeting &quot;world&quot;&#41;
+user=&gt; (app/greeting &quot;world&quot;)
 &quot;Hello, world&quot;
-</code></pre><p>This is handy for a quick poke at a namespace, but the real workflow is driving the same kind of session from your editor.</p><h2 id="starting_an_nrepl_server">Starting an nREPL server</h2><p><code>jolt nrepl-server &#91;port&#93;</code> starts an <a href='https://nrepl.org/'>nREPL</a> server your editor connects to. It defaults to port 7888 (override with the argument or <code>JOLT&#95;NREPL&#95;PORT</code>), resolves the project's <code>deps.edn</code>, loads the source roots and native libraries, and writes a <code>.nrepl-port</code> file in the project directory so editors auto-detect the port. A port of <code>0</code> asks the OS for any free port, and the banner and <code>.nrepl-port</code> then report the port actually bound.</p><pre><code class="bash">$ cd myapp
+</code></pre>
+<p>This is handy for a quick poke at a namespace, but the real workflow is driving the same kind of
+session from your editor.</p>
+<h2 id="starting_an_nrepl_server">Starting an nREPL server</h2>
+<p><code>jolt nrepl-server [port]</code> starts an <a href="https://nrepl.org/">nREPL</a> server your editor connects to. It defaults to port 7888 (override with
+the argument or <code>JOLT_NREPL_PORT</code>), resolves the project's <code>deps.edn</code>, loads the source roots and native
+libraries, and writes a <code>.nrepl-port</code> file in the project directory so editors auto-detect the port. A
+port of <code>0</code> asks the OS for any free port, and the banner and <code>.nrepl-port</code> then report the port
+actually bound.</p>
+<pre><code class="bash">$ cd myapp
 $ jolt nrepl-server
-jolt 0.8.24 nREPL server started on port 7888 &#40;127.0.0.1&#41; — .nrepl-port written
-;; connect your editor; &#94;C to stop
-</code></pre><p>Two flags change where the port goes. <code>--no-port-file</code> writes no file, for a second server beside one that already owns <code>.nrepl-port</code>. <code>--port-file PATH</code> writes the port to <code>PATH</code> instead, resolved against the directory you ran <code>jolt</code> from. Either way the server removes the file it wrote when it stops. If the file can't be written (its directory doesn't exist, say), the server still starts and prints the reason on stderr.</p><pre><code class="bash">$ jolt nrepl-server --port-file .cache/nrepl-port 0
+jolt 0.8.24 nREPL server started on port 7888 (127.0.0.1) — .nrepl-port written
+;; connect your editor; ^C to stop
+</code></pre>
+<p>Two flags change where the port goes. <code>--no-port-file</code> writes no file, for a second server beside one that
+already owns <code>.nrepl-port</code>. <code>--port-file PATH</code> writes the port to <code>PATH</code> instead, resolved against the directory you
+ran <code>jolt</code> from. Either way the server removes the file it wrote when it stops. If the file can't
+be written (its directory doesn't exist, say), the server still starts and prints the reason on
+stderr.</p>
+<pre><code class="bash">$ jolt nrepl-server --port-file .cache/nrepl-port 0
 $ jolt nrepl-server 7889 --no-port-file
-</code></pre><p>Leave it running. Everything you do from here on happens in your editor, against this live process.</p><h3 id="starting_a_server_from_code">Starting a server from code</h3><p>The same server is available programmatically, which is how a host application or a library embeds a REPL into a running jolt process:</p><pre><code class="clojure">&#40;def stop &#40;jolt.nrepl/start 7888&#41;&#41;
-</code></pre><p><code>start</code> binds the socket synchronously, so a startup failure such as an in-use port throws to the caller rather than dying on a background thread, then accepts connections and returns immediately. The port argument takes <code>0</code> to ask the OS for a free port. The second argument composes deps.edn <code>:nrepl/middleware</code> symbols over the built-in handler (<a href='#middleware'>Middleware</a>); the third is an opts map:</p><ul><li><code>:port-file</code> (where to write the bound port so an editor can find the server. Defaults to <code>.nrepl-port</code> in  the working directory; <code>nil</code> writes no file. A program that starts its own server from somewhere  other than the project root, a host application loading a <code>--library</code> build, say, points this at the  project's <code>.nrepl-port</code>.</li></ul><p>The return value is a zero-arg stop fn. It stops the accept loop, closes the listen socket, frees the port, and removes the port file it wrote. Calling it more than once is a no-op. Its metadata carries <code>:port</code>, the port actually bound (the OS's pick when you asked for <code>0</code>), and <code>:port-file</code>, the absolute path written or nil:</p><pre><code class="clojure">&#40;meta stop&#41;  ; =&gt; {:port 7888, :port-file &quot;…/myapp/.nrepl-port&quot;}
-&#40;stop&#41;
-</code></pre><h3 id="connecting_your_editor">Connecting your editor</h3><p>The server speaks bencode over a loopback TCP socket and writes <code>.nrepl-port</code>, so the usual Clojure tooling connects with no extra configuration:</p><ul><li><strong>CIDER</strong> (Emacs): <code>cider-connect</code> to <code>localhost:7888</code>, or <code>cider-connect-clj</code> and let it read <code>.nrepl-port</code>.</li><li><strong>Calva</strong> (VS Code): <em>Connect to a running REPL in your project</em>, pick <em>Generic</em> / <em>deps.edn</em>; it reads <code>.nrepl-port</code> automatically.</li><li><strong>Cursive</strong> (IntelliJ): a <em>Remote</em> nREPL run configuration pointing at the port.</li></ul><p>Start the server first and use these connect commands. An editor's default <em>jack-in</em> on a <code>deps.edn</code> project starts the JVM with <code>clojure</code>, not jolt. With <a href='https://github.com/jolt-lang/nrepl'>jolt-lang/nrepl</a> in your deps, that stops with:</p><pre><code>Could not locate jolt/ffi&#95;&#95;init.class, jolt/ffi.clj or jolt/ffi.cljc on classpath.
-</code></pre><p>To make Calva's Jack-in command start jolt instead, add a custom connect sequence to <code>.vscode/settings.json</code>:</p><pre><code class="json">{
-  &quot;calva.replConnectSequences&quot;: &#91;
+</code></pre>
+<p>Leave it running. Everything you do from here on happens in your editor, against this live process.</p>
+<h3 id="starting_a_server_from_code">Starting a server from code</h3>
+<p>The same server is available programmatically, which is how a host application or a library embeds a
+REPL into a running jolt process:</p>
+<pre><code class="clojure">(def stop (jolt.nrepl/start 7888))
+</code></pre>
+<p><code>start</code> binds the socket synchronously, so a startup failure such as an in-use port throws to the
+caller rather than dying on a background thread, then accepts connections and returns immediately.
+The port argument takes <code>0</code> to ask the OS for a free port. The second argument composes deps.edn
+<code>:nrepl/middleware</code> symbols over the built-in handler (<a href="#middleware">Middleware</a>); the third is an opts map:</p>
+<ul>
+<li><code>:port-file</code> (where to write the bound port so an editor can find the server. Defaults to <code>.nrepl-port</code> in
+the working directory; <code>nil</code> writes no file. A program that starts its own server from somewhere
+other than the project root, a host application loading a <code>--library</code> build, say, points this at the
+project's <code>.nrepl-port</code>.</li>
+</ul>
+<p>The return value is a zero-arg stop fn. It stops the accept loop, closes the listen socket, frees
+the port, and removes the port file it wrote. Calling it more than once is a no-op. Its metadata
+carries <code>:port</code>, the port actually bound (the OS's pick when you asked for <code>0</code>), and <code>:port-file</code>,
+the absolute path written or nil:</p>
+<pre><code class="clojure">(meta stop)  ; =&gt; {:port 7888, :port-file &quot;…/myapp/.nrepl-port&quot;}
+(stop)
+</code></pre>
+<h3 id="connecting_your_editor">Connecting your editor</h3>
+<p>The server speaks bencode over a loopback TCP socket and writes <code>.nrepl-port</code>, so the usual Clojure
+tooling connects with no extra configuration:</p>
+<ul>
+<li><strong>CIDER</strong> (Emacs): <code>cider-connect</code> to <code>localhost:7888</code>, or <code>cider-connect-clj</code> and let it read <code>.nrepl-port</code>.</li>
+<li><strong>Calva</strong> (VS Code): <em>Connect to a running REPL in your project</em>, pick <em>Generic</em> / <em>deps.edn</em>; it reads <code>.nrepl-port</code> automatically.</li>
+<li><strong>Cursive</strong> (IntelliJ): a <em>Remote</em> nREPL run configuration pointing at the port.</li>
+</ul>
+<p>Start the server first and use these connect commands. An editor's default <em>jack-in</em> on a <code>deps.edn</code>
+project starts the JVM with <code>clojure</code>, not jolt. With <a href="https://github.com/jolt-lang/nrepl">jolt-lang/nrepl</a> in your deps, that stops with:</p>
+<pre><code>Could not locate jolt/ffi__init.class, jolt/ffi.clj or jolt/ffi.cljc on classpath.
+</code></pre>
+<p>To make Calva's Jack-in command start jolt instead, add a custom connect sequence to <code>.vscode/settings.json</code>:</p>
+<pre><code class="json">{
+  &quot;calva.replConnectSequences&quot;: [
     {
       &quot;name&quot;: &quot;Jolt&quot;,
       &quot;projectType&quot;: &quot;custom&quot;,
       &quot;customJackInCommandLine&quot;: &quot;jolt nrepl-server&quot;,
-      &quot;nReplPortFile&quot;: &#91;&quot;.nrepl-port&quot;&#93;
+      &quot;nReplPortFile&quot;: [&quot;.nrepl-port&quot;]
     }
-  &#93;
+  ]
 }
-</code></pre><p>The built-in handler implements <code>clone</code>, <code>describe</code>, <code>eval</code>, <code>load-file</code>, and <code>close</code>, enough to connect and evaluate. Heavier features (sessions, interruptible eval, completion, lookup) are added as nREPL middleware; see <a href='#middleware'>Middleware</a> below.</p><h2 id="the_develop_loop">The develop loop</h2><p>Once connected, you edit a namespace and evaluate forms straight from the buffer. Say <code>myapp/core.clj</code> holds:</p><pre><code class="clojure">&#40;ns myapp.core&#41;
+</code></pre>
+<p>The built-in handler implements <code>clone</code>, <code>describe</code>, <code>eval</code>, <code>load-file</code>, and <code>close</code>, enough to connect
+and evaluate. Heavier features (sessions, interruptible eval, completion, lookup) are added as nREPL
+middleware; see <a href="#middleware">Middleware</a> below.</p>
+<h2 id="the_develop_loop">The develop loop</h2>
+<p>Once connected, you edit a namespace and evaluate forms straight from the buffer. Say <code>myapp/core.clj</code> holds:</p>
+<pre><code class="clojure">(ns myapp.core)
 
-&#40;defn greeting &#91;name&#93;
-  &#40;str &quot;Hello, &quot; name&#41;&#41;
+(defn greeting [name]
+  (str &quot;Hello, &quot; name))
 
-&#40;defn -main &#91;&amp; &#95;&#93;
-  &#40;println &#40;greeting &quot;world&quot;&#41;&#41;&#41;
-</code></pre><p>Load the file (CIDER <code>C-c C-k</code>, Calva <em>Load Current File</em>), then evaluate a call in the buffer:</p><pre><code class="clojure">&#40;greeting &quot;Jolt&quot;&#41;   ;; =&gt; &quot;Hello, Jolt&quot;
-</code></pre><p>Now change <code>greeting</code> to <code>&#40;str &quot;Hey, &quot; name &quot;!&quot;&#41;</code> and re-evaluate that one form (CIDER <code>C-c C-c</code>, Calva <em>Evaluate Top Level Form</em>). The var is redefined in place; the next call sees the new definition, with no restart:</p><pre><code class="clojure">&#40;greeting &quot;Jolt&quot;&#41;   ;; =&gt; &quot;Hey, Jolt!&quot;
-</code></pre><p>You never leave the running process. New <code>require</code>s work the same way; evaluate <code>&#40;require '&#91;clojure.string :as str&#93;&#41;</code> and the namespace loads off the source roots on the spot.</p><h2 id="running_an_app_from_the_repl">Running an app from the REPL</h2><p>For a long-running app (a server, a worker, anything with state), keep the live bits in a var you can stop and restart, and drive its lifecycle from the REPL instead of from <code>-main</code>. A small <code>start!</code>/<code>stop!</code> pair over an atom is enough:</p><pre><code class="clojure">&#40;ns myapp.core&#41;
+(defn -main [&amp; _]
+  (println (greeting &quot;world&quot;)))
+</code></pre>
+<p>Load the file (CIDER <code>C-c C-k</code>, Calva <em>Load Current File</em>), then evaluate a call in the buffer:</p>
+<pre><code class="clojure">(greeting &quot;Jolt&quot;)   ;; =&gt; &quot;Hello, Jolt&quot;
+</code></pre>
+<p>Now change <code>greeting</code> to <code>(str &quot;Hey, &quot; name &quot;!&quot;)</code> and re-evaluate that one form (CIDER <code>C-c C-c</code>, Calva <em>Evaluate Top Level Form</em>). The var
+is redefined in place; the next call sees the new definition, with no restart:</p>
+<pre><code class="clojure">(greeting &quot;Jolt&quot;)   ;; =&gt; &quot;Hey, Jolt!&quot;
+</code></pre>
+<p>You never leave the running process. New <code>require</code>s work the same way; evaluate <code>(require '[clojure.string :as str])</code> and the
+namespace loads off the source roots on the spot.</p>
+<h2 id="running_an_app_from_the_repl">Running an app from the REPL</h2>
+<p>For a long-running app (a server, a worker, anything with state), keep the live bits in a var you
+can stop and restart, and drive its lifecycle from the REPL instead of from <code>-main</code>. A small
+<code>start!</code>/<code>stop!</code> pair over an atom is enough:</p>
+<pre><code class="clojure">(ns myapp.core)
 
-&#40;defonce system &#40;atom nil&#41;&#41;
+(defonce system (atom nil))
 
-&#40;defn handler &#91;req&#93;
-  {:status 200 :body &quot;ok&quot;}&#41;
+(defn handler [req]
+  {:status 200 :body &quot;ok&quot;})
 
-&#40;defn start! &#91;&#93;
-  &#40;reset! system &#40;run-server #'handler {:port 3000}&#41;&#41;   ;; your server of choice
-  :started&#41;
+(defn start! []
+  (reset! system (run-server #'handler {:port 3000}))   ;; your server of choice
+  :started)
 
-&#40;defn stop! &#91;&#93;
-  &#40;when-let &#91;s @system&#93; &#40;.close s&#41;&#41;
-  &#40;reset! system nil&#41;
-  :stopped&#41;
-</code></pre><p>From the editor's REPL:</p><pre><code class="clojure">&#40;require '&#91;myapp.core :as app&#93;&#41;
-&#40;app/start!&#41;        ;; bring the system up
+(defn stop! []
+  (when-let [s @system] (.close s))
+  (reset! system nil)
+  :stopped)
+</code></pre>
+<p>From the editor's REPL:</p>
+<pre><code class="clojure">(require '[myapp.core :as app])
+(app/start!)        ;; bring the system up
 ;; ... edit handler, re-evaluate the defn ...
 ;; because handler is passed as #'handler, the running server
 ;; picks up the new definition with no restart
-&#40;app/stop!&#41;         ;; tear it down when you're done
-</code></pre><p><code>defonce</code> keeps the atom from being clobbered when you reload the file, and passing the handler as a var (<code>#'handler</code>) means redefining it is picked up live. When you change something structural (the server config, the lifecycle itself), call <code>&#40;app/stop!&#41;</code> then <code>&#40;app/start!&#41;</code> to cycle it.</p><p><code>-main</code> stays the production entry point. It just calls <code>start!</code> and blocks. In development you skip it and steer the system by hand.</p><h2 id="reloading_a_whole_file">Reloading a whole file</h2><p>To reload a file from disk rather than evaluating form by form, use the nREPL <code>load-file</code> op (<code>C-c C-k</code> in CIDER, <em>Load Current File</em> in Calva). It re-reads the file in its namespace, so every changed definition lands at once. This is the usual move after a batch of edits.</p><p><code>load-file</code> reloads one file. It doesn't touch the namespaces that require it, so they keep the old definitions. When an edit touches several namespaces, or removes a definition, use <a href='/docs/api/reload.html'><code>jolt.reload</code></a>. It finds the files that changed since the last call, unloads them along with every namespace that depends on them, and loads them back in dependency order, so the removed ones are gone. <code>defonce</code> state survives, and so do vars marked <code>&#94;:jolt.reload/keep</code>:</p><pre><code class="clojure">&#40;require '&#91;jolt.reload :as reload&#93;&#41;
-&#40;reload/reload&#41;
-;; =&gt; {:unloaded &#91;app.core app.db&#93;, :loaded &#91;app.db app.core&#93;}
-</code></pre><h2 id="reloading_on_save">Reloading on save</h2><p><code>jolt watch</code> runs a program and reloads each project namespace whose file changes while it runs, along with the namespaces that depend on it:</p><pre><code class="bash">jolt watch -m myapp.main          # run myapp.main's -main
+(app/stop!)         ;; tear it down when you're done
+</code></pre>
+<p><code>defonce</code> keeps the atom from being clobbered when you reload the file, and passing the handler as a
+var (<code>#'handler</code>) means redefining it is picked up live. When you change something structural (the
+server config, the lifecycle itself), call <code>(app/stop!)</code> then <code>(app/start!)</code> to cycle it.</p>
+<p><code>-main</code> stays the production entry point. It just calls <code>start!</code> and blocks. In development you skip
+it and steer the system by hand.</p>
+<h2 id="reloading_a_whole_file">Reloading a whole file</h2>
+<p>To reload a file from disk rather than evaluating form by form, use the nREPL <code>load-file</code> op (<code>C-c C-k</code> in
+CIDER, <em>Load Current File</em> in Calva). It re-reads the file in its namespace, so every changed definition lands
+at once. This is the usual move after a batch of edits.</p>
+<p><code>load-file</code> reloads one file. It doesn't touch the namespaces that require it, so they keep the old
+definitions. When an edit touches several namespaces, or removes a definition, use
+<a href="/docs/api/reload.html"><code>jolt.reload</code></a>. It finds the files that changed since the last call, unloads
+them along with every namespace that depends on them, and loads them back in dependency order, so
+the removed ones are gone. <code>defonce</code> state survives, and so do vars marked <code>^:jolt.reload/keep</code>:</p>
+<pre><code class="clojure">(require '[jolt.reload :as reload])
+(reload/reload)
+;; =&gt; {:unloaded [app.core app.db], :loaded [app.db app.core]}
+</code></pre>
+<h2 id="reloading_on_save">Reloading on save</h2>
+<p><code>jolt watch</code> runs a program and reloads each project namespace whose file changes while it runs,
+along with the namespaces that depend on it:</p>
+<pre><code class="bash">jolt watch -m myapp.main          # run myapp.main's -main
 jolt watch scripts/job.clj        # run a file
 jolt watch                        # a REPL
 jolt watch --interval 200 -m myapp.main
-</code></pre><p>It checks the files every 500 ms, or every <code>--interval</code> milliseconds. It watches the project's own source dirs, not dependencies fetched into the cache. Each reload is reported on stderr. An edit that doesn't load is reported once, and the program keeps running the code it had. Save a fix and it loads.</p><p>The namespaces are reloaded with <a href='/docs/api/reload.html'><code>jolt.reload</code></a>, on top of themselves rather than unloaded first. Running code keeps the same vars, so a loop calling <code>core/step</code> calls the new definition on its next pass. <code>defonce</code> state survives. A definition you delete from the file stays defined until the program restarts.</p><p><a href='/docs/watch-driven-development.html'>Watch-Driven Development</a> covers working this way without a REPL, and how to structure a program so each reload restarts it cleanly.</p><h2 id="middleware">Middleware</h2><p>The core server is intentionally small. A library can add the heavier nREPL ops as middleware (a <code>&#40;fn &#91;handler&#93; &#40;fn &#91;request&#93; ...&#41;&#41;</code>), listed in <code>deps.edn</code>:</p><pre><code class="clojure">{:paths &#91;&quot;src&quot;&#93;
- :nrepl/middleware &#91;my.nrepl/wrap-completion
-                    my.nrepl/wrap-interrupt&#93;}
-</code></pre><p>Jolt composes the listed middleware over the built-in handler when the server starts, so completion, interruptible eval, and lookup are opt-in per project rather than baked into every server.</p><h2 id="wrapping_each_evaluation">Wrapping each evaluation</h2><p><code>jolt.nrepl/&#42;eval-wrapper&#42;</code> is a hook around each evaluation. When it is bound to a function, <code>jolt.nrepl/evaluate</code> calls it with a thunk of the code's evaluation, inside its own <code>try</code> and <code>&#42;ns&#42;</code> binding, so the wrapper sees a throw before it becomes the error reply. A tool can run each evaluation under <a href='/docs/api/debug.html#keeping_the_frames_of_each_failed_repl_evaluation'><code>jolt.debug</code></a>'s <code>call-with-break-handler</code>, a timer or a binding of its own:</p><pre><code class="clojure">&#40;binding &#91;jolt.nrepl/&#42;eval-wrapper&#42; &#40;fn &#91;thunk&#93; &#40;time &#40;thunk&#41;&#41;&#41;&#93;
-  ...&#41;
-</code></pre><p>Bound around a session's <code>clone</code>, it covers every eval in that session, since jolt-lang/nrepl starts the session's worker with the clone's bindings.</p><h2 id="evaluating_text_under_a_source_path">Evaluating text under a source path</h2><p><code>jolt.host/eval-string</code> and <code>jolt.host/load-string</code> take an optional second argument, the path of the file the text came from. The forms carry it as <code>:file</code>, as a file load's do, so a def's recorded position, a trace and <code>jolt.profile</code>'s counts name that file, and <code>&#42;file&#42;</code> and <code>&#42;source-path&#42;</code> are the path and its name. A third argument gives the source name <code>&#42;source-path&#42;</code> holds. <code>jolt.nrepl/evaluate</code> takes these as <code>:file</code> and <code>:file-name</code>, and the built-in <code>load-file</code> op passes the request's <code>file-path</code> and <code>file-name</code>. <code>clojure.core/load-string</code> still takes the string alone.</p><h2 id="editor_linting%3A_clj-kondo_and_clojure-lsp">Editor linting: clj-kondo and clojure-lsp</h2><p>clj-kondo (and clojure-lsp, which runs it) analyzes sources from the JVM classpath, and Jolt's stdlib isn't on one, so it flags two things that are tooling noise, not errors: vars introduced by <code>jolt.ffi/defcfn</code> show as <em>unresolved symbol</em> (every <code>c-socket</code>-style binding in an FFI block), and <code>jolt.&#42;</code> requires show as <em>unresolved namespace</em>. Teach it otherwise in your project's <code>.clj-kondo/config.edn</code>:</p><pre><code class="clojure">{:lint-as {jolt.ffi/defcfn    clojure.core/def
+</code></pre>
+<p>It checks the files every 500 ms, or every <code>--interval</code> milliseconds. It watches the project's own
+source dirs, not dependencies fetched into the cache. Each reload is reported on stderr. An edit that
+doesn't load is reported once, and the program keeps running the code it had. Save a fix and it
+loads.</p>
+<p>The namespaces are reloaded with <a href="/docs/api/reload.html"><code>jolt.reload</code></a>, on top of themselves rather
+than unloaded first. Running code keeps the same vars, so a loop calling <code>core/step</code> calls the new
+definition on its next pass. <code>defonce</code> state survives. A definition you delete from the file stays
+defined until the program restarts.</p>
+<p><a href="/docs/watch-driven-development.html">Watch-Driven Development</a> covers working this way without a
+REPL, and how to structure a program so each reload restarts it cleanly.</p>
+<h2 id="middleware">Middleware</h2>
+<p>The core server is intentionally small. A library can add the heavier nREPL ops as middleware (a
+<code>(fn [handler] (fn [request] ...))</code>), listed in <code>deps.edn</code>:</p>
+<pre><code class="clojure">{:paths [&quot;src&quot;]
+ :nrepl/middleware [my.nrepl/wrap-completion
+                    my.nrepl/wrap-interrupt]}
+</code></pre>
+<p>Jolt composes the listed middleware over the built-in handler when the server starts, so completion,
+interruptible eval, and lookup are opt-in per project rather than baked into every server.</p>
+<h2 id="wrapping_each_evaluation">Wrapping each evaluation</h2>
+<p><code>jolt.nrepl/*eval-wrapper*</code> is a hook around each evaluation. When it is bound to a function, <code>jolt.nrepl/evaluate</code> calls it with a
+thunk of the code's evaluation, inside its own <code>try</code> and <code>*ns*</code> binding, so the wrapper sees a
+throw before it becomes the error reply. A tool can run each evaluation under <a href="/docs/api/debug.html#keeping_the_frames_of_each_failed_repl_evaluation"><code>jolt.debug</code></a>'s <code>call-with-break-handler</code>, a
+timer or a binding of its own:</p>
+<pre><code class="clojure">(binding [jolt.nrepl/*eval-wrapper* (fn [thunk] (time (thunk)))]
+  ...)
+</code></pre>
+<p>Bound around a session's <code>clone</code>, it covers every eval in that session, since jolt-lang/nrepl starts
+the session's worker with the clone's bindings.</p>
+<h2 id="evaluating_text_under_a_source_path">Evaluating text under a source path</h2>
+<p><code>jolt.host/eval-string</code> and <code>jolt.host/load-string</code> take an optional second argument, the path of the file the text came from. The
+forms carry it as <code>:file</code>, as a file load's do, so a def's recorded position, a trace and <code>jolt.profile</code>'s
+counts name that file, and <code>*file*</code> and <code>*source-path*</code> are the path and its name. A third argument gives the
+source name <code>*source-path*</code> holds. <code>jolt.nrepl/evaluate</code> takes these as <code>:file</code> and <code>:file-name</code>, and the built-in <code>load-file</code> op
+passes the request's <code>file-path</code> and <code>file-name</code>. <code>clojure.core/load-string</code> still takes the string alone.</p>
+<h2 id="editor_linting%3A_clj-kondo_and_clojure-lsp">Editor linting: clj-kondo and clojure-lsp</h2>
+<p>clj-kondo (and clojure-lsp, which runs it) analyzes sources from the JVM classpath, and Jolt's
+stdlib isn't on one, so it flags two things that are tooling noise, not errors: vars introduced by
+<code>jolt.ffi/defcfn</code> show as <em>unresolved symbol</em> (every <code>c-socket</code>-style binding in an FFI block), and <code>jolt.*</code> requires show as
+<em>unresolved namespace</em>. Teach it otherwise in your project's <code>.clj-kondo/config.edn</code>:</p>
+<pre><code class="clojure">{:lint-as {jolt.ffi/defcfn    clojure.core/def
            jolt.scheme/defsfn clojure.core/def}
  :linters {:unresolved-namespace
-           {:exclude &#91;jolt.host jolt.ffi jolt.fibers jolt.scheme jolt.fs
+           {:exclude [jolt.host jolt.ffi jolt.fibers jolt.scheme jolt.fs
                       jolt.image jolt.infix jolt.io-poller jolt.nrepl
                       jolt.parser jolt.process jolt.socket jolt.time
-                      jolt.util&#93;}}}
-</code></pre><p><code>:lint-as</code> tells the analyzer that <code>defcfn</code>'s first argument introduces a var, which resolves every use of the binding; the namespace excludes silence the requires it cannot find sources for. A library that defines its own macros can ship this the usual way (a <code>clj-kondo.exports/&lt;org&gt;/&lt;lib&gt;/config.edn</code> in its resources), and clj-kondo picks it up from the dependency.</p><h2 id="dev_mode_vs_a_compiled_binary">Dev mode vs a compiled binary</h2><p>The REPL and nREPL server are dynamic on purpose: calls go through the var, so redefinition works. A <code>jolt build</code> binary is the other end of that trade; a <code>--direct-link</code> build binds calls directly and gives up runtime redefinition for speed. Develop against the REPL; ship the binary. See <a href='/docs/getting-started.html#compiling_a_standalone_binary'>Getting Started</a> for the build modes.</p><h3 id="direct_linking_at_the_repl">Direct linking at the REPL</h3><p>Code compiled at runtime can opt into the passes a build runs, the same way it does on the JVM. Bind or alter <code>&#42;compiler-options&#42;</code> with <code>:direct-linking true</code>, and every form compiled after that gets direct calls, inlining, and record/protocol inference:</p><pre><code class="clojure">&#40;alter-var-root #'&#42;compiler-options&#42; assoc :direct-linking true&#41;
-</code></pre><p>Loaded this way, dispatch-heavy code runs about twice as fast. Some loads now run as fast as a built binary. You get the JVM's trade-off. A caller keeps the body it was compiled against when a small callee is redefined, and <code>with-redefs</code> does not reach a direct-linked caller. A var marked <code>&#94;:dynamic</code> or <code>&#94;:redef</code> opts out, including one made dynamic later with <code>.setDynamic</code>. It is off by default, so the REPL stays fully redefinable unless you turn it on.</p>
+                      jolt.util]}}}
+</code></pre>
+<p><code>:lint-as</code> tells the analyzer that <code>defcfn</code>'s first argument introduces a var, which resolves every use
+of the binding; the namespace excludes silence the requires it cannot find sources for. A library
+that defines its own macros can ship this the usual way (a <code>clj-kondo.exports/&lt;org&gt;/&lt;lib&gt;/config.edn</code> in its resources), and clj-kondo
+picks it up from the dependency.</p>
+<h2 id="dev_mode_vs_a_compiled_binary">Dev mode vs a compiled binary</h2>
+<p>The REPL and nREPL server are dynamic on purpose: calls go through the var, so redefinition works. A
+<code>jolt build</code> binary is the other end of that trade; a <code>--direct-link</code> build binds calls directly and gives up
+runtime redefinition for speed. Develop against the REPL; ship the binary. See <a href="/docs/getting-started.html#compiling_a_standalone_binary">Getting Started</a> for the build
+modes.</p>
+<h3 id="direct_linking_at_the_repl">Direct linking at the REPL</h3>
+<p>Code compiled at runtime can opt into the passes a build runs, the same way it does on the JVM. Bind
+or alter <code>*compiler-options*</code> with <code>:direct-linking true</code>, and every form compiled after that gets direct calls, inlining, and
+record/protocol inference:</p>
+<pre><code class="clojure">(alter-var-root #'*compiler-options* assoc :direct-linking true)
+</code></pre>
+<p>Loaded this way, dispatch-heavy code runs about twice as fast. Some loads now run as fast as a built
+binary. You get the JVM's trade-off. A caller keeps the body it was compiled against when a small
+callee is redefined, and <code>with-redefs</code> does not reach a direct-linked caller. A var marked <code>^:dynamic</code> or
+<code>^:redef</code> opts out, including one made dynamic later with <code>.setDynamic</code>. It is off by default, so the REPL
+stays fully redefinable unless you turn it on.</p>
+
     </div>
   </main>
 </div>
