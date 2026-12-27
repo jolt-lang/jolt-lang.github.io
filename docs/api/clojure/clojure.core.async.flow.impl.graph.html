@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/clojure.core.async.flow.impl.graph.html">
+    <title>clojure.core.async.flow.impl.graph: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>clojure.core.async.flow.impl.graph</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/clojure/core/async/flow/impl/graph.clj#L9" rel="noopener" target="_blank">stdlib/clojure/core/async/flow/impl/graph.clj:9</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#Graph"><code>Graph</code></a></li><li><a href="#command-proc"><code>command-proc</code></a></li><li><a href="#inject"><code>inject</code></a></li><li><a href="#pause"><code>pause</code></a></li><li><a href="#pause-proc"><code>pause-proc</code></a></li><li><a href="#ping"><code>ping</code></a></li><li><a href="#ping-proc"><code>ping-proc</code></a></li><li><a href="#resume"><code>resume</code></a></li><li><a href="#resume-proc"><code>resume-proc</code></a></li><li><a href="#start"><code>start</code></a></li><li><a href="#stop"><code>stop</code></a></li></ul></section><section class="api-var" id="Graph"><h3><code>Graph</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section><section class="api-var" id="command-proc"><h3><code>command-proc</code></h3><div class="api-arglists"><code class="api-arglist">(command-proc [g pid cmd-id more-kvs])</code></div><div class="api-docstring"><p>synchronously sends a process-specific command with the given id                                           and additional kvs to the process</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section><section class="api-var" id="inject"><h3><code>inject</code></h3><div class="api-arglists"><code class="api-arglist">(inject [g [pid io-id] msgs])</code></div><div class="api-docstring"><p>synchronously puts the messages on the channel                           corresponding to the input or output of the process</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section><section class="api-var" id="pause"><h3><code>pause</code></h3><div class="api-arglists"><code class="api-arglist">(pause [g])</code></div><div class="api-docstring"><p>pauses a running graph</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section><section class="api-var" id="pause-proc"><h3><code>pause-proc</code></h3><div class="api-arglists"><code class="api-arglist">(pause-proc [g pid])</code></div><div class="api-docstring"><p>pauses a process</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section><section class="api-var" id="ping"><h3><code>ping</code></h3><div class="api-arglists"><code class="api-arglist">(ping [g timeout-ms])</code></div><div class="api-docstring"><p>pings all processes, which will put their status and state on the report channel</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section><section class="api-var" id="ping-proc"><h3><code>ping-proc</code></h3><div class="api-arglists"><code class="api-arglist">(ping-proc [g pid timeout-ms])</code></div><div class="api-docstring"><p>pings the process, which will put its status and state on the report channel</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section><section class="api-var" id="resume"><h3><code>resume</code></h3><div class="api-arglists"><code class="api-arglist">(resume [g])</code></div><div class="api-docstring"><p>resumes a paused graph</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section><section class="api-var" id="resume-proc"><h3><code>resume-proc</code></h3><div class="api-arglists"><code class="api-arglist">(resume-proc [g pid])</code></div><div class="api-docstring"><p>resumes a process</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section><section class="api-var" id="start"><h3><code>start</code></h3><div class="api-arglists"><code class="api-arglist">(start [g])</code></div><div class="api-docstring"><p>starts the entire graph from init values. The processes start paused.                Call resume-all or resume-proc to start flow.               returns {:report-chan -  a core.async chan for reading                         :error-chan - a core.async chan for reading}</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section><section class="api-var" id="stop"><h3><code>stop</code></h3><div class="api-arglists"><code class="api-arglist">(stop [g])</code></div><div class="api-docstring"><p>shuts down the graph, stopping all procs, can be started again</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/impl/graph.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/impl/graph.clj:11</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/jolt.time.year.html">
+    <title>jolt.time.year: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>jolt.time.year</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><div class="api-namespace-doc"><p>Year and YearMonth.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/jolt/time/year.clj#L1" rel="noopener" target="_blank">stdlib/jolt/time/year.clj:1</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#md-day"><code>md-day</code></a></li><li><a href="#md-month"><code>md-month</code></a></li><li><a href="#md-of"><code>md-of</code></a></li><li><a href="#md?"><code>md?</code></a></li><li><a href="#month-day"><code>month-day</code></a></li><li><a href="#parse-month-day"><code>parse-month-day</code></a></li><li><a href="#parse-year"><code>parse-year</code></a></li><li><a href="#parse-year-month"><code>parse-year-month</code></a></li><li><a href="#year"><code>year</code></a></li><li><a href="#year-month"><code>year-month</code></a></li><li><a href="#year-val"><code>year-val</code></a></li><li><a href="#year?"><code>year?</code></a></li><li><a href="#ym-month"><code>ym-month</code></a></li><li><a href="#ym-of"><code>ym-of</code></a></li><li><a href="#ym-year"><code>ym-year</code></a></li><li><a href="#ym?"><code>ym?</code></a></li></ul></section><section class="api-var" id="md-day"><h3><code>md-day</code></h3><div class="api-arglists"><code class="api-arglist">(md-day [x])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L174" rel="noopener" target="_blank">jolt/time/year.clj:174</a></section><section class="api-var" id="md-month"><h3><code>md-month</code></h3><div class="api-arglists"><code class="api-arglist">(md-month [x])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L173" rel="noopener" target="_blank">jolt/time/year.clj:173</a></section><section class="api-var" id="md-of"><h3><code>md-of</code></h3><div class="api-arglists"><code class="api-arglist">(md-of [m d])</code></div><div class="api-docstring"><p>MonthDay.of: February has its 29th.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L163" rel="noopener" target="_blank">jolt/time/year.clj:163</a></section><section class="api-var" id="md?"><h3><code>md?</code></h3><div class="api-arglists"><code class="api-arglist">(md? [x])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L175" rel="noopener" target="_blank">jolt/time/year.clj:175</a></section><section class="api-var" id="month-day"><h3><code>month-day</code></h3><div class="api-arglists"><code class="api-arglist">(month-day [m d])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L162" rel="noopener" target="_blank">jolt/time/year.clj:162</a></section><section class="api-var" id="parse-month-day"><h3><code>parse-month-day</code></h3><div class="api-arglists"><code class="api-arglist">(parse-month-day [s])</code></div><div class="api-docstring"><p>MonthDay.parse: &ndash;MM-dd, February 29 included. [month day].</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L75" rel="noopener" target="_blank">jolt/time/year.clj:75</a></section><section class="api-var" id="parse-year"><h3><code>parse-year</code></h3><div class="api-arglists"><code class="api-arglist">(parse-year [s])</code></div><div class="api-docstring"><p>Year.parse: an optional sign and up to nine digits.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L52" rel="noopener" target="_blank">jolt/time/year.clj:52</a></section><section class="api-var" id="parse-year-month"><h3><code>parse-year-month</code></h3><div class="api-arglists"><code class="api-arglist">(parse-year-month [s])</code></div><div class="api-docstring"><p>YearMonth.parse: uuuu-MM. [year month].</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L62" rel="noopener" target="_blank">jolt/time/year.clj:62</a></section><section class="api-var" id="year"><h3><code>year</code></h3><div class="api-arglists"><code class="api-arglist">(year [y])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L15" rel="noopener" target="_blank">jolt/time/year.clj:15</a></section><section class="api-var" id="year-month"><h3><code>year-month</code></h3><div class="api-arglists"><code class="api-arglist">(year-month [y m])</code></div><div class="api-docstring"><p>Construct a normalized YearMonth (month overflow rolls into the year).</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L97" rel="noopener" target="_blank">jolt/time/year.clj:97</a></section><section class="api-var" id="year-val"><h3><code>year-val</code></h3><div class="api-arglists"><code class="api-arglist">(year-val [y])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L16" rel="noopener" target="_blank">jolt/time/year.clj:16</a></section><section class="api-var" id="year?"><h3><code>year?</code></h3><div class="api-arglists"><code class="api-arglist">(year? [y])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L17" rel="noopener" target="_blank">jolt/time/year.clj:17</a></section><section class="api-var" id="ym-month"><h3><code>ym-month</code></h3><div class="api-arglists"><code class="api-arglist">(ym-month [x])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L110" rel="noopener" target="_blank">jolt/time/year.clj:110</a></section><section class="api-var" id="ym-of"><h3><code>ym-of</code></h3><div class="api-arglists"><code class="api-arglist">(ym-of [y m])</code></div><div class="api-docstring"><p>YearMonth.of: both fields checked, nothing rolled over.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L103" rel="noopener" target="_blank">jolt/time/year.clj:103</a></section><section class="api-var" id="ym-year"><h3><code>ym-year</code></h3><div class="api-arglists"><code class="api-arglist">(ym-year [x])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L109" rel="noopener" target="_blank">jolt/time/year.clj:109</a></section><section class="api-var" id="ym?"><h3><code>ym?</code></h3><div class="api-arglists"><code class="api-arglist">(ym? [x])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/time/year.clj#L111" rel="noopener" target="_blank">jolt/time/year.clj:111</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/jolt.image.html">
+    <title>jolt.image: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>jolt.image</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><div class="api-namespace-doc"><p>Write program state to a file and read it back, on another machine or another   CPU architecture.</p><p>  This is a STATE image, not a process image. The value graph travels; execution   does not. There are no thread stacks, no continuations, and nothing suspended   mid-call comes back. See RFC 0009 for the design.</p><p>  Functions travel as data. A fn that is some var's root is written as the   var's NAME and resolved on the way back in, so it stays callable and IS the   live fn. An anonymous closure travels as its SOURCE — the fn* form plus the   captured values, recovered from the live closure — and restore compiles it   back in its defining namespace. That makes an image code: restoring one   evaluates the fn sources it carries, so only load images you trust, the   same way you would only load code you trust.</p><p>  Lazy sequences travel unforced, and stay lazy: an infinite one keeps   generating after a restore, and a side effect that had not run still has not.   A multimethod, a reify, and a namespace travel as their name and come back as   the live object.</p><p>  What still refuses: a closure whose captured local was optimized into the   compiled code (a let over compile-time constants — the message names the   capture), a future that has not completed and a transient (both belong to a   thread a restore does not have), a fn the runtime built rather than analyzed,   and open resources with neither a handler nor stub mode. Use <code>scan</code> to find   any of them without writing anything; <code>dump!</code> with {:unwritable :stub} writes   placeholders instead of refusing.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/jolt/image.clj#L1" rel="noopener" target="_blank">stdlib/jolt/image.clj:1</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#add-after-restore-hook!"><code>add-after-restore-hook!</code></a></li><li><a href="#add-before-dump-hook!"><code>add-before-dump-hook!</code></a></li><li><a href="#dump!"><code>dump!</code></a></li><li><a href="#dump-world!"><code>dump-world!</code></a></li><li><a href="#dumpable?"><code>dumpable?</code></a></li><li><a href="#read-image"><code>read-image</code></a></li><li><a href="#register-handler!"><code>register-handler!</code></a></li><li><a href="#register-stub-describer!"><code>register-stub-describer!</code></a></li><li><a href="#register-stub-resolver!"><code>register-stub-resolver!</code></a></li><li><a href="#resolve-stub!"><code>resolve-stub!</code></a></li><li><a href="#restore-world!"><code>restore-world!</code></a></li><li><a href="#runtime-version"><code>runtime-version</code></a></li><li><a href="#scan"><code>scan</code></a></li><li><a href="#scan-world"><code>scan-world</code></a></li><li><a href="#stubs"><code>stubs</code></a></li></ul></section><section class="api-var" id="add-after-restore-hook!"><h3><code>add-after-restore-hook!</code></h3><div class="api-arglists"><code class="api-arglist">(add-after-restore-hook! [f])</code></div><div class="api-docstring"><p>Run F after a world restore. Where an application rebuilds what could not be   carried — reopen resources, re-derive computed cells, restart threads.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L142" rel="noopener" target="_blank">jolt/image.clj:142</a></section><section class="api-var" id="add-before-dump-hook!"><h3><code>add-before-dump-hook!</code></h3><div class="api-arglists"><code class="api-arglist">(add-before-dump-hook! [f])</code></div><div class="api-docstring"><p>Run F before a world dump. Where an application quiesces — stop pools, park   worker threads, flush what should be in the image.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L136" rel="noopener" target="_blank">jolt/image.clj:136</a></section><section class="api-var" id="dump!"><h3><code>dump!</code></h3><div class="api-arglists"><code class="api-arglist">(dump! [path v])</code><code class="api-arglist">(dump! [path v opts])</code></div><div class="api-docstring"><p>Write V to PATH as a jolt image. Returns nil.</p><p>  Throws if the graph holds anything that cannot be written — an open   resource with no registered handler, or a closure whose captures were   optimized away. The message names the path through the graph to the   offending object, and no file is written. Pass {:unwritable :stub} to   dump such objects as resolvable stubs instead.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L31" rel="noopener" target="_blank">jolt/image.clj:31</a></section><section class="api-var" id="dump-world!"><h3><code>dump-world!</code></h3><div class="api-arglists"><code class="api-arglist">(dump-world! [path])</code><code class="api-arglist">(dump-world! [path namespaces])</code><code class="api-arglist">(dump-world! [path namespaces opts])</code></div><div class="api-docstring"><p>Write every data var in the application's namespaces to PATH.</p><p>  With no NAMESPACES, dumps every namespace that is not the language's own —   clojure.<em> and jolt.</em> are skipped, because their vars (<em>ns</em>, printer and   reader settings) belong to the process being restored into, not to the image.   <code>user</code> is kept: at a REPL it is where the work lives. Pass a seq of   namespace-name strings to be explicit.</p><p>  Runs the before-dump hooks first. Vars holding functions are skipped: the   restoring build already has the code.</p><p>  An open resource is written as a placeholder, and the return value lists   each one as {:stubbed [{:id :kind :description :path :extra :var}]}, :var   the "ns/name" of the var it sits in (the var its :path runs through, when   two vars share it), so <code>stubs</code> names the same var after a restore. Pass   {:unwritable :fail} as OPTS to refuse instead, as <code>dump!</code> does.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L97" rel="noopener" target="_blank">jolt/image.clj:97</a></section><section class="api-var" id="dumpable?"><h3><code>dumpable?</code></h3><div class="api-arglists"><code class="api-arglist">(dumpable? [v])</code></div><div class="api-docstring"><p>True when V can be written by <code>dump!</code>.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L63" rel="noopener" target="_blank">jolt/image.clj:63</a></section><section class="api-var" id="read-image"><h3><code>read-image</code></h3><div class="api-arglists"><code class="api-arglist">(read-image [path])</code></div><div class="api-docstring"><p>Read the value written by <code>dump!</code> at PATH.</p><p>  Throws if PATH is missing, is not a jolt image, or was written by a different   runtime — an image does not survive a Chez upgrade, though it does survive a   change of machine and architecture.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L45" rel="noopener" target="_blank">jolt/image.clj:45</a></section><section class="api-var" id="register-handler!"><h3><code>register-handler!</code></h3><div class="api-arglists"><code class="api-arglist">(register-handler! [pred dump-fn restore-fn])</code></div><div class="api-docstring"><p>Teach the encoder about a resource it would otherwise refuse.</p><p>  PRED decides whether a value is yours. DUMP-FN turns it into plain data.   RESTORE-FN turns that data back into a live object, and should throw if the   data is not its own — handlers are tried in registration order and the first   that accepts wins. The data DUMP-FN returns must be plain data; it rides in a   part of the file that cannot carry code.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L68" rel="noopener" target="_blank">jolt/image.clj:68</a></section><section class="api-var" id="register-stub-describer!"><h3><code>register-stub-describer!</code></h3><div class="api-arglists"><code class="api-arglist">(register-stub-describer! [pred f])</code></div><div class="api-docstring"><p>Teach the dump side per-kind detail for stubs. PRED picks the objects;   F gets the live object and returns a map that rides in the stub's :extra.   Guarded: a describer that throws contributes nothing and never fails a   dump. File ports (direction, name, open state) are built in.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L158" rel="noopener" target="_blank">jolt/image.clj:158</a></section><section class="api-var" id="register-stub-resolver!"><h3><code>register-stub-resolver!</code></h3><div class="api-arglists"><code class="api-arglist">(register-stub-resolver! [kind-or-pred f])</code></div><div class="api-docstring"><p>Supply the restore half for a stub kind. KIND-OR-PRED is a kind string or   a predicate over the stub info map {:id :kind :description :path :extra};   F gets that map and returns the live value. A matching stub never   materializes — restore replaces it inline. Register before <code>read-image</code>   for value images; world restores can also resolve after the fact with   <code>resolve-stub!</code>.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L166" rel="noopener" target="_blank">jolt/image.clj:166</a></section><section class="api-var" id="resolve-stub!"><h3><code>resolve-stub!</code></h3><div class="api-arglists"><code class="api-arglist">(resolve-stub! [id value])</code></div><div class="api-docstring"><p>Replace unresolved stub ID from the last world restore with VALUE,   rewriting the owning var's root (mutable cells patch in place). Returns   the number of slots replaced.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L184" rel="noopener" target="_blank">jolt/image.clj:184</a></section><section class="api-var" id="restore-world!"><h3><code>restore-world!</code></h3><div class="api-arglists"><code class="api-arglist">(restore-world! [path])</code></div><div class="api-docstring"><p>Read a world image and rebind every var it holds. Returns the number of vars   restored, then runs the after-restore hooks.</p><p>  Throws if PATH holds a value image rather than a world image.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L120" rel="noopener" target="_blank">jolt/image.clj:120</a></section><section class="api-var" id="runtime-version"><h3><code>runtime-version</code></h3><div class="api-arglists"><code class="api-arglist">(runtime-version [])</code></div><div class="api-docstring"><p>The runtime identity images are pinned to. <code>read-image</code> refuses a file whose   recorded version differs from this. Architecture is deliberately not part of   it. It names the Chez release only, because an image holds data, so it is not   a key for a cache of compiled code: use <code>jolt.host/build-id</code> for that.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L79" rel="noopener" target="_blank">jolt/image.clj:79</a></section><section class="api-var" id="scan"><h3><code>scan</code></h3><div class="api-arglists"><code class="api-arglist">(scan [v])</code></div><div class="api-docstring"><p>Dry run over V. Returns a vector of {:path :object :disposition} maps, one   per object a strict <code>dump!</code> would refuse — empty when V is writable.   :disposition is :would-stub when stub mode would dump it as a placeholder,   :unwritable when nothing can. Prefer this to a speculative dump when you   want to know what in your state is not data.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L54" rel="noopener" target="_blank">jolt/image.clj:54</a></section><section class="api-var" id="scan-world"><h3><code>scan-world</code></h3><div class="api-arglists"><code class="api-arglist">(scan-world [])</code><code class="api-arglist">(scan-world [namespaces])</code></div><div class="api-docstring"><p>What <code>dump-world!</code> would refuse, without writing anything. Same shape as   <code>scan</code>, plus :var, the "ns/name" of the var each finding sits in; an   object two vars share is reported once, under the var its :path runs   through. Use it to find the vars holding closures before you try.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L128" rel="noopener" target="_blank">jolt/image.clj:128</a></section><section class="api-var" id="stubs"><h3><code>stubs</code></h3><div class="api-arglists"><code class="api-arglist">(stubs [])</code></div><div class="api-docstring"><p>The unresolved stubs from the last <code>restore-world!</code>, oldest id first:   {:id :kind :description :path :extra :var}. Empty when everything either   resolved or nothing was stubbed. Value images are not listed — their graph   belongs to the caller; register resolvers before reading those.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/image.clj#L176" rel="noopener" target="_blank">jolt/image.clj:176</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

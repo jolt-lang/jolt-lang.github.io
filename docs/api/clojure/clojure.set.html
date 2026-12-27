@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/clojure.set.html">
+    <title>clojure.set: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>clojure.set</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/clojure/set.clj#L9" rel="noopener" target="_blank">stdlib/clojure/set.clj:9</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#difference"><code>difference</code></a></li><li><a href="#index"><code>index</code></a></li><li><a href="#intersection"><code>intersection</code></a></li><li><a href="#join"><code>join</code></a></li><li><a href="#map-invert"><code>map-invert</code></a></li><li><a href="#project"><code>project</code></a></li><li><a href="#rename"><code>rename</code></a></li><li><a href="#rename-keys"><code>rename-keys</code></a></li><li><a href="#select"><code>select</code></a></li><li><a href="#subset?"><code>subset?</code></a></li><li><a href="#superset?"><code>superset?</code></a></li><li><a href="#union"><code>union</code></a></li></ul></section><section class="api-var" id="difference"><h3><code>difference</code></h3><div class="api-arglists"><code class="api-arglist">(difference [s1])</code><code class="api-arglist">(difference [s1 s2])</code><code class="api-arglist">(difference [s1 s2 &amp; sets])</code></div><div class="api-docstring"><p>Return a set that is the first set without elements of the remaining sets</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L45" rel="noopener" target="_blank">clojure/set.clj:45</a></section><section class="api-var" id="index"><h3><code>index</code></h3><div class="api-arglists"><code class="api-arglist">(index [xrel ks])</code></div><div class="api-docstring"><p>Returns a map of the distinct values of ks in the xrel mapped to a   set of the maps in xrel with the corresponding values of ks.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L90" rel="noopener" target="_blank">clojure/set.clj:90</a></section><section class="api-var" id="intersection"><h3><code>intersection</code></h3><div class="api-arglists"><code class="api-arglist">(intersection [s1])</code><code class="api-arglist">(intersection [s1 s2])</code><code class="api-arglist">(intersection [s1 s2 &amp; sets])</code></div><div class="api-docstring"><p>Return a set that is the intersection of the input sets</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L33" rel="noopener" target="_blank">clojure/set.clj:33</a></section><section class="api-var" id="join"><h3><code>join</code></h3><div class="api-arglists"><code class="api-arglist">(join [xrel yrel])</code><code class="api-arglist">(join [xrel yrel km])</code></div><div class="api-docstring"><p>When passed 2 rels, returns the rel corresponding to the natural join.   When passed an additional keymap, joins on the corresponding keys.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L94" rel="noopener" target="_blank">clojure/set.clj:94</a></section><section class="api-var" id="map-invert"><h3><code>map-invert</code></h3><div class="api-arglists"><code class="api-arglist">(map-invert [m])</code></div><div class="api-docstring"><p>Returns the map with the vals mapped to the keys.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L80" rel="noopener" target="_blank">clojure/set.clj:80</a></section><section class="api-var" id="project"><h3><code>project</code></h3><div class="api-arglists"><code class="api-arglist">(project [xrel ks])</code></div><div class="api-docstring"><p>Returns a rel of the elements of xrel with only the keys in ks</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L67" rel="noopener" target="_blank">clojure/set.clj:67</a></section><section class="api-var" id="rename"><h3><code>rename</code></h3><div class="api-arglists"><code class="api-arglist">(rename [xrel kmap])</code></div><div class="api-docstring"><p>Returns a rel of the maps in xrel with the keys in kmap renamed to the vals in kmap</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L84" rel="noopener" target="_blank">clojure/set.clj:84</a></section><section class="api-var" id="rename-keys"><h3><code>rename-keys</code></h3><div class="api-arglists"><code class="api-arglist">(rename-keys [map kmap])</code></div><div class="api-docstring"><p>Returns the map with the keys in kmap renamed to the vals in kmap</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L71" rel="noopener" target="_blank">clojure/set.clj:71</a></section><section class="api-var" id="select"><h3><code>select</code></h3><div class="api-arglists"><code class="api-arglist">(select [pred s])</code></div><div class="api-docstring"><p>Returns a set of the elements for which pred is true</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L63" rel="noopener" target="_blank">clojure/set.clj:63</a></section><section class="api-var" id="subset?"><h3><code>subset?</code></h3><div class="api-arglists"><code class="api-arglist">(subset? [set1 set2])</code></div><div class="api-docstring"><p>Is set1 a subset of set2?</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L121" rel="noopener" target="_blank">clojure/set.clj:121</a></section><section class="api-var" id="superset?"><h3><code>superset?</code></h3><div class="api-arglists"><code class="api-arglist">(superset? [set1 set2])</code></div><div class="api-docstring"><p>Is set1 a superset of set2?</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L126" rel="noopener" target="_blank">clojure/set.clj:126</a></section><section class="api-var" id="union"><h3><code>union</code></h3><div class="api-arglists"><code class="api-arglist">(union [])</code><code class="api-arglist">(union [s1])</code><code class="api-arglist">(union [s1 s2])</code><code class="api-arglist">(union [s1 s2 &amp; sets])</code></div><div class="api-docstring"><p>Return a set that is the union of the input sets</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/set.clj#L11" rel="noopener" target="_blank">clojure/set.clj:11</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

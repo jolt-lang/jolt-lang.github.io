@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/jolt.reader.html">
+    <title>jolt.reader: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>jolt.reader</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><div class="api-namespace-doc"><p>Reader macros: extend jolt's <code>#</code> dispatch table from Clojure.</p><p>  Clojure's dispatch table is closed. After a <code>#</code> the reader claims a fixed set   of characters, a letter starts a data-reader tag, and every other character is   a read error — <code>#$&quot;x&quot;</code> is "No dispatch macro for: $" on the JVM, in every   version. jolt owns its reader, so the punctuation half of that table is open:   register a function for one character and <code>#&lt;char&gt;</code> reads through it from then   on.</p><p>  jolt ships one reader macro on this seam, <code>#$</code> for string interpolation:</p><pre><code>  &#40;let &#91;x 3&#93; #$&quot;a &#126;{x} b &#126;&#40;inc x&#41;&quot;&#41;   ;=&gt; &quot;a 3 b 4&quot;</code></pre><p>  See <code>clojure.core.strint</code> for the same interpolation as a macro. <code>#$</code> is a   registration like any other — <code>dispatch-macros</code> lists it and   <code>remove-dispatch-macro!</code> takes it off.</p><h2>Two tiers</h2><p>  The default tier reads the next form normally and hands it to your function,   which returns the form to read in its place:</p><pre><code>  &#40;set-dispatch-macro! \% &#40;fn &#91;form&#93; &#40;list 'quote form&#41;&#41;&#41;
+  #%&#40;a b&#41;                                ;=&gt; &#40;a b&#41;, unevaluated</code></pre><p>  The <code>{:raw true}</code> tier hands your function the source string and the index   just past the dispatch character, and it returns <code>&#91;form end-index&#93;</code> — the   form to read and where reading resumes. It is what a literal whose body is   not Clojure data needs (a raw string, a heredoc):</p><pre><code>  &#40;set-dispatch-macro! \|
+    &#40;fn &#91;src i&#93;
+      &#40;let &#91;end &#40;.indexOf src &quot;|&quot; i&#41;&#93;
+        &#91;&#40;subs src i end&#41; &#40;inc end&#41;&#93;&#41;&#41;
+    {:raw true}&#41;
+  #|C:\new|                             ;=&gt; &quot;C:\\new&quot;</code></pre><p>  <code>end-index</code> must be at least the index your function was handed and no greater   than the length of the source; a reader that returns anything else raises   rather than spinning on the same character or reading past the end.</p><h2>When a registration takes effect</h2><p>  Registration is a runtime call, and jolt reads a file one top-level form at a   time, so a <code>#&lt;char&gt;</code> is read through whatever is registered <em>at that moment</em>.   A file can register a macro and use it below in the same file, but not in the   same top-level form. Registration is process-wide, not per-namespace: like   Common Lisp's <code>set-dispatch-macro-character</code>, and unlike a <code>:require</code>, it   changes how everything read afterwards reads.</p><p>  <code>jolt build</code> loads the app from source before it scans it for requires, so a   built binary reads the same source the same way a <code>jolt run</code> does.</p><p>  Only punctuation can carry a reader macro. A character the reader already   claims (<code>#{ #&#40; #&quot; #&#95; #! #' #&#94; ## #= #? #:</code>) and a letter or digit (which   begins a <code>#tag</code> — a <code>#s</code> reader would swallow every <code>#some/tag</code>) both raise at   registration rather than shadowing what is there.</p><p>  <code>clojure.edn</code> never consults the table: edn is a closed grammar with no user   extension point, so <code>#$</code> in edn stays the unreadable tag it always was.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/jolt/reader.clj#L1" rel="noopener" target="_blank">stdlib/jolt/reader.clj:1</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#dispatch-macros"><code>dispatch-macros</code></a></li><li><a href="#remove-dispatch-macro!"><code>remove-dispatch-macro!</code></a></li><li><a href="#set-dispatch-macro!"><code>set-dispatch-macro!</code></a></li></ul></section><section class="api-var" id="dispatch-macros"><h3><code>dispatch-macros</code></h3><div class="api-arglists"><code class="api-arglist">(dispatch-macros [])</code></div><div class="api-docstring"><p>The registered reader macros, as a map of character to function. Includes   jolt's own <code>#$</code>.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reader.clj#L82" rel="noopener" target="_blank">jolt/reader.clj:82</a></section><section class="api-var" id="remove-dispatch-macro!"><h3><code>remove-dispatch-macro!</code></h3><div class="api-arglists"><code class="api-arglist">(remove-dispatch-macro! [ch])</code></div><div class="api-docstring"><p>Unregister the reader macro for <code>#CH</code>, so <code>#CH</code> reads as it did before.   Returns nil; removing a character that has no macro is a no-op.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reader.clj#L76" rel="noopener" target="_blank">jolt/reader.clj:76</a></section><section class="api-var" id="set-dispatch-macro!"><h3><code>set-dispatch-macro!</code></h3><div class="api-arglists"><code class="api-arglist">(set-dispatch-macro! [ch f])</code><code class="api-arglist">(set-dispatch-macro! [ch f opts])</code></div><div class="api-docstring"><p>Register F as the reader macro for <code>#CH</code>. Returns nil.</p><p>  With no opts, F is <code>&#40;fn &#91;form&#93; new-form&#41;</code>: the next form is read normally and   F returns the form that replaces it. With <code>{:raw true}</code>, F is   <code>&#40;fn &#91;src i&#93; &#91;form end-index&#93;&#41;</code> and reads the source itself from index I.</p><p>  Re-registering CH replaces the previous macro. CH must be a punctuation   character the reader does not already claim; see the namespace docstring.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reader.clj#L64" rel="noopener" target="_blank">jolt/reader.clj:64</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

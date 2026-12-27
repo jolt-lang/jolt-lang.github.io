@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/java/java.io/">
+    <title>java.io: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li >
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>java.io</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-index"><p>Java types in package <code>java.io</code></p><ul class="api-class-list"><li><a href="/api/java/java.io/BufferedInputStream.html"><code>BufferedInputStream</code></a></li><li><a href="/api/java/java.io/BufferedOutputStream.html"><code>BufferedOutputStream</code></a></li><li><a href="/api/java/java.io/BufferedReader.html"><code>BufferedReader</code></a></li><li><a href="/api/java/java.io/BufferedWriter.html"><code>BufferedWriter</code></a></li><li><a href="/api/java/java.io/ByteArrayInputStream.html"><code>ByteArrayInputStream</code></a></li><li><a href="/api/java/java.io/ByteArrayOutputStream.html"><code>ByteArrayOutputStream</code></a></li><li><a href="/api/java/java.io/CharConversionException.html"><code>CharConversionException</code></a></li><li><a href="/api/java/java.io/Closeable.html"><code>Closeable</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/Console.html"><code>Console</code></a></li><li><a href="/api/java/java.io/DataInput.html"><code>DataInput</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/DataInputStream.html"><code>DataInputStream</code></a></li><li><a href="/api/java/java.io/DataOutput.html"><code>DataOutput</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/DataOutputStream.html"><code>DataOutputStream</code></a></li><li><a href="/api/java/java.io/EOFException.html"><code>EOFException</code></a></li><li><a href="/api/java/java.io/File.html"><code>File</code></a></li><li><a href="/api/java/java.io/FileFilter.html"><code>FileFilter</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/FileInputStream.html"><code>FileInputStream</code></a></li><li><a href="/api/java/java.io/FileNotFoundException.html"><code>FileNotFoundException</code></a></li><li><a href="/api/java/java.io/FileOutputStream.html"><code>FileOutputStream</code></a></li><li><a href="/api/java/java.io/FileReader.html"><code>FileReader</code></a></li><li><a href="/api/java/java.io/FileWriter.html"><code>FileWriter</code></a></li><li><a href="/api/java/java.io/FilenameFilter.html"><code>FilenameFilter</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/FilterInputStream.html"><code>FilterInputStream</code></a></li><li><a href="/api/java/java.io/FilterOutputStream.html"><code>FilterOutputStream</code></a></li><li><a href="/api/java/java.io/FilterReader.html"><code>FilterReader</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/Flushable.html"><code>Flushable</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/IOError.html"><code>IOError</code></a></li><li><a href="/api/java/java.io/IOException.html"><code>IOException</code></a></li><li><a href="/api/java/java.io/InputStream.html"><code>InputStream</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/InputStreamReader.html"><code>InputStreamReader</code></a></li><li><a href="/api/java/java.io/InterruptedIOException.html"><code>InterruptedIOException</code></a></li><li><a href="/api/java/java.io/OutputStream.html"><code>OutputStream</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/OutputStreamWriter.html"><code>OutputStreamWriter</code></a></li><li><a href="/api/java/java.io/PipedInputStream.html"><code>PipedInputStream</code></a></li><li><a href="/api/java/java.io/PipedOutputStream.html"><code>PipedOutputStream</code></a></li><li><a href="/api/java/java.io/PrintStream.html"><code>PrintStream</code></a></li><li><a href="/api/java/java.io/PrintWriter.html"><code>PrintWriter</code></a></li><li><a href="/api/java/java.io/PushbackInputStream.html"><code>PushbackInputStream</code></a></li><li><a href="/api/java/java.io/PushbackReader.html"><code>PushbackReader</code></a></li><li><a href="/api/java/java.io/RandomAccessFile.html"><code>RandomAccessFile</code></a></li><li><a href="/api/java/java.io/Reader.html"><code>Reader</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/SequenceInputStream.html"><code>SequenceInputStream</code></a></li><li><a href="/api/java/java.io/Serializable.html"><code>Serializable</code></a><span class="api-marker">type model only</span></li><li><a href="/api/java/java.io/StringReader.html"><code>StringReader</code></a></li><li><a href="/api/java/java.io/StringWriter.html"><code>StringWriter</code></a></li><li><a href="/api/java/java.io/UTFDataFormatException.html"><code>UTFDataFormatException</code></a></li><li><a href="/api/java/java.io/UncheckedIOException.html"><code>UncheckedIOException</code></a></li><li><a href="/api/java/java.io/UnsupportedEncodingException.html"><code>UnsupportedEncodingException</code></a></li><li><a href="/api/java/java.io/Writer.html"><code>Writer</code></a><span class="api-marker">type model only</span></li></ul></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

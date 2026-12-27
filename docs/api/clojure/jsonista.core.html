@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/jsonista.core.html">
+    <title>jsonista.core: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>jsonista.core</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><div class="api-namespace-doc"><p>jsonista's public API, for libraries written against it (muuntaja's JSON   format is the main one). Real jsonista is a thin layer over Jackson   Databind and its own compiled Java classes, neither of which jolt can load.   Reading goes through jolt's built-in clojure.data.json, and writing is done   here, so the text matches what jsonista writes: keyword keys and values keep   their namespace, a ratio is written as a double, NaN and the infinities as   strings, a java.util.Date in UTC (:date-format), a java.time value in its ISO   form, a byte array as base64, and :pretty in Jackson's default layout. A   decoded object is a persistent hash map and an array a vector, as jsonista   builds them.</p><p>  The mappers object-mapper returns are instances of   com.fasterxml.jackson.databind.ObjectMapper, so code that tests one with   instance? (muuntaja does) takes it. They are not Jackson, though, so the   options that are Jackson's own (:factory, :encoders, a :mapper that is not   one of these, a module other than java-collection-module) throw rather than   be ignored. A value with no JSON form throws, as it does in jsonista.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/compatibility/jsonista/core.clj#L9" rel="noopener" target="_blank">compatibility/jsonista/core.clj:9</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#+default-mapper+"><code>+default-mapper+</code></a></li><li><a href="#-&gt;JoltObjectMapper"><code>-&gt;JoltObjectMapper</code></a></li><li><a href="#-read-value"><code>-read-value</code></a></li><li><a href="#-write-value"><code>-write-value</code></a></li><li><a href="#ReadValue"><code>ReadValue</code></a></li><li><a href="#WriteValue"><code>WriteValue</code></a></li><li><a href="#default-object-mapper"><code>default-object-mapper</code></a></li><li><a href="#keyword-keys-object-mapper"><code>keyword-keys-object-mapper</code></a></li><li><a href="#object-mapper"><code>object-mapper</code></a></li><li><a href="#read-value"><code>read-value</code></a></li><li><a href="#write-value"><code>write-value</code></a></li><li><a href="#write-value-as-bytes"><code>write-value-as-bytes</code></a></li><li><a href="#write-value-as-string"><code>write-value-as-string</code></a></li></ul></section><section class="api-var" id="+default-mapper+"><h3><code>+default-mapper+</code></h3><div class="api-docstring"><p>DEPRECATED: The default ObjectMapper instance.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L90" rel="noopener" target="_blank">jsonista/core.clj:90</a></section><section class="api-var" id="-&gt;JoltObjectMapper"><h3><code>-&gt;JoltObjectMapper</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L42" rel="noopener" target="_blank">jsonista/core.clj:42</a></section><section class="api-var" id="-read-value"><h3><code>-read-value</code></h3><div class="api-arglists"><code class="api-arglist">(-read-value [this mapper])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L153" rel="noopener" target="_blank">jsonista/core.clj:153</a></section><section class="api-var" id="-write-value"><h3><code>-write-value</code></h3><div class="api-arglists"><code class="api-arglist">(-write-value [this value mapper])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L378" rel="noopener" target="_blank">jsonista/core.clj:378</a></section><section class="api-var" id="ReadValue"><h3><code>ReadValue</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L153" rel="noopener" target="_blank">jsonista/core.clj:153</a></section><section class="api-var" id="WriteValue"><h3><code>WriteValue</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L378" rel="noopener" target="_blank">jsonista/core.clj:378</a></section><section class="api-var" id="default-object-mapper"><h3><code>default-object-mapper</code></h3><div class="api-docstring"><p>The default ObjectMapper instance.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L94" rel="noopener" target="_blank">jsonista/core.clj:94</a></section><section class="api-var" id="keyword-keys-object-mapper"><h3><code>keyword-keys-object-mapper</code></h3><div class="api-docstring"><p>ObjectMapper instance that uses keyword keys for maps</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L98" rel="noopener" target="_blank">jsonista/core.clj:98</a></section><section class="api-var" id="object-mapper"><h3><code>object-mapper</code></h3><div class="api-arglists"><code class="api-arglist">(object-mapper [])</code><code class="api-arglist">(object-mapper [options])</code></div><div class="api-docstring"><p>A mapper with options, as jsonista's object-mapper takes them.</p><p>  Encoding: :pretty (Jackson's default pretty printer), :escape-non-ascii,   :strip-nils (leave out a map entry whose value is nil or an empty string,   collection or array, as Jackson's NON_EMPTY does), :order-by-keys,   :date-format (a SimpleDateFormat pattern for java.util.Date, written in   UTC; default yyyy-MM-dd'T'HH:mm:ss'Z'), :encode-key-fn (true, the default,   writes a keyword key without its colon; false writes it as its str, colon   and all; a fn is applied to each keyword key).</p><p>  Decoding: :decode-key-fn (true makes the keys keywords, a fn is applied to   each key string; default false), :bigdecimals (a number with a fraction or   an exponent as a BigDecimal).</p><p>  :mapper takes another of these mappers to start from, and :modules takes   java-collection-module. :factory, :encoders, and any other mapper or module   are Jackson's and throw.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L56" rel="noopener" target="_blank">jsonista/core.clj:56</a></section><section class="api-var" id="read-value"><h3><code>read-value</code></h3><div class="api-arglists"><code class="api-arglist">(read-value [object])</code><code class="api-arglist">(read-value [object mapper])</code></div><div class="api-docstring"><p>Decodes a value from a JSON from anything that   satisfies [[ReadValue]] protocol. By default,   File, URL, String, Reader and InputStream are supported.</p><p>  To configure, pass in an ObjectMapper created with [[object-mapper]],   see [[object-mapper]] docstring for the available options.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L396" rel="noopener" target="_blank">jsonista/core.clj:396</a></section><section class="api-var" id="write-value"><h3><code>write-value</code></h3><div class="api-arglists"><code class="api-arglist">(write-value [to object])</code><code class="api-arglist">(write-value [to object mapper])</code></div><div class="api-docstring"><p>Encode a value as JSON and write using the provided [[WriteValue]] instance.   By default, File, OutputStream and Writer are supported.</p><p>  To configure, pass in an ObjectMapper created with [[object-mapper]],   see [[object-mapper]] docstring for the available options.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L434" rel="noopener" target="_blank">jsonista/core.clj:434</a></section><section class="api-var" id="write-value-as-bytes"><h3><code>write-value-as-bytes</code></h3><div class="api-arglists"><code class="api-arglist">(write-value-as-bytes [object])</code><code class="api-arglist">(write-value-as-bytes [object mapper])</code></div><div class="api-docstring"><p>Encode a value as a JSON byte-array.</p><p>  To configure, pass in an ObjectMapper created with [[object-mapper]].</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L424" rel="noopener" target="_blank">jsonista/core.clj:424</a></section><section class="api-var" id="write-value-as-string"><h3><code>write-value-as-string</code></h3><div class="api-arglists"><code class="api-arglist">(write-value-as-string [object])</code><code class="api-arglist">(write-value-as-string [object mapper])</code></div><div class="api-docstring"><p>Encode a value as a JSON string.</p><p>  To configure, pass in an ObjectMapper created with [[object-mapper]].</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jsonista/core.clj#L408" rel="noopener" target="_blank">jsonista/core.clj:408</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

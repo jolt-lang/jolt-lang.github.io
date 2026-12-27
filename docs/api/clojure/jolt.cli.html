@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/jolt.cli.html">
+    <title>jolt.cli: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>jolt.cli</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><div class="api-namespace-doc"><p>Command-line argument parsing and subcommand dispatch: parse a vector of   arguments into an options map with coercion and validation, render help text,   and dispatch a command tree to a handler. The implementation is the vendored   babashka.cli; jolt.cli is the public surface. See   https://github.com/babashka/cli for the API of each function.</p><p>  The main entry points are <code>parse-opts</code> (arguments to an options map),   <code>parse-args</code> (the same, keeping leftover arguments), <code>dispatch</code> (route a   command tree to a handler), and <code>format-opts</code> (render help text from a spec).</p><p>  jolt.tasks uses this to give a bb.edn task with :exec-fn or :cmd the same   &ndash;help, coercion and subcommand behaviour babashka gives it.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/jolt/cli.clj#L1" rel="noopener" target="_blank">stdlib/jolt/cli.clj:1</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#apply-defaults"><code>apply-defaults</code></a></li><li><a href="#auto-coerce"><code>auto-coerce</code></a></li><li><a href="#coerce"><code>coerce</code></a></li><li><a href="#coerce-opts"><code>coerce-opts</code></a></li><li><a href="#default-width-fn"><code>default-width-fn</code></a></li><li><a href="#dispatch"><code>dispatch</code></a></li><li><a href="#format-command-error"><code>format-command-error</code></a></li><li><a href="#format-command-help"><code>format-command-help</code></a></li><li><a href="#format-opts"><code>format-opts</code></a></li><li><a href="#format-table"><code>format-table</code></a></li><li><a href="#merge-opts"><code>merge-opts</code></a></li><li><a href="#number-char?"><code>number-char?</code></a></li><li><a href="#opts-&gt;table"><code>opts-&gt;table</code></a></li><li><a href="#pad"><code>pad</code></a></li><li><a href="#pad-cells"><code>pad-cells</code></a></li><li><a href="#parse-args"><code>parse-args</code></a></li><li><a href="#parse-cmds"><code>parse-cmds</code></a></li><li><a href="#parse-keyword"><code>parse-keyword</code></a></li><li><a href="#parse-opts"><code>parse-opts</code></a></li><li><a href="#parse-opts*"><code>parse-opts*</code></a></li><li><a href="#spec-&gt;opts"><code>spec-&gt;opts</code></a></li><li><a href="#table-&gt;tree"><code>table-&gt;tree</code></a></li><li><a href="#validate-opts"><code>validate-opts</code></a></li></ul></section><section class="api-var" id="apply-defaults"><h3><code>apply-defaults</code></h3><div class="api-arglists"><code class="api-arglist">(apply-defaults [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="auto-coerce"><h3><code>auto-coerce</code></h3><div class="api-arglists"><code class="api-arglist">(auto-coerce [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="coerce"><h3><code>coerce</code></h3><div class="api-arglists"><code class="api-arglist">(coerce [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="coerce-opts"><h3><code>coerce-opts</code></h3><div class="api-arglists"><code class="api-arglist">(coerce-opts [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="default-width-fn"><h3><code>default-width-fn</code></h3><div class="api-arglists"><code class="api-arglist">(default-width-fn [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="dispatch"><h3><code>dispatch</code></h3><div class="api-arglists"><code class="api-arglist">(dispatch [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="format-command-error"><h3><code>format-command-error</code></h3><div class="api-arglists"><code class="api-arglist">(format-command-error [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="format-command-help"><h3><code>format-command-help</code></h3><div class="api-arglists"><code class="api-arglist">(format-command-help [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="format-opts"><h3><code>format-opts</code></h3><div class="api-arglists"><code class="api-arglist">(format-opts [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="format-table"><h3><code>format-table</code></h3><div class="api-arglists"><code class="api-arglist">(format-table [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="merge-opts"><h3><code>merge-opts</code></h3><div class="api-arglists"><code class="api-arglist">(merge-opts [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="number-char?"><h3><code>number-char?</code></h3><div class="api-arglists"><code class="api-arglist">(number-char? [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="opts-&gt;table"><h3><code>opts-&gt;table</code></h3><div class="api-arglists"><code class="api-arglist">(opts-&gt;table [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="pad"><h3><code>pad</code></h3><div class="api-arglists"><code class="api-arglist">(pad [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="pad-cells"><h3><code>pad-cells</code></h3><div class="api-arglists"><code class="api-arglist">(pad-cells [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="parse-args"><h3><code>parse-args</code></h3><div class="api-arglists"><code class="api-arglist">(parse-args [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="parse-cmds"><h3><code>parse-cmds</code></h3><div class="api-arglists"><code class="api-arglist">(parse-cmds [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="parse-keyword"><h3><code>parse-keyword</code></h3><div class="api-arglists"><code class="api-arglist">(parse-keyword [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="parse-opts"><h3><code>parse-opts</code></h3><div class="api-arglists"><code class="api-arglist">(parse-opts [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="parse-opts*"><h3><code>parse-opts*</code></h3><div class="api-arglists"><code class="api-arglist">(parse-opts* [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="spec-&gt;opts"><h3><code>spec-&gt;opts</code></h3><div class="api-arglists"><code class="api-arglist">(spec-&gt;opts [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="table-&gt;tree"><h3><code>table-&gt;tree</code></h3><div class="api-arglists"><code class="api-arglist">(table-&gt;tree [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section><section class="api-var" id="validate-opts"><h3><code>validate-opts</code></h3><div class="api-arglists"><code class="api-arglist">(validate-opts [&amp; args])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/cli.clj#L20" rel="noopener" target="_blank">jolt/cli.clj:20</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

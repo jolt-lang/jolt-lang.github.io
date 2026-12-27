@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/jolt.infix.grammar.html">
+    <title>jolt.infix.grammar: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>jolt.infix.grammar</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/jolt/infix/grammar.clj#L23" rel="noopener" target="_blank">stdlib/jolt/infix/grammar.clj:23</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#addop"><code>addop</code></a></li><li><a href="#alpha-num"><code>alpha-num</code></a></li><li><a href="#base"><code>base</code></a></li><li><a href="#binary"><code>binary</code></a></li><li><a href="#binary-op"><code>binary-op</code></a></li><li><a href="#boolean"><code>boolean</code></a></li><li><a href="#decimal"><code>decimal</code></a></li><li><a href="#digit"><code>digit</code></a></li><li><a href="#digits"><code>digits</code></a></li><li><a href="#envref"><code>envref</code></a></li><li><a href="#expop"><code>expop</code></a></li><li><a href="#expression"><code>expression</code></a></li><li><a href="#factor"><code>factor</code></a></li><li><a href="#function"><code>function</code></a></li><li><a href="#hex"><code>hex</code></a></li><li><a href="#integer"><code>integer</code></a></li><li><a href="#letter"><code>letter</code></a></li><li><a href="#list-of"><code>list-of</code></a></li><li><a href="#mulop"><code>mulop</code></a></li><li><a href="#number"><code>number</code></a></li><li><a href="#rational"><code>rational</code></a></li><li><a href="#term"><code>term</code></a></li><li><a href="#ternary-op"><code>ternary-op</code></a></li><li><a href="#var"><code>var</code></a></li></ul></section><section class="api-var" id="addop"><h3><code>addop</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L189" rel="noopener" target="_blank">jolt/infix/grammar.clj:189</a></section><section class="api-var" id="alpha-num"><h3><code>alpha-num</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L59" rel="noopener" target="_blank">jolt/infix/grammar.clj:59</a></section><section class="api-var" id="base"><h3><code>base</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L163" rel="noopener" target="_blank">jolt/infix/grammar.clj:163</a></section><section class="api-var" id="binary"><h3><code>binary</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L79" rel="noopener" target="_blank">jolt/infix/grammar.clj:79</a></section><section class="api-var" id="binary-op"><h3><code>binary-op</code></h3><div class="api-arglists"><code class="api-arglist">(binary-op [&amp; ops])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L176" rel="noopener" target="_blank">jolt/infix/grammar.clj:176</a></section><section class="api-var" id="boolean"><h3><code>boolean</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L123" rel="noopener" target="_blank">jolt/infix/grammar.clj:123</a></section><section class="api-var" id="decimal"><h3><code>decimal</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L112" rel="noopener" target="_blank">jolt/infix/grammar.clj:112</a></section><section class="api-var" id="digit"><h3><code>digit</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L54" rel="noopener" target="_blank">jolt/infix/grammar.clj:54</a></section><section class="api-var" id="digits"><h3><code>digits</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L61" rel="noopener" target="_blank">jolt/infix/grammar.clj:61</a></section><section class="api-var" id="envref"><h3><code>envref</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L66" rel="noopener" target="_blank">jolt/infix/grammar.clj:66</a></section><section class="api-var" id="expop"><h3><code>expop</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L187" rel="noopener" target="_blank">jolt/infix/grammar.clj:187</a></section><section class="api-var" id="expression"><h3><code>expression</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L233" rel="noopener" target="_blank">jolt/infix/grammar.clj:233</a></section><section class="api-var" id="factor"><h3><code>factor</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L229" rel="noopener" target="_blank">jolt/infix/grammar.clj:229</a></section><section class="api-var" id="function"><h3><code>function</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L133" rel="noopener" target="_blank">jolt/infix/grammar.clj:133</a></section><section class="api-var" id="hex"><h3><code>hex</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L88" rel="noopener" target="_blank">jolt/infix/grammar.clj:88</a></section><section class="api-var" id="integer"><h3><code>integer</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L99" rel="noopener" target="_blank">jolt/infix/grammar.clj:99</a></section><section class="api-var" id="letter"><h3><code>letter</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L57" rel="noopener" target="_blank">jolt/infix/grammar.clj:57</a></section><section class="api-var" id="list-of"><h3><code>list-of</code></h3><div class="api-arglists"><code class="api-arglist">(list-of [parser])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L128" rel="noopener" target="_blank">jolt/infix/grammar.clj:128</a></section><section class="api-var" id="mulop"><h3><code>mulop</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L188" rel="noopener" target="_blank">jolt/infix/grammar.clj:188</a></section><section class="api-var" id="number"><h3><code>number</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L120" rel="noopener" target="_blank">jolt/infix/grammar.clj:120</a></section><section class="api-var" id="rational"><h3><code>rational</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L105" rel="noopener" target="_blank">jolt/infix/grammar.clj:105</a></section><section class="api-var" id="term"><h3><code>term</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L231" rel="noopener" target="_blank">jolt/infix/grammar.clj:231</a></section><section class="api-var" id="ternary-op"><h3><code>ternary-op</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L151" rel="noopener" target="_blank">jolt/infix/grammar.clj:151</a></section><section class="api-var" id="var"><h3><code>var</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/infix/grammar.clj#L77" rel="noopener" target="_blank">jolt/infix/grammar.clj:77</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

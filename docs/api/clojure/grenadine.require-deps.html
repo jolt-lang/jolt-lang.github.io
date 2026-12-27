@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/grenadine.require-deps.html">
+    <title>grenadine.require-deps: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>grenadine.require-deps</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><div class="api-namespace-doc"><p>Portable parsing and source-file acquisition for clojurestar.deps/require-deps.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/vendor/grenadine/src/grenadine/require_deps.cljc#L1" rel="noopener" target="_blank">vendor/grenadine/src/grenadine/require_deps.cljc:1</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#acquire-gist!"><code>acquire-gist!</code></a></li><li><a href="#acquire-github!"><code>acquire-github!</code></a></li><li><a href="#cache-root"><code>cache-root</code></a></li><li><a href="#gist-cache-path"><code>gist-cache-path</code></a></li><li><a href="#gist-namespace"><code>gist-namespace</code></a></li><li><a href="#gist-raw-url"><code>gist-raw-url</code></a></li><li><a href="#github-cache-path"><code>github-cache-path</code></a></li><li><a href="#github-namespace"><code>github-namespace</code></a></li><li><a href="#github-raw-url"><code>github-raw-url</code></a></li><li><a href="#namespace-conflict!"><code>namespace-conflict!</code></a></li><li><a href="#parse-coordinate"><code>parse-coordinate</code></a></li><li><a href="#parse-libspec"><code>parse-libspec</code></a></li><li><a href="#parse-options"><code>parse-options</code></a></li></ul></section><section class="api-var" id="acquire-gist!"><h3><code>acquire-gist!</code></h3><div class="api-arglists"><code class="api-arglist">(acquire-gist! [host options coordinate])</code></div><div class="api-docstring"><p>Acquire a Gist through a runtime host and return its cache path and source.</p><p>  HOST supplies :home-dir, :file-exists?, :mkdirs!, :download!, :read-text,   :atomic-move!, and :delete!. Pinned files reuse persistent cache; latest   files are fetched by the first preparation in every process.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L306" rel="noopener" target="_blank">grenadine/require_deps.cljc:306</a></section><section class="api-var" id="acquire-github!"><h3><code>acquire-github!</code></h3><div class="api-arglists"><code class="api-arglist">(acquire-github! [host options coordinate])</code></div><div class="api-docstring"><p>Acquire one GitHub source file through raw.githubusercontent.com.</p><p>  Full commit SHAs reuse persistent cache. Named refs are refreshed when   acquisition is requested in a new process.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L321" rel="noopener" target="_blank">grenadine/require_deps.cljc:321</a></section><section class="api-var" id="cache-root"><h3><code>cache-root</code></h3><div class="api-arglists"><code class="api-arglist">(cache-root [host options])</code></div><div class="api-docstring"><p>Resolve source-file caches under the effective Gitlibs-compatible root.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L244" rel="noopener" target="_blank">grenadine/require_deps.cljc:244</a></section><section class="api-var" id="gist-cache-path"><h3><code>gist-cache-path</code></h3><div class="api-arglists"><code class="api-arglist">(gist-cache-path [host options {:keys [owner id filename revision], :as coordinate}])</code></div><div class="api-docstring"><p>Return the persistent cache file for a parsed Gist coordinate.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L264" rel="noopener" target="_blank">grenadine/require_deps.cljc:264</a></section><section class="api-var" id="gist-namespace"><h3><code>gist-namespace</code></h3><div class="api-arglists"><code class="api-arglist">(gist-namespace [coordinate first-form])</code></div><div class="api-docstring"><p>Extract and validate the namespace from a Gist's first source form.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L350" rel="noopener" target="_blank">grenadine/require_deps.cljc:350</a></section><section class="api-var" id="gist-raw-url"><h3><code>gist-raw-url</code></h3><div class="api-arglists"><code class="api-arglist">(gist-raw-url [{:keys [owner id filename revision], :as coordinate}])</code></div><div class="api-docstring"><p>Return the raw.githubusercontent.com URL for a parsed Gist coordinate.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L227" rel="noopener" target="_blank">grenadine/require_deps.cljc:227</a></section><section class="api-var" id="github-cache-path"><h3><code>github-cache-path</code></h3><div class="api-arglists"><code class="api-arglist">(github-cache-path [host options {:keys [owner repo revision path], :as coordinate}])</code></div><div class="api-docstring"><p>Return the persistent cache file for a parsed GitHub coordinate.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L272" rel="noopener" target="_blank">grenadine/require_deps.cljc:272</a></section><section class="api-var" id="github-namespace"><h3><code>github-namespace</code></h3><div class="api-arglists"><code class="api-arglist">(github-namespace [coordinate first-form])</code></div><div class="api-docstring"><p>Extract and validate the namespace from a GitHub source file's first form.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L356" rel="noopener" target="_blank">grenadine/require_deps.cljc:356</a></section><section class="api-var" id="github-raw-url"><h3><code>github-raw-url</code></h3><div class="api-arglists"><code class="api-arglist">(github-raw-url [{:keys [owner repo revision path], :as coordinate}])</code></div><div class="api-docstring"><p>Return the raw.githubusercontent.com URL for a parsed GitHub coordinate.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L236" rel="noopener" target="_blank">grenadine/require_deps.cljc:236</a></section><section class="api-var" id="namespace-conflict!"><h3><code>namespace-conflict!</code></h3><div class="api-arglists"><code class="api-arglist">(namespace-conflict! [namespace-symbol loaded-coordinate requested-coordinate])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L362" rel="noopener" target="_blank">grenadine/require_deps.cljc:362</a></section><section class="api-var" id="parse-coordinate"><h3><code>parse-coordinate</code></h3><div class="api-arglists"><code class="api-arglist">(parse-coordinate [coordinate])</code></div><div class="api-docstring"><p>Parse a supported require coordinate into portable data.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L139" rel="noopener" target="_blank">grenadine/require_deps.cljc:139</a></section><section class="api-var" id="parse-libspec"><h3><code>parse-libspec</code></h3><div class="api-arglists"><code class="api-arglist">(parse-libspec [libspec])</code></div><div class="api-docstring"><p>Validate a require-deps libspec vector.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L162" rel="noopener" target="_blank">grenadine/require_deps.cljc:162</a></section><section class="api-var" id="parse-options"><h3><code>parse-options</code></h3><div class="api-arglists"><code class="api-arglist">(parse-options [options])</code></div><div class="api-docstring"><p>Validate the optional leading require-deps options map.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/grenadine/require_deps.cljc#L209" rel="noopener" target="_blank">grenadine/require_deps.cljc:209</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

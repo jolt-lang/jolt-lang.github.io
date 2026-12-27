@@ -279,6 +279,17 @@
       (finally
         (.delete destination)))))
 
+(deftest directory-urls-resolve-to-index-pages
+  (let [handler (core/wrap-index identity)]
+    (doseq [[uri expected] [["/" "/index.html"]
+                            ["/api/" "/api/index.html"]
+                            ["/api/clojure/" "/api/clojure/index.html"]
+                            ["/api/java/" "/api/java/index.html"]
+                            ["/api/java/java.util/" "/api/java/java.util/index.html"]
+                            ["/api/java/java.util/ArrayList.html"
+                             "/api/java/java.util/ArrayList.html"]]]
+      (is (= expected (:uri (handler {:uri uri})))))))
+
 (deftest check-api-validates-without-generating-the-site
   (let [generate-calls (atom 0)
         output (with-redefs [core/generate! #(swap! generate-calls inc)]
@@ -322,7 +333,12 @@
         (is (str/includes? full-document
                            "Source: https://jolt-lang.net/api/java/java.util/ArrayList.html"))
         (is (str/includes? full-document "Jolt release: v0.0.0-test"))
-        (is (str/includes? full-document (str "Source revision: `" revision "`"))))
+        (is (str/includes? full-document (str "Source revision: `" revision "`")))
+        (doseq [path ["/api/index.html"
+                      "/api/clojure/clojure.string.html"
+                      "/llms-full.txt"]]
+          (is (not (re-find #"(?m)[ \t]+$"
+                            (slurp (str output-directory path)))))))
       (finally
         (fs/delete-dir output-directory)))))
 

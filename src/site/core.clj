@@ -22,13 +22,18 @@
 
 (def output-dir "docs")
 
+(defn- strip-trailing-whitespace [content]
+  (string/replace content #"(?m)[ \t]+$" ""))
+
 (defn render-page [[url template params]]
-  (let [path (str output-dir url)]
+  (let [path (str output-dir url)
+        content (parser/render-file (str template)
+                                    (assoc params
+                                           :page template
+                                           :canonical (string/replace url #"index\.html$" "")))]
     (io/make-parents path)
-    (spit path (parser/render-file (str template)
-                                   (assoc params
-                                          :page template
-                                          :canonical (string/replace url #"index\.html$" ""))))))
+    (spit path (cond-> content
+                 (string/starts-with? url "/api/") strip-trailing-whitespace))))
 
 (defn translated-topics [docs]
   (mapv
@@ -75,8 +80,9 @@
                            (search/page-sections title url content)))
                     api-pages)))
     (spit (str output-dir "/llms-full.txt")
-          (llms/full-document (util/load-doc-pages)
-                              (api-render/llms-pages manifest)))
+          (strip-trailing-whitespace
+            (llms/full-document (util/load-doc-pages)
+                                (api-render/llms-pages manifest))))
     (api/write-manifest! manifest (str output-dir "/api/jolt-api.edn"))
     (when-let [versions (llms/versions-document)]
       (spit (str output-dir "/llms-versions.txt") versions))
@@ -87,8 +93,8 @@
   (fn [request]
     (let [uri (:uri request)]
       (handler
-        (if (= "/" uri)
-          (assoc request :uri "/index.html")
+        (if (string/ends-with? uri "/")
+          (assoc request :uri (str uri "index.html"))
           request)))))
 
 (defn app []

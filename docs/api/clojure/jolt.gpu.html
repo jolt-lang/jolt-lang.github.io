@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/jolt.gpu.html">
+    <title>jolt.gpu: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>jolt.gpu</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><div class="api-namespace-doc"><p>Numeric code that runs on the GPU: the body of a dotimes, checked when it is   compiled as a native region (jolt.native) is, run for every index at once.   Metal on macOS, Vulkan 1.2 on Linux.</p><pre><code>  &#40;require '&#91;jolt.gpu :as gpu&#93;&#41;
+  &#40;defn saxpy! &#91;a xs ys&#93;
+    &#40;gpu/kernel &#91;&#94;float a &#94;floats xs &#94;floats ys&#93; &#91;i &#40;alength ys&#41;&#93;
+      &#40;aset ys i &#40;+ &#40;&#42; a &#40;aget xs i&#41;&#41; &#40;aget ys i&#41;&#41;&#41;&#41;&#41;
+  &#40;with-open &#91;xs &#40;gpu/buffer :float &#40;range 1000000&#41;&#41;
+              ys &#40;gpu/buffer :float 1000000&#41;&#93;
+    &#40;saxpy! 2.0 xs ys&#41;
+    &#40;gpu/read ys&#41;&#41;                        ; a float-array</code></pre><p>  BUFFERS. A kernel's arrays are buffers, memory the CPU and the GPU both see,   so passing one to a kernel copies nothing: (buffer :float n) is zeroed,   (buffer :float coll) filled. The kinds are :float (32 bits), :int (32) and   :long (64). read, read-into! and write! copy to and from Jolt arrays. A   buffer is freed by close (it is Closeable); nothing frees one that is dropped.</p><p>  KERNELS. (kernel [params] [i n] body...) means (dotimes [i n] body...) with   the iterations in any order and at the same time, and answers nil when all are   done. Two and three dimensions are [y h x w] and [z d y h x w]. params names the   locals the body reads, each hinted ^long, ^float (or ^double), ^boolean, or   the buffers ^floats, ^ints, ^longs. An extent is long arithmetic over them.   The body is the region subset, helpers written with jolt.native/defnative   included, except that it creates no arrays, calls no C and does not recurse. A   kernel takes at most 30 buffers.</p><p>  SAFETY, all of it without the caller's help:</p><ul><li>Two iterations never touch one cell unless both only read it. A buffer the    kernel writes may be indexed only by the iteration's own index, i, or    (+ x (* y w)) over [y h x w], or that times a constant stride plus an offset    below the stride. Anything else is a compile error, and passing one buffer    both as a written parameter and as another raises.</li><li>An index out of bounds, long overflow, division by zero or a store that does    not fit an int raises what a native region raises. Checks the range analysis    can prove needless are left out; what depends on the arguments is checked    once before the dispatch, and a call that fails it runs a fully checked    copy. When several iterations fail, any one of them is reported, and the    buffers hold whatever the others wrote.</li><li>A closed buffer raises, and one closed during a dispatch is freed after it.</li></ul><p>  FLOATS are 32 bits wide in a kernel, whatever the hint: a double parameter or   literal is rounded. + - * / and Math/sqrt round as float arithmetic does on the   CPU, near enough (a device may flush subnormals to zero); sin, cos, exp, log   and pow are the device's own, less exact than the CPU's. Longs are longs.</p><p>  COST. A dispatch that waits takes 0.1 to 0.3 ms before any arithmetic, nearly   all of it the device waking up. Give each a lot of work, or put many in one   batch, which sends them together:</p><pre><code>  &#40;gpu/batch &#40;dotimes &#91;&#95; 100&#93; &#40;step! a b&#41; &#40;step! b a&#41;&#41;&#41;</code></pre><p>  fold reduces an expression over a range to one number:</p><pre><code>  &#40;gpu/fold + &#91;&#94;floats xs&#93; &#91;i &#40;alength xs&#41;&#93; &#40;&#42; &#40;aget xs i&#41; &#40;aget xs i&#41;&#41;&#41;</code></pre><p>  (device) says what runs the kernels, (available?) whether anything can.   JOLT<i>GPU=metal or vulkan picks the backend, JOLT</i>GPU_DEVICE a Vulkan device by   part of its name. Vulkan on macOS, through MoltenVK, is for trying a kernel's   SPIR-V: it can lose the device when buffers are freed while kernels run, and   fail to compile a long loop. Metal is what to use there.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/jolt/gpu.clj#L1" rel="noopener" target="_blank">stdlib/jolt/gpu.clj:1</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#-&gt;Buffer"><code>-&gt;Buffer</code></a></li><li><a href="#available?"><code>available?</code></a></li><li><a href="#batch"><code>batch</code></a><span class="api-marker">macro</span></li><li><a href="#buffer"><code>buffer</code></a></li><li><a href="#buffer?"><code>buffer?</code></a></li><li><a href="#compile-kernel"><code>compile-kernel</code></a></li><li><a href="#device"><code>device</code></a></li><li><a href="#flush!"><code>flush!</code></a></li><li><a href="#fold"><code>fold</code></a><span class="api-marker">macro</span></li><li><a href="#kernel"><code>kernel</code></a><span class="api-marker">macro</span></li><li><a href="#length"><code>length</code></a></li><li><a href="#read"><code>read</code></a></li><li><a href="#read-into!"><code>read-into!</code></a></li><li><a href="#write!"><code>write!</code></a></li></ul></section><section class="api-var" id="-&gt;Buffer"><h3><code>-&gt;Buffer</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L126" rel="noopener" target="_blank">jolt/gpu.clj:126</a></section><section class="api-var" id="available?"><h3><code>available?</code></h3><div class="api-arglists"><code class="api-arglist">(available? [])</code></div><div class="api-docstring"><p>Whether this process can run kernels.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L104" rel="noopener" target="_blank">jolt/gpu.clj:104</a></section><section class="api-var" id="batch"><h3><code>batch</code><span class="api-marker">macro</span></h3><div class="api-arglists"><code class="api-arglist">(batch [&amp; body])</code></div><div class="api-docstring"><p>Run body, collecting its kernels and sending them to the device together, in   order, when it ends; answers body's value. Each kernel sees what the ones   before it wrote. read, write! and fold run what was collected before them. A   failed check is raised once the kernels sent with it are done. If body throws,   kernels not yet sent do not run. A batch inside another sends its kernels with   the outer one's.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L351" rel="noopener" target="_blank">jolt/gpu.clj:351</a></section><section class="api-var" id="buffer"><h3><code>buffer</code></h3><div class="api-arglists"><code class="api-arglist">(buffer [kind n-or-data])</code></div><div class="api-docstring"><p>A buffer of kind :float, :int or :long: of n zeroes, or holding an array's or   collection's elements. Close it when done.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L197" rel="noopener" target="_blank">jolt/gpu.clj:197</a></section><section class="api-var" id="buffer?"><h3><code>buffer?</code></h3><div class="api-arglists"><code class="api-arglist">(buffer? [x])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L136" rel="noopener" target="_blank">jolt/gpu.clj:136</a></section><section class="api-var" id="compile-kernel"><h3><code>compile-kernel</code></h3><div class="api-arglists"><code class="api-arglist">(compile-kernel [params ranges body])</code><code class="api-arglist">(compile-kernel [params ranges body form])</code></div><div class="api-docstring"><p>Check and compile a kernel given as data: what the kernel macro embeds in the   program, holding its Metal source and SPIR-V.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L431" rel="noopener" target="_blank">jolt/gpu.clj:431</a></section><section class="api-var" id="device"><h3><code>device</code></h3><div class="api-arglists"><code class="api-arglist">(device [])</code></div><div class="api-docstring"><p>The device kernels run on: {:backend :metal or :vulkan, :name string}.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L99" rel="noopener" target="_blank">jolt/gpu.clj:99</a></section><section class="api-var" id="flush!"><h3><code>flush!</code></h3><div class="api-arglists"><code class="api-arglist">(flush! [])</code></div><div class="api-docstring"><p>Run what the enclosing batch has collected so far, and wait for it, and for   what another thread of the batch is running.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L324" rel="noopener" target="_blank">jolt/gpu.clj:324</a></section><section class="api-var" id="fold"><h3><code>fold</code><span class="api-marker">macro</span></h3><div class="api-arglists"><code class="api-arglist">(fold [op params ranges expr])</code></div><div class="api-docstring"><p>Reduce expr over every index of [i n] with op, one of + * max min, on the GPU:   what (reduce op (map (fn [i] expr) (range n))) answers, a long or a double.   params are a kernel's; expr may only read. Float additions happen in another   order than that reduce's, so the last digits can differ. + and * over no   indexes answer their identity; max and min raise. Long + and * raise when a   partial result overflows, which can be one the ordered reduce does not reach.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L498" rel="noopener" target="_blank">jolt/gpu.clj:498</a></section><section class="api-var" id="kernel"><h3><code>kernel</code><span class="api-marker">macro</span></h3><div class="api-arglists"><code class="api-arglist">(kernel [params ranges &amp; body])</code></div><div class="api-docstring"><p>Run body on the GPU for every index of ranges: [i n], [y h x w] or   [z d y h x w]. params names the locals it reads, each hinted ^long ^float   ^boolean ^floats ^ints or ^longs. Answers nil when every iteration is done (or   at once inside a batch). See the namespace's documentation.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L454" rel="noopener" target="_blank">jolt/gpu.clj:454</a></section><section class="api-var" id="length"><h3><code>length</code></h3><div class="api-arglists"><code class="api-arglist">(length [b])</code></div><div class="api-docstring"><p>How many elements buffer b holds.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L150" rel="noopener" target="_blank">jolt/gpu.clj:150</a></section><section class="api-var" id="read"><h3><code>read</code></h3><div class="api-arglists"><code class="api-arglist">(read [b])</code></div><div class="api-docstring"><p>A fresh float-array, int-array or long-array with buffer b's elements. Inside a   batch, the kernels before it run first.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L190" rel="noopener" target="_blank">jolt/gpu.clj:190</a></section><section class="api-var" id="read-into!"><h3><code>read-into!</code></h3><div class="api-arglists"><code class="api-arglist">(read-into! [b arr])</code></div><div class="api-docstring"><p>Copy buffer b into arr, an array of the buffer's length at least. Answers arr.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L181" rel="noopener" target="_blank">jolt/gpu.clj:181</a></section><section class="api-var" id="write!"><h3><code>write!</code></h3><div class="api-arglists"><code class="api-arglist">(write! [b xs])</code></div><div class="api-docstring"><p>Copy array (or collection) xs into buffer b from its start. Inside a batch, the   kernels before it run first.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/gpu.clj#L166" rel="noopener" target="_blank">jolt/gpu.clj:166</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

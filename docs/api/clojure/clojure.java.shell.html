@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/clojure.java.shell.html">
+    <title>clojure.java.shell: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>clojure.java.shell</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><div class="api-namespace-doc"><p>Conveniently launch a sub-process providing its stdin and collecting its stdout</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/clojure/java/shell.clj#L9" rel="noopener" target="_blank">stdlib/clojure/java/shell.clj:9</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#*sh-dir*"><code>*sh-dir*</code></a><span class="api-marker">dynamic</span></li><li><a href="#*sh-env*"><code>*sh-env*</code></a><span class="api-marker">dynamic</span></li><li><a href="#sh"><code>sh</code></a></li><li><a href="#with-sh-dir"><code>with-sh-dir</code></a><span class="api-marker">macro</span></li><li><a href="#with-sh-env"><code>with-sh-env</code></a><span class="api-marker">macro</span></li></ul></section><section class="api-var" id="*sh-dir*"><h3><code>*sh-dir*</code><span class="api-marker">dynamic</span></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/java/shell.clj#L19" rel="noopener" target="_blank">clojure/java/shell.clj:19</a></section><section class="api-var" id="*sh-env*"><h3><code>*sh-env*</code><span class="api-marker">dynamic</span></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/java/shell.clj#L20" rel="noopener" target="_blank">clojure/java/shell.clj:20</a></section><section class="api-var" id="sh"><h3><code>sh</code></h3><div class="api-arglists"><code class="api-arglist">(sh [&amp; args])</code></div><div class="api-docstring"><p>Passes the given strings to Runtime.exec() to launch a sub-process.</p><p>  Options are</p><p>  :in      may be given followed by any legal input source for            clojure.java.io/copy, e.g. InputStream, Reader, File, byte[],            or String, to be fed to the sub-process's stdin.   :in-enc  option may be given followed by a String, used as a character            encoding name (for example "UTF-8" or "ISO-8859-1") to            convert the input string specified by the :in option to the            sub-process's stdin.  Defaults to UTF-8.            If the :in option provides a byte array, then the bytes are passed            unencoded, and this option is ignored.   :out-enc option may be given followed by :bytes or a String. If a            String is given, it will be used as a character encoding            name (for example "UTF-8" or "ISO-8859-1") to convert            the sub-process's stdout to a String which is returned.            If :bytes is given, the sub-process's stdout will be stored            in a byte array and returned.  Defaults to UTF-8.   :env     override the process env with a map (or the underlying Java            String[] if you are a masochist).   :dir     override the process dir with a String or java.io.File.</p><p>  You can bind :env or :dir for multiple operations using with-sh-env   and with-sh-dir.</p><p>  sh returns a map of     :exit => sub-process's exit code     :out  => sub-process's stdout (as byte[] or String)     :err  => sub-process's stderr (String via platform default encoding)</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/java/shell.clj#L59" rel="noopener" target="_blank">clojure/java/shell.clj:59</a></section><section class="api-var" id="with-sh-dir"><h3><code>with-sh-dir</code><span class="api-marker">macro</span></h3><div class="api-arglists"><code class="api-arglist">(with-sh-dir [dir &amp; forms])</code></div><div class="api-docstring"><p>Sets the directory for use with sh, see sh for details.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/java/shell.clj#L109" rel="noopener" target="_blank">clojure/java/shell.clj:109</a></section><section class="api-var" id="with-sh-env"><h3><code>with-sh-env</code><span class="api-marker">macro</span></h3><div class="api-arglists"><code class="api-arglist">(with-sh-env [env &amp; forms])</code></div><div class="api-docstring"><p>Sets the environment for use with sh, see sh for details.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/java/shell.clj#L116" rel="noopener" target="_blank">clojure/java/shell.clj:116</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/clojure.core.reducers.html">
+    <title>clojure.core.reducers: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>clojure.core.reducers</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/clojure/core/reducers.clj#L20" rel="noopener" target="_blank">stdlib/clojure/core/reducers.clj:20</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#-&gt;Cat"><code>-&gt;Cat</code></a></li><li><a href="#CollFold"><code>CollFold</code></a></li><li><a href="#append!"><code>append!</code></a></li><li><a href="#cat"><code>cat</code></a></li><li><a href="#coll-fold"><code>coll-fold</code></a></li><li><a href="#drop"><code>drop</code></a></li><li><a href="#filter"><code>filter</code></a></li><li><a href="#flatten"><code>flatten</code></a></li><li><a href="#fold"><code>fold</code></a></li><li><a href="#foldcat"><code>foldcat</code></a></li><li><a href="#folder"><code>folder</code></a></li><li><a href="#map"><code>map</code></a></li><li><a href="#mapcat"><code>mapcat</code></a></li><li><a href="#monoid"><code>monoid</code></a></li><li><a href="#reduce"><code>reduce</code></a></li><li><a href="#reducer"><code>reducer</code></a></li><li><a href="#remove"><code>remove</code></a></li><li><a href="#take"><code>take</code></a></li><li><a href="#take-while"><code>take-while</code></a></li></ul></section><section class="api-var" id="-&gt;Cat"><h3><code>-&gt;Cat</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L209" rel="noopener" target="_blank">clojure/core/reducers.clj:209</a></section><section class="api-var" id="CollFold"><h3><code>CollFold</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L34" rel="noopener" target="_blank">clojure/core/reducers.clj:34</a></section><section class="api-var" id="append!"><h3><code>append!</code></h3><div class="api-arglists"><code class="api-arglist">(append! [acc x])</code></div><div class="api-docstring"><p>.adds x to acc and returns acc</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L250" rel="noopener" target="_blank">clojure/core/reducers.clj:250</a></section><section class="api-var" id="cat"><h3><code>cat</code></h3><div class="api-arglists"><code class="api-arglist">(cat [])</code><code class="api-arglist">(cat [ctor])</code><code class="api-arglist">(cat [left right])</code></div><div class="api-docstring"><p>A high-performance combining fn that yields the catenation of the   reduced values. The result is reducible, foldable, seqable and   counted, providing the identity collections are reducible, seqable   and counted. The single argument version will build a combining fn   with the supplied identity constructor. Tests for identity   with (zero? (count x)). See also foldcat.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L231" rel="noopener" target="_blank">clojure/core/reducers.clj:231</a></section><section class="api-var" id="coll-fold"><h3><code>coll-fold</code></h3><div class="api-arglists"><code class="api-arglist">(coll-fold [coll n combinef reducef])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L34" rel="noopener" target="_blank">clojure/core/reducers.clj:34</a></section><section class="api-var" id="drop"><h3><code>drop</code></h3><div class="api-arglists"><code class="api-arglist">(drop [n])</code><code class="api-arglist">(drop [n coll])</code></div><div class="api-docstring"><p>Elides the first n values from the reduction of coll.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L173" rel="noopener" target="_blank">clojure/core/reducers.clj:173</a></section><section class="api-var" id="filter"><h3><code>filter</code></h3><div class="api-arglists"><code class="api-arglist">(filter [pred])</code><code class="api-arglist">(filter [pred coll])</code></div><div class="api-docstring"><p>Retains values in the reduction of coll for which (pred val)   returns logical true. Foldable.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L117" rel="noopener" target="_blank">clojure/core/reducers.clj:117</a></section><section class="api-var" id="flatten"><h3><code>flatten</code></h3><div class="api-arglists"><code class="api-arglist">(flatten [])</code><code class="api-arglist">(flatten [coll])</code></div><div class="api-docstring"><p>Takes any nested combination of sequential things (lists, vectors,   etc.) and returns their contents as a single, flat foldable   collection.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L135" rel="noopener" target="_blank">clojure/core/reducers.clj:135</a></section><section class="api-var" id="fold"><h3><code>fold</code></h3><div class="api-arglists"><code class="api-arglist">(fold [reducef coll])</code><code class="api-arglist">(fold [combinef reducef coll])</code><code class="api-arglist">(fold [n combinef reducef coll])</code></div><div class="api-docstring"><p>Reduces a collection using a (potentially parallel) reduce-combine   strategy. The collection is partitioned into groups of approximately   n (default 512), each of which is reduced with reducef (with a seed   value obtained by calling (combinef) with no arguments). The results   of these reductions are then reduced with combinef (default   reducef). combinef must be associative, and, when called with no   arguments, (combinef) must produce its identity element. These   operations may be performed in parallel, but the results will   preserve order.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L37" rel="noopener" target="_blank">clojure/core/reducers.clj:37</a></section><section class="api-var" id="foldcat"><h3><code>foldcat</code></h3><div class="api-arglists"><code class="api-arglist">(foldcat [coll])</code></div><div class="api-docstring"><p>Equivalent to (fold cat append! coll)</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L255" rel="noopener" target="_blank">clojure/core/reducers.clj:255</a></section><section class="api-var" id="folder"><h3><code>folder</code></h3><div class="api-arglists"><code class="api-arglist">(folder [coll xf])</code></div><div class="api-docstring"><p>Given a foldable collection, and a transformation function xf,   returns a foldable collection, where any supplied reducing   fn will be transformed by xf. xf is a function of reducing fn to   reducing fn.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L66" rel="noopener" target="_blank">clojure/core/reducers.clj:66</a></section><section class="api-var" id="map"><h3><code>map</code></h3><div class="api-arglists"><code class="api-arglist">(map [f])</code><code class="api-arglist">(map [f coll])</code></div><div class="api-docstring"><p>Applies f to every value in the reduction of coll. Foldable.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L87" rel="noopener" target="_blank">clojure/core/reducers.clj:87</a></section><section class="api-var" id="mapcat"><h3><code>mapcat</code></h3><div class="api-arglists"><code class="api-arglist">(mapcat [f])</code><code class="api-arglist">(mapcat [f coll])</code></div><div class="api-docstring"><p>Applies f to every value in the reduction of coll, concatenating the result   colls of (f val). Foldable.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L98" rel="noopener" target="_blank">clojure/core/reducers.clj:98</a></section><section class="api-var" id="monoid"><h3><code>monoid</code></h3><div class="api-arglists"><code class="api-arglist">(monoid [op ctor])</code></div><div class="api-docstring"><p>Builds a combining fn out of the supplied operator and identity   constructor. op must be associative and ctor called with no args   must return an identity value for it.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L260" rel="noopener" target="_blank">clojure/core/reducers.clj:260</a></section><section class="api-var" id="reduce"><h3><code>reduce</code></h3><div class="api-arglists"><code class="api-arglist">(reduce [f coll])</code><code class="api-arglist">(reduce [f init coll])</code></div><div class="api-docstring"><p>Like core/reduce except:      When init is not provided, (f) is used.      Maps are reduced with reduce-kv</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L24" rel="noopener" target="_blank">clojure/core/reducers.clj:24</a></section><section class="api-var" id="reducer"><h3><code>reducer</code></h3><div class="api-arglists"><code class="api-arglist">(reducer [coll xf])</code></div><div class="api-docstring"><p>Given a reducible collection, and a transformation function xf,   returns a reducible collection, where any supplied reducing   fn will be transformed by xf. xf is a function of reducing fn to   reducing fn.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L52" rel="noopener" target="_blank">clojure/core/reducers.clj:52</a></section><section class="api-var" id="remove"><h3><code>remove</code></h3><div class="api-arglists"><code class="api-arglist">(remove [pred])</code><code class="api-arglist">(remove [pred coll])</code></div><div class="api-docstring"><p>Removes values in the reduction of coll for which (pred val)   returns logical true. Foldable.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L129" rel="noopener" target="_blank">clojure/core/reducers.clj:129</a></section><section class="api-var" id="take"><h3><code>take</code></h3><div class="api-arglists"><code class="api-arglist">(take [n])</code><code class="api-arglist">(take [n coll])</code></div><div class="api-docstring"><p>Ends the reduction of coll after consuming n values.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L161" rel="noopener" target="_blank">clojure/core/reducers.clj:161</a></section><section class="api-var" id="take-while"><h3><code>take-while</code></h3><div class="api-arglists"><code class="api-arglist">(take-while [pred])</code><code class="api-arglist">(take-while [pred coll])</code></div><div class="api-docstring"><p>Ends the reduction of coll when (pred val) returns logical false.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/reducers.clj#L150" rel="noopener" target="_blank">clojure/core/reducers.clj:150</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

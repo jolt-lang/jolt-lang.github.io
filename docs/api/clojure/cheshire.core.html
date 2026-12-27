@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/cheshire.core.html">
+    <title>cheshire.core: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>cheshire.core</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><div class="api-namespace-doc"><p>cheshire's public API, for scripts written for babashka, which bundles   cheshire. Parsing goes through jolt's built-in clojure.data.json, and   writing is done here, so the text matches what cheshire (Jackson) writes:   keyword keys keep their namespace, a ratio is written as a double, NaN and   the infinities as strings, a java.util.Date with :date-format (UTC), a byte   array as base64, and :pretty in Jackson's default layout.</p><p>  The Jackson-only parts of cheshire are left out: custom encoders   (cheshire.generate), factory options (cheshire.factory) and the binary   Smile and CBOR formats. A value with no JSON form throws, as cheshire does.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/compatibility/cheshire/core.clj#L9" rel="noopener" target="_blank">compatibility/cheshire/core.clj:9</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#create-pretty-printer"><code>create-pretty-printer</code></a></li><li><a href="#decode"><code>decode</code></a></li><li><a href="#decode-stream"><code>decode-stream</code></a></li><li><a href="#default-pretty-print-options"><code>default-pretty-print-options</code></a></li><li><a href="#encode"><code>encode</code></a></li><li><a href="#encode-stream"><code>encode-stream</code></a></li><li><a href="#generate-stream"><code>generate-stream</code></a></li><li><a href="#generate-string"><code>generate-string</code></a></li><li><a href="#parse-stream"><code>parse-stream</code></a></li><li><a href="#parse-stream-strict"><code>parse-stream-strict</code></a></li><li><a href="#parse-string"><code>parse-string</code></a></li><li><a href="#parse-string-strict"><code>parse-string-strict</code></a></li><li><a href="#parsed-seq"><code>parsed-seq</code></a></li></ul></section><section class="api-var" id="create-pretty-printer"><h3><code>create-pretty-printer</code></h3><div class="api-arglists"><code class="api-arglist">(create-pretty-printer [options])</code></div><div class="api-docstring"><p>A pretty printer for generate-string's :pretty, from options merged over   default-pretty-print-options. :indentation is a string or a count of spaces.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L157" rel="noopener" target="_blank">cheshire/core.clj:157</a></section><section class="api-var" id="decode"><h3><code>decode</code></h3><div class="api-arglists"><code class="api-arglist">(decode [string])</code><code class="api-arglist">(decode [string key-fn])</code><code class="api-arglist">(decode [string key-fn array-coerce-fn])</code></div><div class="api-docstring"><p>parse-string.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L332" rel="noopener" target="_blank">cheshire/core.clj:332</a></section><section class="api-var" id="decode-stream"><h3><code>decode-stream</code></h3><div class="api-arglists"><code class="api-arglist">(decode-stream [rdr])</code><code class="api-arglist">(decode-stream [rdr key-fn])</code><code class="api-arglist">(decode-stream [rdr key-fn array-coerce-fn])</code></div><div class="api-docstring"><p>parse-stream.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L337" rel="noopener" target="_blank">cheshire/core.clj:337</a></section><section class="api-var" id="default-pretty-print-options"><h3><code>default-pretty-print-options</code></h3><div class="api-docstring"><p>cheshire's options for :pretty, the layout of Jackson's default pretty   printer.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L146" rel="noopener" target="_blank">cheshire/core.clj:146</a></section><section class="api-var" id="encode"><h3><code>encode</code></h3><div class="api-arglists"><code class="api-arglist">(encode [obj])</code><code class="api-arglist">(encode [obj opts])</code></div><div class="api-docstring"><p>generate-string.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L342" rel="noopener" target="_blank">cheshire/core.clj:342</a></section><section class="api-var" id="encode-stream"><h3><code>encode-stream</code></h3><div class="api-arglists"><code class="api-arglist">(encode-stream [obj writer])</code><code class="api-arglist">(encode-stream [obj writer opts])</code></div><div class="api-docstring"><p>generate-stream.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L347" rel="noopener" target="_blank">cheshire/core.clj:347</a></section><section class="api-var" id="generate-stream"><h3><code>generate-stream</code></h3><div class="api-arglists"><code class="api-arglist">(generate-stream [obj writer])</code><code class="api-arglist">(generate-stream [obj writer opts])</code></div><div class="api-docstring"><p>Writes obj as JSON to a java.io.Writer and returns the writer. opts as for   generate-string.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L309" rel="noopener" target="_blank">cheshire/core.clj:309</a></section><section class="api-var" id="generate-string"><h3><code>generate-string</code></h3><div class="api-arglists"><code class="api-arglist">(generate-string [obj])</code><code class="api-arglist">(generate-string [obj opts])</code></div><div class="api-docstring"><p>obj as a JSON string. opts: :pretty (true, an options map, or   create-pretty-printer's result), :escape-non-ascii, :key-fn (applied to   keyword keys), :date-format (a SimpleDateFormat pattern, written in UTC).</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L318" rel="noopener" target="_blank">cheshire/core.clj:318</a></section><section class="api-var" id="parse-stream"><h3><code>parse-stream</code></h3><div class="api-arglists"><code class="api-arglist">(parse-stream [rdr])</code><code class="api-arglist">(parse-stream [rdr key-fn])</code><code class="api-arglist">(parse-stream [rdr key-fn array-coerce-fn])</code></div><div class="api-docstring"><p>parse-string over a java.io.Reader: the next JSON value read from it, or nil   at its end.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L112" rel="noopener" target="_blank">cheshire/core.clj:112</a></section><section class="api-var" id="parse-stream-strict"><h3><code>parse-stream-strict</code></h3><div class="api-arglists"><code class="api-arglist">(parse-stream-strict [rdr])</code><code class="api-arglist">(parse-stream-strict [rdr key-fn])</code><code class="api-arglist">(parse-stream-strict [rdr key-fn array-coerce-fn])</code></div><div class="api-docstring"><p>parse-stream, with a top-level array as a vector.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L121" rel="noopener" target="_blank">cheshire/core.clj:121</a></section><section class="api-var" id="parse-string"><h3><code>parse-string</code></h3><div class="api-arglists"><code class="api-arglist">(parse-string [string])</code><code class="api-arglist">(parse-string [string key-fn])</code><code class="api-arglist">(parse-string [string key-fn array-coerce-fn])</code></div><div class="api-docstring"><p>Returns the Clojure value of the JSON in string, nil for nil or blank.   key-fn true makes the keys keywords, a fn is applied to each key.   array-coerce-fn, called with an array's field name, returns the collection   its elements go into. A top-level array comes back as a lazy seq.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L95" rel="noopener" target="_blank">cheshire/core.clj:95</a></section><section class="api-var" id="parse-string-strict"><h3><code>parse-string-strict</code></h3><div class="api-arglists"><code class="api-arglist">(parse-string-strict [string])</code><code class="api-arglist">(parse-string-strict [string key-fn])</code><code class="api-arglist">(parse-string-strict [string key-fn array-coerce-fn])</code></div><div class="api-docstring"><p>parse-string, with a top-level array as a vector.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L105" rel="noopener" target="_blank">cheshire/core.clj:105</a></section><section class="api-var" id="parsed-seq"><h3><code>parsed-seq</code></h3><div class="api-arglists"><code class="api-arglist">(parsed-seq [reader])</code><code class="api-arglist">(parsed-seq [reader key-fn])</code><code class="api-arglist">(parsed-seq [reader key-fn array-coerce-fn])</code></div><div class="api-docstring"><p>A lazy seq of the JSON values read one after another from a   java.io.Reader, until its end.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/cheshire/core.clj#L129" rel="noopener" target="_blank">cheshire/core.clj:129</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/jolt.parser.combinators.html">
+    <title>jolt.parser.combinators: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>jolt.parser.combinators</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/jolt/parser/combinators.clj#L6" rel="noopener" target="_blank">stdlib/jolt/parser/combinators.clj:6</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#alpha-num"><code>alpha-num</code></a></li><li><a href="#and-then"><code>and-then</code></a></li><li><a href="#any-of"><code>any-of</code></a></li><li><a href="#between"><code>between</code></a></li><li><a href="#chain-left"><code>chain-left</code></a></li><li><a href="#chain-right"><code>chain-right</code></a></li><li><a href="#choice"><code>choice</code></a></li><li><a href="#digit"><code>digit</code></a></li><li><a href="#letter"><code>letter</code></a></li><li><a href="#many"><code>many</code></a></li><li><a href="#optional"><code>optional</code></a></li><li><a href="#or-else"><code>or-else</code></a></li><li><a href="#plus"><code>plus</code></a></li><li><a href="#sep-by"><code>sep-by</code></a></li><li><a href="#separated-by"><code>separated-by</code></a></li><li><a href="#space"><code>space</code></a></li><li><a href="#spaces"><code>spaces</code></a></li><li><a href="#string"><code>string</code></a></li><li><a href="#symb"><code>symb</code></a></li><li><a href="#token"><code>token</code></a></li></ul></section><section class="api-var" id="alpha-num"><h3><code>alpha-num</code></h3><div class="api-docstring"><p>Match a single letter or digit.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L195" rel="noopener" target="_blank">jolt/parser/combinators.clj:195</a></section><section class="api-var" id="and-then"><h3><code>and-then</code></h3><div class="api-arglists"><code class="api-arglist">(and-then [p1 p2])</code></div><div class="api-docstring"><p>(ab)</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L12" rel="noopener" target="_blank">jolt/parser/combinators.clj:12</a></section><section class="api-var" id="any-of"><h3><code>any-of</code></h3><div class="api-arglists"><code class="api-arglist">(any-of [&amp; ps])</code></div><div class="api-docstring"><p>(a|b|c|...)</p><p>  Parse application any of the given parsers.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L71" rel="noopener" target="_blank">jolt/parser/combinators.clj:71</a></section><section class="api-var" id="between"><h3><code>between</code></h3><div class="api-arglists"><code class="api-arglist">(between [open close p])</code></div><div class="api-docstring"><p>Parse p wrapped by open and close (open's and close's results are   discarded), returning p's result — e.g. (between (symb "(") (symb ")") expr).</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L176" rel="noopener" target="_blank">jolt/parser/combinators.clj:176</a></section><section class="api-var" id="chain-left"><h3><code>chain-left</code></h3><div class="api-arglists"><code class="api-arglist">(chain-left [p op a])</code><code class="api-arglist">(chain-left [p op])</code></div><div class="api-docstring"><p>Parse repeated applications of a parser p, separated by   applications of a parser op whose result value is an   operator that is assumed to associate to the left, and   which is used to combine the results from the p parsers.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L107" rel="noopener" target="_blank">jolt/parser/combinators.clj:107</a></section><section class="api-var" id="chain-right"><h3><code>chain-right</code></h3><div class="api-arglists"><code class="api-arglist">(chain-right [p op a])</code><code class="api-arglist">(chain-right [p op])</code></div><div class="api-docstring"><p>Parse repeated applications of a parser p, separated by   applications of a parser op whose result value is an   operator that is assumed to associate to the right, and   which is used to combine the results from the p parsers.    </p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L131" rel="noopener" target="_blank">jolt/parser/combinators.clj:131</a></section><section class="api-var" id="choice"><h3><code>choice</code></h3><div class="api-arglists"><code class="api-arglist">(choice [p1 p2])</code></div><div class="api-docstring"><p>(a|b)</p><p>  Deterministic choice (+++) operator. Has the same behaviour   as <code>or-else</code>, except that at most one result is returned.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L29" rel="noopener" target="_blank">jolt/parser/combinators.clj:29</a></section><section class="api-var" id="digit"><h3><code>digit</code></h3><div class="api-docstring"><p>Match a single decimal digit (0-9).</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L187" rel="noopener" target="_blank">jolt/parser/combinators.clj:187</a></section><section class="api-var" id="letter"><h3><code>letter</code></h3><div class="api-docstring"><p>Match a single ASCII letter (a-z, A-Z).</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L191" rel="noopener" target="_blank">jolt/parser/combinators.clj:191</a></section><section class="api-var" id="many"><h3><code>many</code></h3><div class="api-arglists"><code class="api-arglist">(many [p])</code></div><div class="api-docstring"><p>(a*)</p><p>  Parse repeated applications of a parser; the many combinator   permits zero or more applications of the parser.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L44" rel="noopener" target="_blank">jolt/parser/combinators.clj:44</a></section><section class="api-var" id="optional"><h3><code>optional</code></h3><div class="api-arglists"><code class="api-arglist">(optional [p])</code><code class="api-arglist">(optional [p default])</code></div><div class="api-docstring"><p>(a?)</p><p>  Parse zero or one applications of a parser. With <code>default</code>, that value is   the result when p does not match (otherwise nil).</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L63" rel="noopener" target="_blank">jolt/parser/combinators.clj:63</a></section><section class="api-var" id="or-else"><h3><code>or-else</code></h3><div class="api-arglists"><code class="api-arglist">(or-else [p1 p2])</code></div><div class="api-docstring"><p>(a|b)</p><p>  Non-deterministic choice (++) operator. Applies both parsers   to the argument string, and appends their list of results.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L20" rel="noopener" target="_blank">jolt/parser/combinators.clj:20</a></section><section class="api-var" id="plus"><h3><code>plus</code></h3><div class="api-arglists"><code class="api-arglist">(plus [p])</code></div><div class="api-docstring"><p>(a+) is equivalent to (aa*)</p><p>  Parse repeated applications of a parser; the plus combinator   permits one or more applications of the parser.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L52" rel="noopener" target="_blank">jolt/parser/combinators.clj:52</a></section><section class="api-var" id="sep-by"><h3><code>sep-by</code></h3><div class="api-arglists"><code class="api-arglist">(sep-by [p sep])</code></div><div class="api-docstring"><p>Parse zero or more applications of p separated by sep (sep's results are   discarded), returning a list of p's results (nil when none match). The   zero-or-more counterpart to <code>separated-by</code>.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L169" rel="noopener" target="_blank">jolt/parser/combinators.clj:169</a></section><section class="api-var" id="separated-by"><h3><code>separated-by</code></h3><div class="api-arglists"><code class="api-arglist">(separated-by [p sep])</code></div><div class="api-docstring"><p>Parse repeated applications of a parser p, separated by   applications of a parser sep whose result values are   thrown away.</p><p>  This parser will process at least one application of p.   For a list of zero or more, use <code>sep-by</code>.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L156" rel="noopener" target="_blank">jolt/parser/combinators.clj:156</a></section><section class="api-var" id="space"><h3><code>space</code></h3><div class="api-docstring"><p>Parse a single space, tab, newline or carriage-return.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L78" rel="noopener" target="_blank">jolt/parser/combinators.clj:78</a></section><section class="api-var" id="spaces"><h3><code>spaces</code></h3><div class="api-docstring"><p>Parse a string of (zero or more) spaces, tabs, and newlines.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L86" rel="noopener" target="_blank">jolt/parser/combinators.clj:86</a></section><section class="api-var" id="string"><h3><code>string</code></h3><div class="api-arglists"><code class="api-arglist">(string [input])</code></div><div class="api-docstring"><p>Parse a specific string.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L90" rel="noopener" target="_blank">jolt/parser/combinators.clj:90</a></section><section class="api-var" id="symb"><h3><code>symb</code></h3><div class="api-docstring"><p>Parse a symbolic token.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L103" rel="noopener" target="_blank">jolt/parser/combinators.clj:103</a></section><section class="api-var" id="token"><h3><code>token</code></h3><div class="api-arglists"><code class="api-arglist">(token [p])</code></div><div class="api-docstring"><p>Parse a token using a parser p, throwing away any trailing space.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/parser/combinators.clj#L95" rel="noopener" target="_blank">jolt/parser/combinators.clj:95</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

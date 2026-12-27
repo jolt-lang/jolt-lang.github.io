@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/jolt.reload.html">
+    <title>jolt.reload: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>jolt.reload</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><div class="api-namespace-doc"><p>Smarter namespace reloading for the REPL: clj-reload, ported to jolt.</p><p>  <code>init</code> names the source dirs to watch; <code>reload</code> unloads every namespace whose   file changed since the last call, plus everything that depends on it, and   loads them back in dependency order. A var can survive a reload — mark its   form ^:jolt.reload/keep, or use defonce — and a namespace can opt out with   ^:jolt.reload/no-reload or ^:jolt.reload/no-unload on its name. The   upstream :clj-reload/... spellings of those three keys work too.</p><pre><code>  &#40;require '&#91;jolt.reload :as reload&#93;&#41;
+  &#40;reload/init {:dirs &#91;&quot;src&quot; &quot;dev&quot; &quot;test&quot;&#93;}&#41;
+  &#40;reload/reload&#41;</code></pre><p>  Loading this namespace initializes it over every source dir on the class   path, unless JOLT<i>RELOAD</i>AUTO_INIT=false (or the system property   jolt.reload.auto-init is "false"). See https://github.com/tonsky/clj-reload   for the full guide; every option there is the same here.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/jolt/reload.clj#L23" rel="noopener" target="_blank">stdlib/jolt/reload.clj:23</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#carry-keeps"><code>carry-keeps</code></a></li><li><a href="#classpath-dirs"><code>classpath-dirs</code></a></li><li><a href="#find-namespaces"><code>find-namespaces</code></a></li><li><a href="#init"><code>init</code></a></li><li><a href="#keep-methods"><code>keep-methods</code></a></li><li><a href="#lock"><code>lock</code></a></li><li><a href="#reload"><code>reload</code></a></li><li><a href="#unload"><code>unload</code></a></li><li><a href="#with-lock"><code>with-lock</code></a><span class="api-marker">macro</span></li></ul></section><section class="api-var" id="carry-keeps"><h3><code>carry-keeps</code></h3><div class="api-arglists"><code class="api-arglist">(carry-keeps [from to])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reload.clj#L270" rel="noopener" target="_blank">jolt/reload.clj:270</a></section><section class="api-var" id="classpath-dirs"><h3><code>classpath-dirs</code></h3><div class="api-arglists"><code class="api-arglist">(classpath-dirs [])</code></div><div class="api-docstring"><p>Returns dirs that are currently on classpath</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reload.clj#L209" rel="noopener" target="_blank">jolt/reload.clj:209</a></section><section class="api-var" id="find-namespaces"><h3><code>find-namespaces</code></h3><div class="api-arglists"><code class="api-arglist">(find-namespaces [])</code><code class="api-arglist">(find-namespaces [regex])</code></div><div class="api-docstring"><p>Returns namespaces matching regex, or all of them</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reload.clj#L200" rel="noopener" target="_blank">jolt/reload.clj:200</a></section><section class="api-var" id="init"><h3><code>init</code></h3><div class="api-arglists"><code class="api-arglist">(init [opts])</code></div><div class="api-docstring"><p>Options:    </p><p>   :dirs        :: [<string> ...]  - where to look for files    :files       :: #"<regex>"    - which files to scan, defaults to #".*&#92;.(clj|cljc|jolt)"    :no-reload   :: #{<symbol> ...} - list of namespaces to skip reload entirely    :no-unload   :: #{<symbol> ...} - list of namespaces to skip unload only.                                      These will be loaded “on top” of previous state.                                      jolt: a fn of the namespace symbol works too,                                      so (constantly true) loads every one on top    :unload-hook :: <symbol>        - if function with this name exists in a namespace,                                      it will be called before unloading. Default: 'before-ns-unload    :reload-hook :: <symbol>        - if function with this name exists in a namespace,                                      it will be called after reloading. Default: 'after-ns-reload    :output      :: <keyword>       - verbosity of log output. Options:                                      :verbose - print Unloading/Reloading for each namespace                                      :quieter - only print 'Reloaded N namespaces'                                      :quiet - no output at all                                      Default: :quieter</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reload.clj#L214" rel="noopener" target="_blank">jolt/reload.clj:214</a></section><section class="api-var" id="keep-methods"><h3><code>keep-methods</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reload.clj#L489" rel="noopener" target="_blank">jolt/reload.clj:489</a></section><section class="api-var" id="lock"><h3><code>lock</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reload.clj#L102" rel="noopener" target="_blank">jolt/reload.clj:102</a></section><section class="api-var" id="reload"><h3><code>reload</code></h3><div class="api-arglists"><code class="api-arglist">(reload [])</code><code class="api-arglist">(reload [opts])</code></div><div class="api-docstring"><p>Options:    </p><pre><code> :throw  :: true | false  - throw or return exception, default true
+ :log-fn :: &#40;fn &#91;&amp; args&#93;&#41; - fn to display unload/reload status
+ :only   :: :changed      - default. Only reloads changed already loaded files
+          | :loaded       - Reload all loaded files
+          | &lt;Pattern&gt;     - Reload all nses matching this pattern
+          | :all          - Reload everything it can find in dirs   </code></pre><p>   Returns map of what was reloaded    </p><pre><code> {:unloaded &#91;&lt;symbol&gt; ...&#93;
+  :loaded   &#91;&lt;symbol&gt; ...&#93;}   </code></pre><p>   If anything fails, throws. If :throw false, return value will also have keys    </p><pre><code> {:failed    &lt;symbol&gt;
+  :exception &lt;Throwable&gt;}   </code></pre><p>   Can be called multiple times. If reload fails, fix the error and call <code>reload</code> again</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reload.clj#L408" rel="noopener" target="_blank">jolt/reload.clj:408</a></section><section class="api-var" id="unload"><h3><code>unload</code></h3><div class="api-arglists"><code class="api-arglist">(unload [])</code><code class="api-arglist">(unload [opts])</code></div><div class="api-docstring"><p>Same as <code>reload</code>, but does not loads namespaces back</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reload.clj#L378" rel="noopener" target="_blank">jolt/reload.clj:378</a></section><section class="api-var" id="with-lock"><h3><code>with-lock</code><span class="api-marker">macro</span></h3><div class="api-arglists"><code class="api-arglist">(with-lock [&amp; body])</code></div><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/jolt/reload.clj#L105" rel="noopener" target="_blank">jolt/reload.clj:105</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>

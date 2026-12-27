@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="keywords" content="jolt, jolt-lang, clojure, chez scheme, compiler">
+    <meta name="description" content="Jolt is a Clojure implementation on Scheme: Chez natively, Gambit for JavaScript. Self-hosted compiler, Clojure-compatible standard library, no JVM.">
+    <link rel="canonical" href="https://jolt-lang.net/api/clojure/clojure.core.async.flow.spi.html">
+    <title>clojure.core.async.flow.spi: Jolt API</title>
+    <link rel="icon" type="image/svg+xml" href="/img/jolt.svg">
+    <link href="/css/highlight.css" rel="stylesheet" type="text/css" />
+    <link href="/css/screen.css" rel="stylesheet" type="text/css" />
+
+  </head>
+  <body class="docs api">
+    <nav class="site-nav">
+      <div class="inner">
+        <a href="/" class="brand" aria-label="Jolt home">
+          <img src="/img/jolt-mark.svg" alt="" class="brand-logo" width="31" height="32">
+          <span class="brand-name">jolt</span>
+        </a>
+        <ul class="links">
+          <li ><a href="/">Home</a></li>
+          <li ><a href="/docs/getting-started.html">Docs</a></li>
+          <li class="selected"><a href="/api/">API</a></li>
+          <li ><a href="/docs/get-involved.html">Get involved</a></li>
+          <li><a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+        <div class="nav-search" id="nav-search">
+          <button type="button" class="search-toggle" id="search-toggle" aria-label="Open search" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+          <div class="search-popover">
+            <div class="search-field">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="search-input" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-label="Search documentation">
+              <kbd class="search-kbd">/</kbd>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></div>
+          </div>
+        </div>
+        <a class="nav-cta" href="/docs/getting-started.html">Get started <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+
+
+
+
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+
+        <li >
+          <a href="/api/">API overview</a>
+        </li>
+
+        <li class="selected">
+          <a href="/api/clojure/">Clojure namespaces</a>
+        </li>
+
+        <li >
+          <a href="/api/java/">Java packages</a>
+        </li>
+
+        <li >
+          <a href="/api/java/coverage.html">Java coverage</a>
+        </li>
+
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>clojure.core.async.flow.spi</h1>
+    <p class="api-release">
+      Jolt <strong>v0.8.37-13-gb8995bc8f-dirty</strong>
+      <span>Revision <code>b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd</code></span>
+    </p>
+    <div id="content">
+      <div class="api-namespace"><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/stdlib/clojure/core/async/flow/spi.clj#L9" rel="noopener" target="_blank">stdlib/clojure/core/async/flow/spi.clj:9</a><section class="api-var-summary"><h2>Public vars</h2><ul class="api-var-list"><li><a href="#ProcLauncher"><code>ProcLauncher</code></a></li><li><a href="#Resolver"><code>Resolver</code></a></li><li><a href="#describe"><code>describe</code></a></li><li><a href="#get-exec"><code>get-exec</code></a></li><li><a href="#get-write-chan"><code>get-write-chan</code></a></li><li><a href="#start"><code>start</code></a></li></ul></section><section class="api-var" id="ProcLauncher"><h3><code>ProcLauncher</code></h3><div class="api-docstring"><p>Note - defining a ProcLauncher is an advanced feature and should not   be needed for ordinary use of the library. This protocol is for   creating new types of Processes that are not possible to create   with ::flow/process.   </p><p>  A ProcLauncher is a constructor for a process, a thread of activity.   It has two functions - to describe the parameters and input/output   requirements of the process and to start it. The launcher should   acquire no resources, nor retain any connection to the started   process. A launcher may be called upon to start a process more than   once, and should start a new process each time start is called.   </p><p>  The process launched process must obey the following:</p><p>  It must have 2 logical statuses, :paused and :running. In   the :paused status operation is suspended and no output is   produced.</p><p>  When the process starts it must be :paused</p><p>  Whenever it is reading or writing to any channel a process must use   alts!! and include a read of the ::flow/control channel, giving it   priority.</p><p>  Command messages sent over the ::flow/control channel have the keys:   ::flow/to - either ::flow/all or a process id   ::flow/command - ::flow/stop|pause|resume|ping or process-specific   </p><p>  It must act upon any, and only, control messages whose ::flow/to key is its pid or ::flow/all   It must act upon the following values of ::flow/command:</p><p>  ::flow/stop - all resources should be cleaned up and any thread(s)      should exit ordinarily - there will be no more subsequent use      of the process.   ::flow/pause - enter the :paused status   ::flow/resume - enter the :running status and resume processing   ::flow/ping - emit a ping message (format TBD) to      the ::flow/report channel containing at least its pid and status</p><p>  A process can define and respond to other commands in its own namespace.</p><p>  A process should not transmit channel objects (use [pid io-id] data   coordinates instead) A process should not close channels</p><p>  Finally, if a process encounters an error it must report it on the   ::flow/error channel (format TBD) and attempt to continue, though it   may subsequently get a ::flow/stop command it must respect</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/spi.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/spi.clj:11</a></section><section class="api-var" id="Resolver"><h3><code>Resolver</code></h3><div class="api-docstring">No docstring provided</div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/spi.clj#L88" rel="noopener" target="_blank">clojure/core/async/flow/spi.clj:88</a></section><section class="api-var" id="describe"><h3><code>describe</code></h3><div class="api-arglists"><code class="api-arglist">(describe [p])</code></div><div class="api-docstring"><p>returns a map with keys - :params, :ins and :outs,   each of which in turn is a map of keyword to docstring</p><p>  :params describes the initial arguments to setup the state for the process   :ins enumerates the input[s], for which the graph will create channels   :outs enumerates the output[s], for which the graph may create channels.</p><p>  describe may be called by users to understand how to use the   proc. It will also be called by the impl in order to discover what   channels are needed.</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/spi.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/spi.clj:11</a></section><section class="api-var" id="get-exec"><h3><code>get-exec</code></h3><div class="api-arglists"><code class="api-arglist">(get-exec [_ context])</code></div><div class="api-docstring"><p>returns the Executor for the given context, one      of :mixed, :io, :compute</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/spi.clj#L88" rel="noopener" target="_blank">clojure/core/async/flow/spi.clj:88</a></section><section class="api-var" id="get-write-chan"><h3><code>get-write-chan</code></h3><div class="api-arglists"><code class="api-arglist">(get-write-chan [_ coord])</code></div><div class="api-docstring"><p>Given a tuple of [pid cid], returns a core.async chan to     write to or nil (in which case the output should be dropped,     e.g. nothing is connected).</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/spi.clj#L88" rel="noopener" target="_blank">clojure/core/async/flow/spi.clj:88</a></section><section class="api-var" id="start"><h3><code>start</code></h3><div class="api-arglists"><code class="api-arglist">(start [p {:keys [pid args ins outs resolver]}])</code></div><div class="api-docstring"><p>return ignored, called for the   effect of starting the process (typically, starting its thread)</p><p>  where:</p><p>  :pid - the id of the process in the graph, so that e.g. it can refer to itself in control, reporting etc   :args - a map of param->val,  as supplied in the graph def   :ins - a map of in-id->readable-channel, plus the ::flow/control channel   :outs - a map of out-id->writeable-channel, plus the ::flow/error and ::flow/report channels           N.B. outputs may be nil if not connected   :resolver - an impl of spi/Resolver, which can be used to find               channels given their logical [pid cid] coordinates, as well as to               obtain Executors corresponding to the               logical :mixed/:io/:compute contexts</p></div><a class="api-source" href="https://github.com/jolt-lang/jolt/blob/b8995bc8f1eeb1a3f72d2048f4ac95c3d5a3b3dd/clojure/core/async/flow/spi.clj#L11" rel="noopener" target="_blank">clojure/core/async/flow/spi.clj:11</a></section></div>
+    </div>
+  </main>
+</div>
+
+
+    <footer>
+      <p>
+        Jolt is <a href="https://github.com/jolt-lang/jolt" target="_blank" rel="noopener">open source</a>
+        under the <a href="https://opensource.org/licenses/EPL-1.0" target="_blank" rel="noopener">Eclipse Public License 1.0</a>,
+        and runs on <a href="https://cisco.github.io/ChezScheme/" target="_blank" rel="noopener">Chez Scheme</a>.
+      </p>
+    </footer>
+
+    <script src="/js/highlight.pack.js" type="application/javascript"></script>
+    <script src="/js/site.js" type="application/javascript"></script>
+    <script src="/js/lunr.min.js" type="application/javascript"></script>
+    <script src="/js/search.js" type="application/javascript"></script>
+
+<script src="/js/docs.js" type="application/javascript"></script>
+
+  </body>
+</html>
