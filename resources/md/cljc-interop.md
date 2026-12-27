@@ -55,7 +55,7 @@ Two Jolt-specific details worth knowing:
 - Unlike the JVM reader, Jolt resolves `#?()` in **every** file type, not just `.cljc`. A `#?(:cljs …)`
   form with no `:clj`/`:jolt` branch simply reads as nothing, in a `.clj` or `.jolt` file as much as
   a `.cljc` one. (The reader spec allows this only when an implementation documents it; Jolt does; see
-  [reader spec S18](/docs/spec/02-reader.html#s18_reader_conditionals).)
+  [reader spec S18](/docs/spec/02-reader.html#s18%3A_reader_conditionals).)
 
 Clause order is the whole mechanism: a `:jolt` clause written before the `:clj` one overrides the
 JVM branch without affecting any other dialect.

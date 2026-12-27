@@ -1,5 +1,5 @@
 A native region is a block of numeric code that runs as C: `jolt build` compiles it and links it
-into the binary, and in the REPL and under `jolt run` a JIT compiles the same C in process. It is for the hot loop that the [numeric optimizations](/docs/numeric-performance) can't make fast
+into the binary, and in the REPL and under `jolt run` a JIT compiles the same C in process. It is for the hot loop that the [numeric optimizations](/docs/numeric-performance.html) can't make fast
 enough: a kernel over arrays of doubles, a simulation step, an inner loop of a codec. The region is
 checked when it is compiled, the arrays it creates are freed deterministically, and nothing it
 allocates can leak out of it, so the C it becomes is memory safe.
@@ -46,7 +46,7 @@ The body is a subset of Clojure:
 - `aget`, `aset`, `alength`, and `double-array`, `long-array`, `aclone`, which create arrays the region **owns**
 - `Math/sqrt`, `sin`, `cos`, `tan`, `exp`, `log`, `floor`, `ceil`, `pow`, `atan2`
 - your own macros, which expand inside the region, [helpers](#helpers), and
-  [C functions you declare](#calling-c)
+  [C functions you declare](#calling_c)
 
 A region returns a long, double, boolean, `nil`, or an array it owns, which arrives as a fresh
 `double-array` or `long-array`.
@@ -217,7 +217,7 @@ each machine runs the one it can:
 ```
 
 MIR's C compiler has no SIMD intrinsics, so the SIMD body calls C that has them, through
-[`defextern`](#calling-c). `(jolt.native/cpu-features)` answers the features the JIT targets in this
+[`defextern`](#calling_c). `(jolt.native/cpu-features)` answers the features the JIT targets in this
 process, as keywords (`#{:avx2 :fma ...}`), and is empty without a JIT. `JOLT_MIR_CPU=baseline` makes
 the JIT target the baseline, to reproduce a build's choice in the REPL.
 

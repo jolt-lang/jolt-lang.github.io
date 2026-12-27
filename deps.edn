@@ -1,0 +1,51 @@
+{:jolt/min-version "0.8.37"
+
+ :paths ["src" "resources"]
+
+ :deps {;; Markdown to HTML
+        jlt-commons/jotdown
+        {:git/url "https://github.com/jlt-commons/jotdown"
+         :git/sha "d5f374f442284a89237bb3a3cd83efae1eb25b49"}
+
+        ;; HTML parsing for the TOC and the search index (crouton's API)
+        jlt-commons/buzz-parse
+        {:git/url "https://github.com/jlt-commons/buzz-parse"
+         :git/sha "5792d0be548772ad4d742032945685af91387b9b"}
+
+        ;; Templates
+        selmer/selmer
+        {:git/url "https://github.com/yogthos/Selmer"
+         :git/tag "v1.13.5"
+         :git/sha "932c7bddc818ed0514bb8f24376e9b892a5a1554"}
+
+        ;; Selmer's date filters reference java.time.format.FormatStyle at load,
+        ;; and clojure.data.json needs java.time too. Requiring jolt.time
+        ;; installs the shims before either library loads.
+        io.github.jolt-lang/time
+        {:git/url "https://github.com/jolt-lang/time.git"
+         :git/tag "v0.0.25"
+         :git/sha "126d9b9dcc2fad104f83d11a445585b28c58be0d"}
+
+        ;; TOC rendering
+        hiccup/hiccup {:mvn/version "1.0.5"}
+
+        ;; search-documents.json
+        org.clojure/data.json {:mvn/version "2.5.1"}
+
+        ;; preview server; pure Jolt, no native libraries
+        io.github.jlt-commons/plumeria
+        {:git/url "https://github.com/jlt-commons/plumeria"
+         :git/sha "631c91cfdcbd8f57fbf136c0c5cd93df3fcfcb60"}}
+
+ :aliases
+ {:test {:extra-paths ["test"]
+         :main-opts ["-m" "site.test-runner"]}}
+
+ :tasks
+ {build {:doc "generate the site into docs/ (jolt run build)"
+         :requires ([site.core :as site])
+         :task (site/-main "build")}
+  serve {:doc "build and serve locally (jolt run serve [port])"
+         :requires ([site.core :as site])
+         :task (apply site/-main *command-line-args*)}
+  test "jolt -M:test"}}

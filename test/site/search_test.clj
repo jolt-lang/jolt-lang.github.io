@@ -1,5 +1,6 @@
 (ns site.search-test
-  (:require [clojure.data.json :as json]
+  (:require [jolt.time]
+            [clojure.data.json :as json]
             [clojure.set :as set]
             [clojure.test :refer [deftest is testing]]
             [site.search :as search]))
