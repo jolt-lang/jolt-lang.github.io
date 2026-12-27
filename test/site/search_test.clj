@@ -116,7 +116,8 @@
     (is (some #(= "/api/java/java.util/ArrayList.html#type-hierarchy" %) class-hrefs))
     (is (some #(= "/api/java/java.util/ArrayList.html#jolt-extensions" %) class-hrefs))
     (is (some #(= "/api/java/java.util/ArrayList.html#method-remove" %) class-hrefs))
-    (is (some #(= "/api/java/java.util/ArrayList.html#extension-add-" %) class-hrefs))
+    (is (some #(re-find #"/api/java/java.util/ArrayList.html#extension-add--[0-9a-f]{12}$" %)
+              class-hrefs))
     (is (= (count namespace-hrefs) (count (distinct namespace-hrefs))))
     (is (= (count class-hrefs) (count (distinct class-hrefs))))))
 
@@ -132,6 +133,46 @@
             :let [[_ id] (re-find #"#(.+)$" href)]
             :when id]
       (is (str/includes? html (str "id=\"" id "\""))))))
+
+(deftest markdown-heading-ids-distinguish-normalized-var-names
+  (let [vars (mapv (fn [name]
+                     {:name name
+                      :arglists []
+                      :doc "## Usage\n\nUse this var."
+                      :macro false
+                      :dynamic false})
+                   ["foo?" "foo!"])
+        namespace-entry (assoc (first (:namespaces api-manifest)) :doc nil :vars vars)
+        render-page #(hiccup/html (render/namespace-content namespace-entry))
+        html (render-page)
+        heading-ids (mapv second (re-seq #"id=\"(foo-[^\"]*-heading-1)\"" html))
+        hrefs (mapv :href (search/page-sections "example.core" "/api/clojure/example.core.html" html))]
+    (is (= 2 (count heading-ids)))
+    (is (= 2 (count (distinct heading-ids))))
+    (is (every? #(re-matches #"foo--doc-[0-9a-f]{12}-heading-1" %) heading-ids))
+    (is (= heading-ids
+           (mapv second (re-seq #"id=\"(foo-[^\"]*-heading-1)\"" (render-page)))))
+    (is (= (count hrefs) (count (distinct hrefs))))))
+
+(deftest extension-group-ids-distinguish-normalized-member-names
+  (let [array-list (second (:classes api-manifest))
+        extension (first (:extensions array-list))
+        entry (assoc array-list :extensions
+                     [(assoc extension :name "add!")
+                      (assoc extension :name "add?")])
+        coverage (filter #(= "java.util.ArrayList" (:class %)) (:coverage api-manifest))
+        render-page #(hiccup/html (render/class-content entry coverage))
+        html (render-page)
+        group-ids (mapv second (re-seq #"<section class=\"api-method-group\" id=\"(extension-add-[^\"]*)\"" html))
+        hrefs (mapv :href (search/page-sections "java.util.ArrayList"
+                                                "/api/java/java.util/ArrayList.html" html))]
+    (is (= 2 (count group-ids)))
+    (is (= 2 (count (distinct group-ids))))
+    (is (every? #(re-matches #"extension-add--[0-9a-f]{12}" %) group-ids))
+    (is (= group-ids
+           (mapv second (re-seq #"<section class=\"api-method-group\" id=\"(extension-add-[^\"]*)\""
+                                (render-page)))))
+    (is (= (count hrefs) (count (distinct hrefs))))))
 
 (deftest build-documents-merges-and-sorts-api-records
   (let [docs {:topics []

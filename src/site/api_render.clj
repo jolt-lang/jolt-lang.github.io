@@ -14,8 +14,16 @@
     [:a.api-source {:href url :target "_blank" :rel "noopener"}
      (h (str (:file source) ":" (:line source)))]))
 
+(defn- short-hash [value]
+  (let [digest (.digest (MessageDigest/getInstance "SHA-256")
+                        (.getBytes (pr-str value) "UTF-8"))]
+    (apply str (map #(format "%02x" %) (take 6 digest)))))
+
 (defn- anchor-slug [value]
-  (str/replace value #"[^A-Za-z0-9_-]+" "-"))
+  (let [slug (str/replace value #"[^A-Za-z0-9_-]+" "-")]
+    (if (= value slug)
+      slug
+      (str slug "-" (short-hash value)))))
 
 (defn- markdown-doc [prefix doc]
   (let [heading-index (atom 0)
@@ -107,11 +115,6 @@
                   member-name)
                 "(" (str/join "," params) ")")
            (if (= :constructor kind) "constructor.detail" "method.detail")))))
-
-(defn- short-hash [value]
-  (let [digest (.digest (MessageDigest/getInstance "SHA-256")
-                        (.getBytes (pr-str value) "UTF-8"))]
-    (apply str (map #(format "%02x" %) (take 6 digest)))))
 
 (defn- member-name [class-entry kind member]
   (if (or (= :constructor kind) (= :constructor (:kind member)))
