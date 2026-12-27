@@ -1,12 +1,15 @@
 (ns site.api-render-test
-  (:require [clojure.edn :as edn]
+  (:require [clojure.data.json :as json]
+            [clojure.edn :as edn]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [hiccup.core :as hiccup]
+            [me.raynes.fs :as fs]
             [selmer.parser :as parser]
             [site.api :as api]
             [site.api-render :as render]
-            [site.core :as core]))
+            [site.core :as core]
+            [site.llms :as llms]))
 
 (parser/set-resource-path! (clojure.java.io/resource "templates"))
 
@@ -285,3 +288,56 @@
                    (catch Exception _ "")))]
     (is (= "API manifest valid: 1 namespaces, 2 classes\n" output))
     (is (zero? @generate-calls))))
+
+(defn temporary-output-directory []
+  (.getAbsolutePath
+    (.toFile
+      (java.nio.file.Files/createTempDirectory
+        "site-api-generate"
+        (make-array java.nio.file.attribute.FileAttribute 0)))))
+
+(deftest generate-writes-integrated-api-outputs-to-the-configured-directory
+  (let [output-directory (temporary-output-directory)
+        load-manifest api/load-manifest]
+    (try
+      (with-redefs [core/output-dir output-directory
+                    api/load-manifest (fn [_] (load-manifest "test/fixtures/jolt-api.edn"))
+                    llms/versions-document (constantly nil)]
+        (core/generate!))
+      (let [raw-manifest (slurp (str output-directory "/api/jolt-api.edn"))
+            search-documents (json/read-str
+                               (slurp (str output-directory "/search-documents.json"))
+                               :key-fn keyword)
+            api-documents (filter #(str/starts-with? (:href %) "/api/") search-documents)
+            full-document (slurp (str output-directory "/llms-full.txt"))]
+        (is (= manifest (edn/read-string raw-manifest)))
+        (is (some #(= "/api/clojure/clojure.string.html#join" (:href %)) api-documents))
+        (is (some #(= "/api/java/java.util/ArrayList.html#instance-methods" (:href %))
+                  api-documents))
+        (is (seq api-documents))
+        (is (every? #(= "v0.0.0-test" (:release %)) api-documents))
+        (is (every? #(= revision (:revision %)) api-documents))
+        (is (str/includes? full-document
+                           "Source: https://jolt-lang.net/api/clojure/clojure.string.html"))
+        (is (str/includes? full-document
+                           "Source: https://jolt-lang.net/api/java/java.util/ArrayList.html"))
+        (is (str/includes? full-document "Jolt release: v0.0.0-test"))
+        (is (str/includes? full-document (str "Source revision: `" revision "`"))))
+      (finally
+        (fs/delete-dir output-directory)))))
+
+(deftest malformed-manifest-preserves-existing-output-directory
+  (let [output-directory (temporary-output-directory)
+        sentinel (str output-directory "/sentinel.txt")
+        load-manifest api/load-manifest
+        malformed (assoc manifest :schema 999)]
+    (try
+      (spit sentinel "pre-existing output")
+      (with-redefs [core/output-dir output-directory
+                    api/load-manifest (fn [_] (load-manifest malformed))]
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"schema"
+                              (core/generate!))))
+      (is (= "pre-existing output" (slurp sentinel)))
+      (is (= ["sentinel.txt"] (sort (.list (java.io.File. output-directory)))))
+      (finally
+        (fs/delete-dir output-directory)))))

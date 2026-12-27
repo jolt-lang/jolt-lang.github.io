@@ -69,7 +69,10 @@
           (search/build-documents
             docs
             (mapcat (fn [[url _ {:keys [title content]}]]
-                      (search/page-sections title url content))
+                      (map #(assoc %
+                                   :release (get-in manifest [:jolt :version])
+                                   :revision (get-in manifest [:jolt :revision]))
+                           (search/page-sections title url content)))
                     api-pages)))
     (spit (str output-dir "/llms-full.txt")
           (llms/full-document (util/load-doc-pages)
