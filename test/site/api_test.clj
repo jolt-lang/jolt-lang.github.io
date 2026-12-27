@@ -90,6 +90,14 @@
                           (assoc-in manifest [:coverage 0 :name]
                                     "remove(reflect)")))))
 
+(deftest rejects-nameless-constructor-kind-methods
+  (let [invalid (update-in manifest [:classes 1 :methods 0]
+                           #(-> % (assoc :kind :constructor) (dissoc :name)))]
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Member name"
+                          (api/validate-manifest! invalid)))
+    (is (= [:classes 1 :methods 0 :name]
+           (:path (ex-data (validation-error invalid)))))))
+
 (deftest allows-nameless-constructor-extensions
   (let [constructor {:kind :constructor
                      :arities [1]
@@ -100,6 +108,17 @@
         validated (api/validate-manifest!
                     (assoc-in manifest [:classes 1 :extensions] [constructor]))]
     (is (= constructor (get-in validated [:classes 1 :extensions 0])))))
+
+(deftest rejects-invalid-coverage-identity-shapes
+  (doseq [[path value message expected-path]
+          [[[:coverage 0 :kind] :property #"kind" [:coverage 0 :kind]]
+           [[:coverage 0 :static?] "false" #"static" [:coverage 0 :static?]]
+           [[:coverage 0 :params 0] {} #"parameter" [:coverage 0 :params 0]]]]
+    (let [error (validation-error (assoc-in manifest path value))]
+      (is (instance? clojure.lang.ExceptionInfo error))
+      (is (re-find message (or (some-> error .getMessage) "")))
+      (is (= expected-path (:path (ex-data error))))
+      (is (contains? (ex-data error) :line)))))
 
 (deftest rejects-candidates-and-exclusions-without-reasons
   (doseq [[index review] [[2 :candidate] [3 :excluded]]]
@@ -131,6 +150,40 @@
     (is error)
     (is (= [] (:path (ex-data error))))
     (is (integer? (:line (ex-data error))))))
+
+(deftest rejects-empty-and-trailing-edn-with-location-data
+  (doseq [[input message] [["" #"empty"]
+                           [(str (slurp fixture-path) "\n{}") #"trailing"]]]
+    (let [error (try
+                  (api/load-manifest (StringReader. input))
+                  nil
+                  (catch clojure.lang.ExceptionInfo error
+                    error))]
+      (is (instance? clojure.lang.ExceptionInfo error))
+      (is (re-find message (or (some-> error .getMessage) "")))
+      (is (= [] (:path (ex-data error))))
+      (is (integer? (:line (ex-data error)))))))
+
+(deftest indexes-reordered-input-deterministically
+  (let [with-namespace (update manifest :namespaces
+                               conj (assoc (get-in manifest [:namespaces 0])
+                                           :name "zeta.strings"))
+        reordered (-> with-namespace
+                      (update :namespaces #(vec (reverse %)))
+                      (update :classes #(vec (reverse %)))
+                      (update :coverage #(vec (reverse %))))
+        index (api/index-manifest reordered)]
+    (is (= (api/index-manifest with-namespace) index))
+    (is (= ["clojure.string" "zeta.strings"]
+           (keys (:namespaces-by-name index))))
+    (is (= ["java.lang.String" "java.util.ArrayList"]
+           (keys (:classes-by-name index))))
+    (is (= [["clone" []]
+            ["remove" ["int"]]
+            ["remove" ["java.lang.Object"]]
+            ["removeIf" ["java.util.function.Predicate"]]]
+           (map (juxt :name :params)
+                (get-in index [:coverage-by-class "java.util.ArrayList"]))))))
 
 (deftest indexes-manifests-without-changing-them
   (let [before manifest
