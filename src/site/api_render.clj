@@ -207,10 +207,10 @@
 (defn class-content [{:keys [support supers] :as class-entry} coverage]
   (let [callable? (= :callable support)
         sections (when callable?
-                   [[:constructor "Constructors" (:constructors class-entry)]
-                    [:fields "Fields" (:fields class-entry)]
-                    [:method "Static methods" (filter :static? (:methods class-entry))]
-                    [:method "Instance methods" (remove :static? (:methods class-entry))]])]
+                   [[:constructor "Constructors" "constructors" (:constructors class-entry)]
+                    [:fields "Fields" "fields" (:fields class-entry)]
+                    [:method "Static methods" "static-methods" (filter :static? (:methods class-entry))]
+                    [:method "Instance methods" "instance-methods" (remove :static? (:methods class-entry))]])]
     [:div.api-class
      [:p.api-class-support
       [:span.api-marker (if callable? "callable" "type model only")]
@@ -226,9 +226,9 @@
         [:h2 "Type hierarchy"]
         [:ul (for [super supers] [:li [:code (h super)]])]])
      (when callable?
-       (for [[kind title members] sections]
+       (for [[kind title anchor members] sections]
          [:section.api-member-section
-          [:h2 title]
+          [:h2 {:id anchor} title]
           (if (= :fields kind)
             (fields-content members)
             (callable-group-content class-entry kind coverage members))]))
@@ -364,3 +364,134 @@
                                (get coverage-by-class (:name class-entry) []))))
         [(page manifest "/api/java/coverage.html" "Java API Coverage" "coverage"
                (coverage-content manifest))]))))
+
+(defn- llms-page [manifest url title content]
+  {:url url
+   :title title
+   :content (str "Jolt release: " (get-in manifest [:jolt :version]) "\n\n"
+                 "Source revision: `" (get-in manifest [:jolt :revision]) "`\n\n"
+                 (str/trim content)
+                 "\n")})
+
+(defn- namespace-llms-content [{:keys [doc vars]}]
+  (str (when-not (str/blank? doc) (str doc "\n\n"))
+       "## Public vars\n\n"
+       (str/join
+         "\n\n"
+         (for [{:keys [name arglists doc]} (sort-by :name vars)]
+           (str "### `" name "`\n\n"
+                (when (seq arglists)
+                  (str (str/join "\n"
+                                 (for [arglist arglists]
+                                   (str "`" (var-signature name arglist) "`")))
+                       "\n\n"))
+                (if (str/blank? doc) "No docstring provided" doc))))))
+
+(defn- variant-llms-content [{:keys [name params return support arity]}]
+  (let [exact? (= :signature support)]
+    (str "#### `" (if exact?
+                    (exact-signature name params)
+                    (str name "/" arity)) "`\n\n"
+         "Support: " (get support-labels support (clojure.core/name support)) "\n\n"
+         (if exact?
+           (str "Return type: `" (or return "void") "`")
+           (str "Supported arity: " arity)))))
+
+(defn- callable-llms-content [class-entry kind coverage members]
+  (let [variants (anchor-variants
+                   (mapcat #(member-variants class-entry kind % coverage) members))]
+    (if (seq variants)
+      (str/join
+        "\n\n"
+        (for [[member-name member-variants] (sort-by key (group-by :name variants))]
+          (str "### `" member-name "`\n\n"
+               (str/join "\n\n" (map variant-llms-content member-variants)))))
+      "None recorded.")))
+
+(defn- fields-llms-content [fields]
+  (if (seq fields)
+    (str/join "\n"
+              (for [field (sort-by (juxt :name :static?) fields)]
+                (str "- `" (:name field) "`")))
+    "None recorded."))
+
+(defn- class-llms-content [class-entry coverage]
+  (let [callable? (= :callable (:support class-entry))
+        sections [[:constructor "Constructors" (:constructors class-entry)]
+                  [:fields "Fields" (:fields class-entry)]
+                  [:method "Static methods" (filter :static? (:methods class-entry))]
+                  [:method "Instance methods" (remove :static? (:methods class-entry))]]]
+    (str "Support: " (if callable? "callable" "type model only") "\n\n"
+         (when-let [url (jdk-class-url class-entry)]
+           (str "[JDK 21 class documentation](" url ")\n\n"))
+         (when-not callable?
+           "This entry records the Java type hierarchy only; it makes no callable JDK member support claim.\n\n")
+         (when (seq (:supers class-entry))
+           (str "## Type hierarchy\n\n"
+                (str/join "\n" (for [super (:supers class-entry)]
+                                 (str "- `" super "`")))
+                "\n\n"))
+         (when callable?
+           (str/join
+             "\n\n"
+             (for [[kind title members] sections]
+               (str "## " title "\n\n"
+                    (if (= :fields kind)
+                      (fields-llms-content members)
+                      (callable-llms-content class-entry kind coverage members))))))
+         (when (and callable? (seq (:extensions class-entry)))
+           (str "\n\n## Jolt extensions\n\n"
+                (callable-llms-content class-entry :extension coverage
+                                       (:extensions class-entry)))))))
+
+(defn- coverage-llms-content [manifest]
+  (let [rows-by-review (group-by :review (:coverage manifest))]
+    (str "Support and review status for the Java members recorded in this manifest.\n\n"
+         (str/join
+           "\n\n"
+           (for [review [:reviewed :candidate :excluded :unreviewed]
+                 :let [rows (sort-by (juxt :class :kind :name :static? :params)
+                                     (get rows-by-review review))]
+                 :when (seq rows)]
+             (str "## " (str/capitalize (name review)) "\n\n"
+                  (str/join
+                    "\n"
+                    (for [row rows]
+                      (str "- `" (:class row) " " (coverage-member-name row) "` — "
+                           (name (:support row))
+                           (when-not (str/blank? (:reason row))
+                             (str ": " (:reason row))))))))))))
+
+(defn llms-pages [manifest]
+  (let [index (api/index-manifest manifest)
+        namespaces (vals (:namespaces-by-name index))
+        packages (:packages index)
+        classes (vals (:classes-by-name index))
+        coverage-by-class (:coverage-by-class index)]
+    (vec
+      (concat
+        [(llms-page manifest "/api/index.html" "API Reference"
+                    "Generated documentation for the APIs shipped in this Jolt release.\n\n- [Clojure namespaces](/api/clojure/)\n- [Java packages](/api/java/)\n- [Java coverage](/api/java/coverage.html)")
+         (llms-page manifest "/api/clojure/index.html" "Clojure Namespaces"
+                    (str/join "\n" (for [namespace namespaces]
+                                     (str "- [`" (:name namespace) "`](/api/clojure/"
+                                          (:name namespace) ".html)"))))]
+        (for [namespace namespaces]
+          (llms-page manifest (str "/api/clojure/" (:name namespace) ".html")
+                     (:name namespace) (namespace-llms-content namespace)))
+        [(llms-page manifest "/api/java/index.html" "Java Packages"
+                    (str "[Review Java API coverage](/api/java/coverage.html)\n\n"
+                         (str/join "\n" (for [[package package-classes] packages]
+                                          (str "- [`" package "`](/api/java/" package "/) — "
+                                               (count package-classes) " types")))))]
+        (for [[package package-classes] packages]
+          (llms-page manifest (str "/api/java/" package "/index.html") package
+                     (str/join "\n" (for [class-entry package-classes]
+                                      (str "- [`" (class-simple-name class-entry) "`]("
+                                           (class-route class-entry) ")")))))
+        (for [class-entry classes]
+          (llms-page manifest (class-route class-entry) (:name class-entry)
+                     (class-llms-content class-entry
+                                         (get coverage-by-class (:name class-entry) []))))
+        [(llms-page manifest "/api/java/coverage.html" "Java API Coverage"
+                    (coverage-llms-content manifest))]))))

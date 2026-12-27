@@ -60,17 +60,25 @@
 
 (defn generate! []
   (let [manifest (api/load-manifest
-                   (or (System/getenv "JOLT_API_MANIFEST") api/latest-stable-url))]
+                   (or (System/getenv "JOLT_API_MANIFEST") api/latest-stable-url))
+        docs (util/generate-docs)
+        api-pages (api-render/pages manifest)]
     (fs/delete-dir output-dir)
     (fs/copy-dir "resources/static" output-dir)
-    (let [docs (util/generate-docs)]
-      (spit (str output-dir "/search-documents.json") (search/build-documents docs))
-      (spit (str output-dir "/llms-full.txt")
-            (llms/full-document (util/load-doc-pages)))
-      (when-let [versions (llms/versions-document)]
-        (spit (str output-dir "/llms-versions.txt") versions))
-      (doseq [page (concat (pages docs) (api-render/pages manifest))]
-        (render-page page)))))
+    (spit (str output-dir "/search-documents.json")
+          (search/build-documents
+            docs
+            (mapcat (fn [[url _ {:keys [title content]}]]
+                      (search/page-sections title url content))
+                    api-pages)))
+    (spit (str output-dir "/llms-full.txt")
+          (llms/full-document (util/load-doc-pages)
+                              (api-render/llms-pages manifest)))
+    (api/write-manifest! manifest (str output-dir "/api/jolt-api.edn"))
+    (when-let [versions (llms/versions-document)]
+      (spit (str output-dir "/llms-versions.txt") versions))
+    (doseq [page (concat (pages docs) api-pages)]
+      (render-page page))))
 
 (defn wrap-index [handler]
   (fn [request]
@@ -88,12 +96,18 @@
       wrap-index))
 
 (defn -main [& args]
-  (generate!)
-  (if (= (first args) "build")
-    (println "Site generated in" output-dir)
-    (let [port (Integer/parseInt (or (first args) "3000"))]
-      (println (str "Site generated. Starting server at http://localhost:" port))
-      (jetty/run-jetty (app) {:port port :join? true}))))
+  (if (= (first args) "check-api")
+    (let [manifest (api/load-manifest (second args))]
+      (println "API manifest valid:"
+               (count (:namespaces manifest)) "namespaces,"
+               (count (:classes manifest)) "classes"))
+    (do
+      (generate!)
+      (if (= (first args) "build")
+        (println "Site generated in" output-dir)
+        (let [port (Integer/parseInt (or (first args) "3000"))]
+          (println (str "Site generated. Starting server at http://localhost:" port))
+          (jetty/run-jetty (app) {:port port :join? true}))))))
 
 (comment
   (generate!))

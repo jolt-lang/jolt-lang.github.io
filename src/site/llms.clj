@@ -31,9 +31,9 @@
    with its canonical URL and links absolutized."
   [pages]
   (let [sections
-        (for [{:keys [doc-id title content]} pages]
+        (for [{:keys [doc-id url title content]} pages]
           (str "# " title "\n\n"
-               "Source: " (doc-url doc-id) "\n\n"
+               "Source: " (if url (str site-url url) (doc-url doc-id)) "\n\n"
                (str/trim (absolutize-links (strip-leading-h1 content)))
                "\n"))]
     (str "# Jolt full documentation\n\n"
@@ -42,13 +42,17 @@
          (str/join "\n---\n\n" sections))))
 
 (defn full-document
-  "Reads every registered page from resources/md and renders llms-full.txt."
-  [docpages]
-  (render-full
-    (for [[doc-id title _] docpages]
-      {:doc-id doc-id
-       :title title
-       :content (util/slurp-resource (str "md/" doc-id))})))
+  "Reads every registered page and appends generated pages to llms-full.txt."
+  ([docpages]
+   (full-document docpages []))
+  ([docpages extra-pages]
+   (render-full
+     (concat
+       (for [[doc-id title _] docpages]
+         {:doc-id doc-id
+          :title title
+          :content (util/slurp-resource (str "md/" doc-id))})
+       extra-pages))))
 
 (defn parse-library-repos
   "The first-party library entries from the Jolt libraries section of

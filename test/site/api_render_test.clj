@@ -1,10 +1,12 @@
 (ns site.api-render-test
-  (:require [clojure.string :as str]
+  (:require [clojure.edn :as edn]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [hiccup.core :as hiccup]
             [selmer.parser :as parser]
             [site.api :as api]
-            [site.api-render :as render]))
+            [site.api-render :as render]
+            [site.core :as core]))
 
 (parser/set-resource-path! (clojure.java.io/resource "templates"))
 
@@ -240,3 +242,46 @@
         html (class-html-for entry)]
     (is (str/includes? html "Jolt extensions"))
     (is (str/includes? html "ArrayList/1"))))
+
+(deftest llms-pages-share-routes-content-and-release-metadata
+  (let [llms-pages (ns-resolve 'site.api-render 'llms-pages)
+        entries (when llms-pages (llms-pages manifest))
+        by-url (into {} (map (juxt :url identity) entries))
+        namespace-entry (get by-url "/api/clojure/clojure.string.html")
+        class-entry (get by-url array-list-url)
+        namespace-content (or (:content namespace-entry) "")
+        class-content (or (:content class-entry) "")]
+    (is (ifn? llms-pages) "llms-pages is public")
+    (is (= (mapv first (render/pages manifest)) (mapv :url entries)))
+    (is (= "clojure.string" (:title namespace-entry)))
+    (is (str/includes? namespace-content "Joins collection items into a string."))
+    (is (str/includes? class-content "remove(int)"))
+    (doseq [content [namespace-content class-content]]
+      (is (str/includes? content "v0.0.0-test"))
+      (is (str/includes? content revision)))))
+
+(deftest writes-deterministic-raw-manifest-edn
+  (let [write-manifest! (ns-resolve 'site.api 'write-manifest!)
+        destination (java.io.File/createTempFile "jolt-api" ".edn")]
+    (try
+      (is (ifn? write-manifest!) "write-manifest! is public")
+      (when write-manifest!
+        (write-manifest! manifest (.getPath destination))
+        (let [first-output (slurp destination)]
+          (is (= manifest (edn/read-string first-output)))
+          (is (str/includes? first-output "v0.0.0-test"))
+          (is (str/includes? first-output revision))
+          (write-manifest! manifest (.getPath destination))
+          (is (= first-output (slurp destination)))))
+      (finally
+        (.delete destination)))))
+
+(deftest check-api-validates-without-generating-the-site
+  (let [generate-calls (atom 0)
+        output (with-redefs [core/generate! #(swap! generate-calls inc)]
+                 (try
+                   (with-out-str
+                     (core/-main "check-api" "test/fixtures/jolt-api.edn"))
+                   (catch Exception _ "")))]
+    (is (= "API manifest valid: 1 namespaces, 2 classes\n" output))
+    (is (zero? @generate-calls))))

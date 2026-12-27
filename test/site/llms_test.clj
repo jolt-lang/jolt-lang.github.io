@@ -1,6 +1,8 @@
 (ns site.llms-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [site.api :as api]
+            [site.api-render :as render]
             [site.llms :as llms]))
 
 (deftest absolutize-links-makes-links-absolute
@@ -86,4 +88,29 @@
     (testing "supporting entry points are discoverable"
       (is (str/includes? txt "jolt-lang/examples"))
       (is (str/includes? txt "llms-full.txt"))
-      (is (str/includes? txt "llms-versions.txt")))))
+      (is (str/includes? txt "llms-versions.txt"))
+      (is (str/includes? txt "[Generated API reference](https://jolt-lang.net/api/)"))
+      (is (str/includes? txt "[Raw API manifest](https://jolt-lang.net/api/jolt-api.edn)")))))
+
+(deftest render-full-prefers-explicit-page-urls
+  (let [out (llms/render-full [{:doc-id "wrong.md"
+                                :url "/api/clojure/clojure.string.html"
+                                :title "clojure.string"
+                                :content "String utilities."}])]
+    (is (str/includes? out "Source: https://jolt-lang.net/api/clojure/clojure.string.html"))
+    (is (not (str/includes? out "/docs/wrong.html")))))
+
+(deftest full-document-appends-generated-api-pages
+  (let [manifest (api/load-manifest "test/fixtures/jolt-api.edn")
+        llms-pages (ns-resolve 'site.api-render 'llms-pages)
+        extra-pages (when llms-pages (llms-pages manifest))
+        out (try
+              (llms/full-document [] extra-pages)
+              (catch clojure.lang.ArityException _ ""))]
+    (is (ifn? llms-pages) "the API renderer exposes llms-pages")
+    (is (str/includes? out "Source: https://jolt-lang.net/api/clojure/clojure.string.html"))
+    (is (str/includes? out "Source: https://jolt-lang.net/api/java/java.util/ArrayList.html"))
+    (is (str/includes? out "Joins collection items into a string."))
+    (is (str/includes? out "remove(int)"))
+    (is (str/includes? out "v0.0.0-test"))
+    (is (str/includes? out "0123456789abcdef0123456789abcdef01234567"))))

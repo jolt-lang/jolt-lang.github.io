@@ -60,6 +60,8 @@ server.
 
 ## API reference
 
+- [Generated API reference](https://jolt-lang.net/api/): Clojure namespaces, Java classes, coverage status, and source links for the current Jolt release.
+- [Raw API manifest](https://jolt-lang.net/api/jolt-api.edn): deterministic EDN for the same release and revision as the generated reference.
 - [Dependencies (jolt.deps)](https://jolt-lang.net/docs/api/deps.html)
 - [Foreign Functions (jolt.ffi)](https://jolt-lang.net/docs/api/ffi.html)
 - [File System (jolt.fs)](https://jolt-lang.net/docs/api/fs.html)

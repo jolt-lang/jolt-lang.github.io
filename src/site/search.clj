@@ -4,8 +4,8 @@
             [crouton.html :as html]
             [site.util :as util]))
 
-(defn- href [doc-id anchor]
-  (str "/docs/" (s/replace doc-id #".md$" ".html") (when anchor (str "#" anchor))))
+(defn- doc-url [doc-id]
+  (str "/docs/" (s/replace doc-id #".md$" ".html")))
 
 (defn- squeeze [text]
   (->> (s/split text #"\s+")
@@ -42,20 +42,34 @@
     []
     nodes))
 
+(defn- flatten-sectional [nodes]
+  (mapcat (fn [node]
+            (if (and (map? node) (#{:div :section :article} (:tag node)))
+              (let [content (:content node)
+                    heading (first content)
+                    id (get-in node [:attrs :id])]
+                (flatten-sectional
+                  (if (and id
+                           (map? heading)
+                           (#{:h1 :h2 :h3} (:tag heading))
+                           (not (get-in heading [:attrs :id])))
+                    (cons (assoc-in heading [:attrs :id] id) (rest content))
+                    content)))
+              [node]))
+          nodes))
+
 (defn- body-content
   "crouton parses fragments into a full document; page content lives under
    the <body> node."
   [nodes]
-  (if-let [body (some #(when (and (map? %) (= :body (:tag %))) %) nodes)]
-    (:content body)
-    nodes))
+  (flatten-sectional
+    (if-let [body (some #(when (and (map? %) (= :body (:tag %))) %) nodes)]
+      (:content body)
+      nodes)))
 
-(defn doc-sections
-  "Split a rendered doc page into searchable sections: a page section
-   linking to the top of the page (carrying any content before the first
-   heading) plus one section per h2, with h3 subsections nested under their
-   parent h2's heading path."
-  [doc-id title html]
+(defn page-sections
+  "Split a rendered page into searchable sections linked to its canonical URL."
+  [title url html]
   (let [nodes (vec (body-content
                      (:content (html/parse (java.io.ByteArrayInputStream. (.getBytes html))))))
         split (count (take-while #(not (and (map? %) (#{:h1 :h2} (:tag %)))) nodes))
@@ -78,15 +92,22 @@
               (h2-sections (drop split nodes))))]
       {:title title
        :heading heading
-       :href (href doc-id anchor)
+       :href (str url (when anchor (str "#" anchor)))
        :text text})))
+
+(defn doc-sections [doc-id title html]
+  (page-sections title (doc-url doc-id) html))
 
 (defn build-documents
   "JSON string: one document per section, sorted by href for deterministic
    output. Non-page keys (:topics, :docs-by-topic) are skipped."
-  [docs]
-  (json/write-str
-    (sort-by :href
-             (mapcat (fn [[doc-id {:keys [content]}]]
-                       (doc-sections doc-id (get-in docs [:docs-by-topic doc-id]) content))
-                     (dissoc docs :topics :docs-by-topic)))))
+  ([docs]
+   (build-documents docs []))
+  ([docs extra-documents]
+   (json/write-str
+     (sort-by :href
+              (concat
+                (mapcat (fn [[doc-id {:keys [content]}]]
+                          (doc-sections doc-id (get-in docs [:docs-by-topic doc-id]) content))
+                        (dissoc docs :topics :docs-by-topic))
+                extra-documents)))))

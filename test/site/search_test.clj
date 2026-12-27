@@ -2,6 +2,8 @@
   (:require [clojure.data.json :as json]
             [clojure.set :as set]
             [clojure.test :refer [deftest is testing]]
+            [site.api :as api]
+            [site.api-render :as render]
             [site.search :as search]))
 
 (def sample-html
@@ -73,3 +75,53 @@
       (is (= "Fibers" heading))
       (is (= "/docs/fibers.html" href))
       (is (= "" text)))))
+
+(def api-manifest (api/load-manifest "test/fixtures/jolt-api.edn"))
+
+(defn api-content [url]
+  (->> (render/pages api-manifest)
+       (filter #(= url (first %)))
+       first
+       (#(nth % 2))
+       :content))
+
+(deftest page-sections-indexes-api-urls-and-anchors
+  (let [page-sections (ns-resolve 'site.search 'page-sections)
+        namespace-url "/api/clojure/clojure.string.html"
+        class-url "/api/java/java.util/ArrayList.html"
+        namespace-sections (when page-sections
+                             (page-sections "clojure.string" namespace-url
+                                            (api-content namespace-url)))
+        class-sections (when page-sections
+                         (page-sections "java.util.ArrayList" class-url
+                                        (api-content class-url)))]
+    (is (ifn? page-sections) "page-sections is the URL-generic public interface")
+    (is (some #(= "/api/clojure/clojure.string.html#join" (:href %))
+              namespace-sections))
+    (is (some #(= "/api/java/java.util/ArrayList.html#instance-methods" (:href %))
+              class-sections))))
+
+(deftest build-documents-merges-and-sorts-api-records
+  (let [docs {:topics []
+              :docs-by-topic {"getting-started.md" "Getting Started"}
+              "getting-started.md" {:content sample-html}}
+        extra [{:title "java.util.ArrayList"
+                :heading "Instance methods"
+                :href "/api/java/java.util/ArrayList.html#instance-methods"
+                :text "remove exact signature"}]
+        output (try
+                 (search/build-documents docs extra)
+                 (catch clojure.lang.ArityException _ nil))
+        documents (when output (json/read-str output))]
+    (is output "build-documents accepts additional API search records")
+    (is (= extra (when output
+                   (json/read-str (search/build-documents {} extra)
+                                  :key-fn keyword))))
+    (is (= ["/api/java/java.util/ArrayList.html#instance-methods"
+            "/docs/getting-started.html"
+            "/docs/getting-started.html#ffi"
+            "/docs/getting-started.html#ffi-arenas"
+            "/docs/getting-started.html#getting-started"]
+           (mapv #(% "href") documents)))
+    (when output
+      (is (= output (search/build-documents docs extra))))))

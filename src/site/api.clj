@@ -1,6 +1,7 @@
 (ns site.api
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.pprint :as pprint]
             [clojure.string :as str])
   (:import [clojure.lang LineNumberingPushbackReader]))
 
@@ -250,6 +251,13 @@
         (throw (ex-info (str "Could not open API manifest: " (.getMessage error))
                         {:path [] :line nil}
                         error))))))
+
+(defn write-manifest! [manifest destination]
+  (io/make-parents destination)
+  (with-open [writer (io/writer destination)]
+    (binding [*out* writer]
+      (pprint/pprint manifest)))
+  destination)
 
 (defn- by-name [entries]
   (into (sorted-map) (map (fn [entry] [(:name entry) entry]) entries)))
