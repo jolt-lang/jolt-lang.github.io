@@ -54,6 +54,19 @@
           (str "https://github.com/jolt-lang/jolt/blob/" revision
                "/stdlib/clojure/string.clj#L100")))))
 
+(deftest prefers-repository-source-paths-when-present
+  (let [repo-manifest (update-in manifest [:namespaces 0 :vars 0 :source]
+                                 assoc :file "clojure/string.clj"
+                                       :repo-file "stdlib/clojure/string.clj")
+        [_ _ params] (page-triple (render/pages repo-manifest)
+                                  "/api/clojure/clojure.string.html")
+        html (:content params)]
+    (is (str/includes?
+          html
+          (str "https://github.com/jolt-lang/jolt/blob/" revision
+               "/stdlib/clojure/string.clj#L100")))
+    (is (str/includes? html "clojure/string.clj:100"))))
+
 (deftest renders-markdown-and-var-metadata-markers
   (let [entry (update-in namespace-entry [:vars 0]
                          assoc :macro true :dynamic true :doc "Joins **collections**.")

@@ -5,9 +5,9 @@
             [site.api :as api])
   (:import [java.security MessageDigest]))
 
-(defn- source-url [revision {:keys [file line]}]
-  (when (and revision file line)
-    (str "https://github.com/jolt-lang/jolt/blob/" revision "/" file "#L" line)))
+(defn- source-url [revision {:keys [file repo-file line]}]
+  (when (and revision (or repo-file file) line)
+    (str "https://github.com/jolt-lang/jolt/blob/" revision "/" (or repo-file file) "#L" line)))
 
 (defn- source-link [revision source]
   (when-let [url (source-url revision source)]
