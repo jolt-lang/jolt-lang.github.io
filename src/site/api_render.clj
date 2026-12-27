@@ -2,7 +2,8 @@
   (:require [clojure.string :as str]
             [hiccup.core :as hiccup :refer [h]]
             [markdown.core :refer [md-to-html-string]]
-            [site.api :as api]))
+            [site.api :as api])
+  (:import [java.security MessageDigest]))
 
 (defn- source-url [revision {:keys [file line]}]
   (when (and revision file line)
@@ -50,13 +51,263 @@
    (for [var-entry (sort-by :name vars)]
      (var-content revision var-entry))])
 
+(def ^:private support-labels
+  {:signature "exact signature"
+   :arity "arity-level support"
+   :missing "missing"})
+
+(def ^:private java-base-packages
+  #{"java.io" "java.lang" "java.lang.annotation" "java.lang.invoke"
+    "java.lang.ref" "java.lang.reflect" "java.math" "java.net" "java.nio"
+    "java.nio.channels" "java.nio.channels.spi" "java.nio.charset"
+    "java.nio.charset.spi" "java.nio.file" "java.nio.file.attribute"
+    "java.nio.file.spi" "java.security" "java.security.cert"
+    "java.security.interfaces" "java.security.spec" "java.text"
+    "java.text.spi" "java.time" "java.time.chrono" "java.time.format"
+    "java.time.temporal" "java.time.zone" "java.util" "java.util.concurrent"
+    "java.util.concurrent.atomic" "java.util.concurrent.locks"
+    "java.util.function" "java.util.jar" "java.util.random" "java.util.regex"
+    "java.util.spi" "java.util.stream" "java.util.zip"})
+
+(defn- class-simple-name [{:keys [name package]}]
+  (subs name (inc (count package))))
+
+(defn- class-route [class-entry]
+  (str "/api/java/" (:package class-entry) "/"
+       (class-simple-name class-entry) ".html"))
+
+(defn- target-badges [targets]
+  (when (and (not= :all targets) (seq targets))
+    (for [target (sort targets)]
+      [:span.api-target (h target)])))
+
+(defn- jdk-class-url [{:keys [module package] :as class-entry}]
+  (when-let [module (or module
+                        (when (contains? java-base-packages package)
+                          "java.base"))]
+    (str "https://docs.oracle.com/en/java/javase/21/docs/api/"
+         module "/" (str/replace package "." "/") "/"
+         (class-simple-name class-entry) ".html")))
+
+(defn- jdk-member-url [class-entry kind member-name {:keys [params]}]
+  (when-let [class-url (jdk-class-url class-entry)]
+    (str class-url "#"
+         (if params
+           (str (if (= :constructor kind)
+                  (class-simple-name class-entry)
+                  member-name)
+                "(" (str/join "," params) ")")
+           (if (= :constructor kind) "constructor.detail" "method.detail")))))
+
+(defn- short-hash [value]
+  (let [digest (.digest (MessageDigest/getInstance "SHA-256")
+                        (.getBytes (pr-str value) "UTF-8"))]
+    (apply str (map #(format "%02x" %) (take 6 digest)))))
+
+(defn- member-name [class-entry kind member]
+  (if (or (= :constructor kind) (= :constructor (:kind member)))
+    (class-simple-name class-entry)
+    (:name member)))
+
+(defn- coverage-variants [class-entry kind member coverage]
+  (let [name (member-name class-entry kind member)]
+    (for [row coverage
+          :when (and (= (:name class-entry) (:class row))
+                     (= kind (:kind row))
+                     (= name (:name row))
+                     (= (boolean (:static? member)) (:static? row))
+                     (contains? (set (:arities member)) (count (:params row)))
+                     (#{:signature :arity} (:support row)))]
+      {:declaring-class (:class row)
+       :params (:params row)
+       :return (:return row)
+       :support (:support row)})))
+
+(defn- member-variants [class-entry kind member coverage]
+  (let [signatures (or (seq (:signatures member))
+                       (seq (coverage-variants class-entry kind member coverage)))
+        name (member-name class-entry kind member)]
+    (for [signature (or signatures
+                        (for [arity (:arities member)]
+                          {:arity arity :support :arity}))]
+      (assoc signature
+             :kind kind
+             :member member
+             :name name
+             :static? (boolean (:static? member))
+             :arity (or (:arity signature) (count (:params signature)))))))
+
+(defn- signature-identity [variant]
+  (select-keys variant
+               [:kind :name :static? :arity :params :return :support :declaring-class]))
+
+(defn- anchor-slug [value]
+  (str/replace value #"[^A-Za-z0-9_-]+" "-"))
+
+(defn- anchor-variants [variants]
+  (let [variants (->> variants
+                      (sort-by (juxt :name :static? :arity :params :return
+                                     #(pr-str (signature-identity %))))
+                      (distinct))
+        collisions (frequencies (map (juxt :kind :static? :name :arity) variants))
+        anchored (for [variant variants]
+                   (let [collision-key ((juxt :kind :static? :name :arity) variant)
+                         base (str (name (:kind variant)) "-"
+                                   (when (:static? variant) "static-")
+                                   (anchor-slug (:name variant)) "-" (:arity variant))]
+                     (assoc variant :id
+                            (if (= 1 (get collisions collision-key))
+                              base
+                              (str base "-" (short-hash (signature-identity variant)))))))]
+    (mapcat (fn [[id entries]]
+              (if (= 1 (count entries))
+                entries
+                (map #(assoc % :id (str id "-" (short-hash %))) entries)))
+            (group-by :id anchored))))
+
+(defn- exact-signature [name params]
+  (str name "(" (str/join ", " params) ")"))
+
+(defn- variant-content [class-entry {:keys [id kind member name params return support arity] :as variant}]
+  (let [exact? (= :signature support)
+        extension? (= :extension kind)]
+    [:article.api-member {:id id}
+     [:h4
+      [:code (h (if exact?
+                  (exact-signature name params)
+                  (str name "/" arity)))]
+      [:span.api-marker (get support-labels support (clojure.core/name support))]
+      (target-badges (:targets member))]
+     (when exact?
+       [:p.api-return-type "Return type: " [:code (h (or return "void"))]])
+     (when-not exact?
+       [:p.api-arities "Supported arities: "
+        (str/join ", " (:arities member))])
+     (when-not extension?
+       (when-let [url (jdk-member-url class-entry kind name variant)]
+         [:a.api-jdk-link {:href url :target "_blank" :rel "noopener"}
+          "JDK 21 overload details"]))]))
+
+(defn- callable-group-content [class-entry kind coverage members]
+  (let [variants (anchor-variants
+                   (mapcat #(member-variants class-entry kind % coverage) members))]
+    (for [[member-name variants] (sort-by key (group-by :name variants))]
+      [:section.api-method-group
+       [:h3 [:code (h member-name)]]
+       (map #(variant-content class-entry %) variants)])))
+
+(defn- fields-content [fields]
+  [:ul.api-field-list
+   (for [field (sort-by (juxt :name :static?) fields)]
+     [:li {:id (str "field-" (when (:static? field) "static-")
+                    (anchor-slug (:name field)))}
+      [:code (h (:name field))]
+      (target-badges (:targets field))])])
+
+(defn class-content [{:keys [support supers] :as class-entry} coverage]
+  (let [callable? (= :callable support)
+        sections (when callable?
+                   [[:constructor "Constructors" (:constructors class-entry)]
+                    [:fields "Fields" (:fields class-entry)]
+                    [:method "Static methods" (filter :static? (:methods class-entry))]
+                    [:method "Instance methods" (remove :static? (:methods class-entry))]])]
+    [:div.api-class
+     [:p.api-class-support
+      [:span.api-marker (if callable? "callable" "type model only")]
+      (target-badges (:targets class-entry))]
+     (when-let [url (jdk-class-url class-entry)]
+       [:p [:a.api-jdk-link {:href url :target "_blank" :rel "noopener"}
+            "JDK 21 class documentation"]])
+     (when-not callable?
+       [:p.api-type-only-note
+        "This entry records the Java type hierarchy only; it makes no callable JDK member support claim."])
+     (when (seq supers)
+       [:section.api-supers
+        [:h2 "Type hierarchy"]
+        [:ul (for [super supers] [:li [:code (h super)]])]])
+     (when callable?
+       (for [[kind title members] sections]
+         [:section.api-member-section
+          [:h2 title]
+          (if (= :fields kind)
+            (fields-content members)
+            (callable-group-content class-entry kind coverage members))]))
+     (when (and callable? (seq (:extensions class-entry)))
+       [:section.api-member-section
+        [:h2 "Jolt extensions"]
+        (callable-group-content class-entry :extension coverage (:extensions class-entry))])]))
+
+(defn- java-index-content [packages]
+  [:div.api-index
+   [:p "Java packages and types represented in this Jolt release."]
+   [:p [:a {:href "/api/java/coverage.html"} "Review Java API coverage"]]
+   [:ul.api-package-list
+    (for [[package classes] packages]
+      [:li [:a {:href (str "/api/java/" package "/")}
+            [:code (h package)]]
+       [:span.api-package-count (str (count classes) " type"
+                                     (when-not (= 1 (count classes)) "s"))]])]])
+
+(defn- package-content [package classes]
+  [:div.api-index
+   [:p "Java types in package " [:code (h package)]]
+   [:ul.api-class-list
+    (for [class-entry classes]
+      [:li
+       [:a {:href (class-route class-entry)}
+        [:code (h (class-simple-name class-entry))]]
+       (when (= :type-only (:support class-entry))
+         [:span.api-marker "type model only"])
+       (target-badges (:targets class-entry))])]])
+
+(defn- coverage-member-name [row]
+  (if (= :field (:kind row))
+    (:name row)
+    (exact-signature (:name row) (:params row))))
+
+(defn- coverage-row-content [classes-by-name row]
+  (let [class-entry (get classes-by-name (:class row))]
+    [:tr
+     [:td (if class-entry
+            [:a {:href (class-route class-entry)} [:code (h (:class row))]]
+            [:code (h (:class row))])]
+     [:td [:code (h (coverage-member-name row))]]
+     [:td (name (:kind row))]
+     [:td [:span.api-marker (get support-labels (:support row)
+                                   (name (:support row)))]]
+     [:td (target-badges (:targets row))]
+     [:td (or (:reason row) "")]]))
+
+(defn coverage-content [manifest]
+  (let [index (api/index-manifest manifest)
+        reviews [:reviewed :candidate :excluded :unreviewed]
+        rows-by-review (group-by :review (:coverage manifest))]
+    [:div.api-coverage
+     [:p "Support and review status for the Java members recorded in this manifest."]
+     (for [review reviews
+           :let [rows (sort-by (juxt :class :kind :name :static? :params)
+                               (get rows-by-review review))]
+           :when (seq rows)]
+       [:section.api-coverage-group {:id (str "coverage-" (name review))}
+        [:h2 (str/capitalize (name review))]
+        [:div.table-scroll
+         [:table
+          [:thead [:tr
+                   [:th "Class"] [:th "Member"] [:th "Kind"]
+                   [:th "Support"] [:th "Targets"] [:th "Reason"]]]
+          [:tbody (map #(coverage-row-content (:classes-by-name index) %) rows)]]]])]))
+
 (defn- landing-content []
   [:div.api-landing
    [:p "Generated documentation for the APIs shipped in this Jolt release."]
    [:section
     [:h2 "Clojure API"]
     [:p "Browse public namespaces, vars, signatures, documentation, and source links."]
-    [:a {:href "/api/clojure/"} "Browse Clojure namespaces"]]])
+    [:a {:href "/api/clojure/"} "Browse Clojure namespaces"]]
+   [:section
+    [:h2 "Java API"]
+    [:p "Browse Java packages, type support, member signatures, and review status."]
+    [:a {:href "/api/java/"} "Browse Java packages"]]])
 
 (defn- clojure-index-content [namespaces]
   [:div.api-index
@@ -69,7 +320,9 @@
 
 (def navigation
   [{:key "overview" :title "API overview" :url "/api/"}
-   {:key "clojure" :title "Clojure namespaces" :url "/api/clojure/"}])
+   {:key "clojure" :title "Clojure namespaces" :url "/api/clojure/"}
+   {:key "java" :title "Java packages" :url "/api/java/"}
+   {:key "coverage" :title "Java coverage" :url "/api/java/coverage.html"}])
 
 (defn- page [manifest url title section content]
   [url "api.html"
@@ -84,15 +337,30 @@
 (defn pages [manifest]
   (let [index (api/index-manifest manifest)
         namespaces (vals (:namespaces-by-name index))
+        packages (:packages index)
+        classes (vals (:classes-by-name index))
+        coverage-by-class (:coverage-by-class index)
         revision (get-in manifest [:jolt :revision])]
-    (into
-      [(page manifest "/api/index.html" "API Reference" "overview"
-             (landing-content))
-       (page manifest "/api/clojure/index.html" "Clojure Namespaces" "clojure"
-             (clojure-index-content namespaces))]
-      (for [namespace namespaces]
-        (page manifest
-              (str "/api/clojure/" (:name namespace) ".html")
-              (:name namespace)
-              "clojure"
-              (namespace-content (assoc namespace :revision revision)))))))
+    (vec
+      (concat
+        [(page manifest "/api/index.html" "API Reference" "overview"
+               (landing-content))
+         (page manifest "/api/clojure/index.html" "Clojure Namespaces" "clojure"
+               (clojure-index-content namespaces))]
+        (for [namespace namespaces]
+          (page manifest
+                (str "/api/clojure/" (:name namespace) ".html")
+                (:name namespace)
+                "clojure"
+                (namespace-content (assoc namespace :revision revision))))
+        [(page manifest "/api/java/index.html" "Java Packages" "java"
+               (java-index-content packages))]
+        (for [[package package-classes] packages]
+          (page manifest (str "/api/java/" package "/index.html") package "java"
+                (package-content package package-classes)))
+        (for [class-entry classes]
+          (page manifest (class-route class-entry) (:name class-entry) "java"
+                (class-content class-entry
+                               (get coverage-by-class (:name class-entry) []))))
+        [(page manifest "/api/java/coverage.html" "Java API Coverage" "coverage"
+               (coverage-content manifest))]))))

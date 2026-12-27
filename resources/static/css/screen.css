@@ -416,6 +416,26 @@ code {
 .api-arglists { display: grid; gap: 6px; margin: 12px 0; }
 .api-arglist { white-space: pre-wrap; overflow-wrap: anywhere; }
 .api-source { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-size: 0.8rem; }
+.api-class-support { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.api-target {
+  color: var(--muted); border: 1px solid var(--border-strong); border-radius: 4px;
+  padding: 0 5px; font-family: var(--mono); font-size: 0.7rem; line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.api-member-section { margin-top: 32px; }
+.api-method-group { margin: 20px 0; }
+.api-member { padding: 16px 0; border-top: 1px solid var(--border); }
+.api-member h4 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.api-member h4 code, .api-field-list code { overflow-wrap: anywhere; }
+.api-return-type, .api-arities { font-size: 0.9rem; }
+.api-jdk-link { display: inline-block; margin-top: 8px; overflow-wrap: anywhere; }
+.api-field-list { list-style: none; padding-left: 0 !important; }
+.api-field-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.api-package-count { margin-left: 10px; color: var(--muted); font-size: 0.85rem; }
+.api-class-list .api-marker, .api-class-list .api-target { margin-left: 8px; }
+.api-coverage-group { margin-top: 32px; }
+.api-coverage td:last-child { min-width: 16rem; }
+.api-coverage .api-target { display: inline-block; margin: 2px; }
 
 /* ── 404 ─────────────────────────────────────────────────────────────────── */
 .notfound { text-align: center; padding: 140px 24px; }

@@ -19,7 +19,7 @@
  [{:name "java.lang.String"
    :package "java.lang"
    :kind :class
-   :support :callable
+   :support :type-only
    :module "java.base"
    :supers []
    :targets :all

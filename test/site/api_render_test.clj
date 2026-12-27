@@ -18,11 +18,20 @@
 (defn page-triple [pages url]
   (first (filter #(= url (first %)) pages)))
 
-(deftest emits-only-the-initial-clojure-routes
+(def java-routes
+  ["/api/java/index.html"
+   "/api/java/java.lang/index.html"
+   "/api/java/java.util/index.html"
+   "/api/java/java.lang/String.html"
+   "/api/java/java.util/ArrayList.html"
+   "/api/java/coverage.html"])
+
+(deftest emits-clojure-and-java-routes
   (let [pages (render/pages manifest)]
-    (is (= ["/api/index.html"
-            "/api/clojure/index.html"
-            "/api/clojure/clojure.string.html"]
+    (is (= (into ["/api/index.html"
+                  "/api/clojure/index.html"
+                  "/api/clojure/clojure.string.html"]
+                 java-routes)
            (mapv first pages)))
     (is (every? #(= "api.html" (second %)) pages))
     (is (every? #(= "api" (:nav (nth % 2))) pages))))
@@ -68,10 +77,11 @@
                       (update :namespaces #(vec (reverse %))))
         pages (render/pages reordered)
         index-html (:content (nth (page-triple pages "/api/clojure/index.html") 2))]
-    (is (= ["/api/index.html"
-            "/api/clojure/index.html"
-            "/api/clojure/aaa.core.html"
-            "/api/clojure/clojure.string.html"]
+    (is (= (into ["/api/index.html"
+                  "/api/clojure/index.html"
+                  "/api/clojure/aaa.core.html"
+                  "/api/clojure/clojure.string.html"]
+                 java-routes)
            (mapv first pages)))
     (is (< (str/index-of index-html "aaa.core")
            (str/index-of index-html "clojure.string")))
@@ -92,3 +102,141 @@
       (is (str/includes? html revision)))
     (testing "top-level API navigation"
       (is (re-find #"<li class=\"selected\"><a href=\"/api/\">API</a></li>" base)))))
+
+
+(defn page-html [pages url]
+  (or (some-> (page-triple pages url) (nth 2) :content) ""))
+
+(def array-list (second (:classes manifest)))
+(def string-class (first (:classes manifest)))
+(def array-list-url "/api/java/java.util/ArrayList.html")
+(def string-url "/api/java/java.lang/String.html")
+
+(deftest exposes-java-content-renderers
+  (doseq [[symbol args] [['class-content [array-list []]]
+                         ['coverage-content [manifest]]]]
+    (let [render-fn (ns-resolve 'site.api-render symbol)]
+      (is (ifn? render-fn) (str symbol " is public"))
+      (when render-fn
+        (is (vector? (apply render-fn args)))))))
+
+(deftest java-index-links-to-packages-classes-and-coverage
+  (let [pages (render/pages manifest)
+        index-html (page-html pages "/api/java/index.html")
+        package-html (page-html pages "/api/java/java.util/index.html")
+        landing-html (page-html pages "/api/index.html")]
+    (is (str/includes? index-html "/api/java/java.util/"))
+    (is (str/includes? index-html "/api/java/coverage.html"))
+    (is (str/includes? package-html "/api/java/java.util/ArrayList.html"))
+    (is (str/includes? landing-html "/api/java/"))))
+
+(deftest array-list-groups-all-member-kinds-and-links-to-jdk-21
+  (let [entry (-> array-list
+                  (assoc :fields [{:name "fixtureField" :targets :all}])
+                  (update :methods conj
+                          {:name "fixtureStatic"
+                           :static? true
+                           :arities [0]
+                           :varargs false
+                           :precision :arity
+                           :signatures []
+                           :origin :registry
+                           :targets :all}))
+        fixture (api/load-manifest (assoc manifest :classes [entry] :coverage []))
+        html (page-html (render/pages fixture) array-list-url)
+        headings ["Constructors" "Fields" "Static methods" "Instance methods"]]
+    (is (str/includes?
+          html
+          "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ArrayList.html"))
+    (doseq [heading headings]
+      (is (str/includes? html (str ">" heading "<"))))
+    (is (str/includes? html "fixtureField"))
+    (is (str/includes? html "fixtureStatic"))
+    (let [positions (map #(str/index-of html %) headings)]
+      (is (and (every? some? positions) (apply < positions))))))
+
+(deftest overloads-render-honest-support-labels-and-stable-distinct-anchors
+  (let [html (page-html (render/pages manifest) array-list-url)
+        anchors (map second (re-seq #"id=\"([^\"]*remove-1-[0-9a-f]{12})\"" html))]
+    (is (str/includes? html "remove(int)"))
+    (is (str/includes? html "exact signature"))
+    (is (str/includes? html "arity-level support"))
+    (is (str/includes? html "Supported arities"))
+    (is (str/includes? html "#remove(java.lang.Object)"))
+    (is (str/includes? html "#removeIf(java.util.function.Predicate)"))
+    (is (not (str/includes? html "remove(java.lang.Object)</code>")))
+    (is (= 2 (count anchors)))
+    (is (= 2 (count (distinct anchors))))
+    (is (= anchors
+           (map second
+                (re-seq #"id=\"([^\"]*remove-1-[0-9a-f]{12})\""
+                        (page-html (render/pages manifest) array-list-url)))))))
+
+(deftest type-only-classes-describe-the-type-model-without-callable-claims
+  (let [html (page-html (render/pages manifest) string-url)]
+    (is (str/includes? html "type model only"))
+    (is (not (str/includes? html "exact signature")))
+    (is (not (str/includes? html "arity-level support")))
+    (is (not (str/includes? html "Instance methods")))
+    (is (not (str/includes? html ">length<")))))
+
+(deftest targets-appear-only-for-platform-specific-members
+  (let [html (page-html (render/pages manifest) array-list-url)]
+    (is (= 1 (count (re-seq #"class=\"api-target\"" html))))
+    (is (str/includes? html "x86_64-linux"))
+    (is (not (str/includes? html "aarch64-macos")))))
+
+(deftest coverage-separates-review-states-without-a-jdk-percentage
+  (let [html (page-html (render/pages manifest) "/api/java/coverage.html")
+        candidate (str/index-of html "id=\"coverage-candidate\"")
+        excluded (str/index-of html "id=\"coverage-excluded\"")
+        unreviewed (str/index-of html "id=\"coverage-unreviewed\"")]
+    (is candidate)
+    (is excluded)
+    (is unreviewed)
+    (is (and candidate excluded unreviewed
+             (< candidate excluded unreviewed)))
+    (is (str/includes? html "Collection siblings already support cloning."))
+    (is (str/includes? html "Excluded by the fixture coverage policy."))
+    (is (str/includes? html "removeIf"))
+    (is (not (str/includes? html "%")))))
+
+(deftest java-pages-have-no-duplicate-ids-and-generate-deterministically
+  (let [pages (render/pages manifest)]
+    (doseq [url java-routes]
+      (let [ids (map second (re-seq #"id=\"([^\"]+)\"" (page-html pages url)))]
+        (is (= (count ids) (count (distinct ids))) url)))
+    (is (= pages (render/pages manifest)))))
+
+(defn class-html-for [entry]
+  (let [fixture (api/load-manifest (assoc manifest :classes [entry] :coverage []))]
+    (page-html (render/pages fixture)
+               (str "/api/java/" (:package entry) "/"
+                    (subs (:name entry) (inc (count (:package entry)))) ".html"))))
+
+(deftest jdk-links-use-module-data-and-conservative-java-base-fallbacks
+  (testing "explicit non-base module"
+    (let [html (class-html-for (assoc array-list :module "java.sql"))]
+      (is (str/includes? html "/java.sql/java/util/ArrayList.html"))))
+  (testing "known java.base package without explicit module"
+    (let [html (class-html-for (dissoc string-class :module))]
+      (is (str/includes?
+            html
+            "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html"))))
+  (testing "non-base java package without module data"
+    (let [entry (assoc string-class :name "java.sql.Connection" :package "java.sql")
+          html (class-html-for (dissoc entry :module))]
+      (is (not (str/includes? html "docs.oracle.com"))))))
+
+
+(deftest renders-nameless-constructor-extensions
+  (let [entry (assoc array-list :extensions
+                     [{:kind :constructor
+                       :arities [1]
+                       :varargs false
+                       :precision :arity
+                       :signatures []
+                       :targets :all}])
+        html (class-html-for entry)]
+    (is (str/includes? html "Jolt extensions"))
+    (is (str/includes? html "ArrayList/1"))))
