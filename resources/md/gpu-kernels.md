@@ -4,8 +4,9 @@ steps, image filters, simulation grids. A kernel is written in the same subset o
 [native region](/docs/native-regions.html) and is checked when it is compiled, so a kernel whose iterations
 could race with each other doesn't compile.
 
-It needs jolt 0.8.37. [Matrices](#matrices), vectors in a kernel's body,
-`jolt.gpu.matrix` and `jolt.gpu.linalg` need a newer one.
+It needs jolt 0.8.37. [Matrices](#matrices), vectors in a kernel's body, `:byte` buffers,
+[scans](#scans), [`keep-indices!`](#keeping_some_of_the_indexes), `jolt.gpu.matrix` and `jolt.gpu.linalg`
+need a newer one.
 
 ```clojure
 (require '[jolt.gpu :as gpu])
@@ -26,7 +27,7 @@ It needs jolt 0.8.37. [Matrices](#matrices), vectors in a kernel's body,
 | Platform | Needs |
 |---|---|
 | macOS | Metal, which comes with the system |
-| Linux | the Vulkan loader (`libvulkan.so.1`) and a Vulkan 1.2 driver with `shaderInt64` and `bufferDeviceAddress` |
+| Linux | the Vulkan loader (`libvulkan.so.1`) and a Vulkan 1.2 driver with `shaderInt64` and `bufferDeviceAddress`. Kernels with a `^bytes` parameter also need `storageBuffer8BitAccess`; without it, they raise and the others run |
 
 Nothing has to be installed to compile a kernel. `jolt build` puts compiled kernels in the binary, for
 both platforms, and the binary finds the GPU when it runs its first kernel.
@@ -50,12 +51,15 @@ copies nothing.
 |---|---|
 | `(gpu/buffer :float n)` | a buffer of `n` zeroes |
 | `(gpu/buffer :float coll)` | a buffer with the elements of an array or collection |
-| `(gpu/read buf)` | a fresh `float-array`, `int-array` or `long-array` |
+| `(gpu/read buf)` | a fresh `float-array`, `byte-array`, `int-array` or `long-array` |
 | `(gpu/read-into! buf arr)` | the same, into an array you already have |
 | `(gpu/write! buf arr)` | copy an array or collection into the buffer, from its start |
 | `(gpu/length buf)` | the number of elements |
 
-The kinds are `:float` (32 bits), `:int` (32 bits) and `:long` (64 bits).
+The kinds are `:float` (32 bits), `:byte` (8 bits), `:int` (32 bits) and `:long` (64 bits).
+
+`(gpu/buffer :byte (.getBytes s))` puts a string's bytes in a buffer. A kernel reads a byte as a long, and
+bytes are signed, as in Java: use `(bit-and b 0xff)` to compare one with a character above 127.
 
 A buffer's memory isn't garbage collected. Close it, or make it in `with-open`. Using a closed buffer
 raises, and closing one while a kernel is using it frees it when the kernel is done.
@@ -72,7 +76,7 @@ The first vector names the locals the body reads, each with a hint:
 | Hint | Meaning |
 |---|---|
 | `^long`, `^float`, `^boolean` | a scalar (`^double` is accepted, and rounded to a float) |
-| `^floats`, `^ints`, `^longs` | a `:float`, `:int` or `:long` buffer |
+| `^floats`, `^bytes`, `^ints`, `^longs` | a `:float`, `:byte`, `:int` or `:long` buffer |
 | `^floats [a n k]` | a buffer with a shape, whose sizes are `n` and `k` ([Matrices](#matrices)) |
 
 A kernel takes at most 30 buffers.
@@ -338,7 +342,7 @@ raises when the kernel is called.
 ## Exceptions
 
 Indexes out of bounds, long overflow and division by zero raise what they raise in a native region, and
-so does storing a long that doesn't fit into an `:int` buffer. When several iterations fail, one of them
+so does storing a long that doesn't fit into an `:int` or `:byte` buffer. When several iterations fail, one of them
 is reported, and it may not be the first. The others may already have written their cells.
 
 The compiler leaves out the checks it can prove needless, and checks what depends on the arguments once,
@@ -363,7 +367,7 @@ Starting the GPU and waiting for it takes about a quarter of a millisecond, howe
 ```
 
 Each kernel sees what the ones before it wrote. In a batch of small kernels, each costs about 10µs.
-`gpu/read`, `gpu/write!` and `gpu/fold` inside a batch first run what it has collected. An exception from a
+`gpu/read`, `gpu/write!`, `gpu/fold` and `gpu/keep-indices!` inside a batch first run what it has collected. An exception from a
 kernel is raised when its batch is sent, not where the kernel was called.
 
 ## Reducing to a number
@@ -381,6 +385,101 @@ happen where `reduce` in order would not.
 
 It answers a long or a double, as the expression does. Float additions happen in a different order than in
 a sequential loop, so the last digits can differ.
+
+## Scans
+
+`scan!` is for work where each element depends on all the ones before it, such as running totals. It writes
+what `reductions` would, one element for each index:
+
+```clojure
+(with-open [xs (gpu/buffer :long [3 4 5 6])
+            out (gpu/buffer :long 4)]
+  (gpu/scan! + 0 [^longs xs] [i (alength xs)] (aget xs i) out)
+  (vec (gpu/read out)))
+;=> [0 3 7 12]
+```
+
+Element `i` of the output combines the starting value with the elements before `i`. Add `:inclusive true` at
+the end to take in element `i` too, which gives `[3 7 12 18]` here.
+
+The arguments are a function, the starting value, a kernel's parameters, one range, an expression that only
+reads, and the buffer to write. An expression that makes longs writes to a `:long` buffer. Hint the output
+`^ints` or `^bytes` to use a smaller one.
+
+**The function has to be associative**: `(f (f a b) c)` must equal `(f a (f b c))`. The GPU starts in many
+places at once and combines the results, so any other function gives wrong answers, and the compiler can't
+tell. `+`, `*`, `max`, `min` and `bit-xor` are associative. `-` is not. For your own function, try
+`gpu/associates?` on some values in a test. The function doesn't have to be commutative.
+
+As with `fold`, the last digits of float sums can differ, and a long that overflows in a partial result
+raises.
+
+### State machines
+
+The function can be a [`defnative` helper](/docs/native-regions.html#helpers), which is enough to run a
+state machine over a text. Here is one that finds the bytes inside JSON strings. Its states are 0 outside a
+string, 1 inside, and 2 after a backslash inside.
+
+A byte on its own doesn't say what state it leads to, but it does give the next state for each state it could
+be read in. Pack those into a long, two bits for each. Doing one byte's table and then another's is again
+such a table, and combining tables this way is associative:
+
+```clojure
+(require '[jolt.native :refer [defnative]])
+
+(defnative after [table state]
+  (bit-and 3 (bit-shift-right table (* 2 state))))
+
+(defnative then [a b]
+  (bit-or (after b (after a 0))
+          (bit-shift-left (after b (after a 1)) 2)
+          (bit-shift-left (after b (after a 2)) 4)))
+
+;; the state after 0, 1 and 2, lowest bits first
+(defnative table-of [b]
+  (cond (= b 34) 2r010001     ; a quote:     1 0 1
+        (= b 92) 2r011000     ; a backslash: 0 2 1
+        :else    2r010100))   ; the rest:    0 1 1
+
+(def same-state 2r100100)     ; 0 1 2
+
+(let [text "{\"a\\\"b\": 1}"]
+  (with-open [b (gpu/buffer :byte (.getBytes text))
+              states (gpu/buffer :byte (count text))]
+    (gpu/scan! then same-state [^bytes b] [i (alength b)] (table-of (aget b i)) ^bytes states)
+    (println text)
+    (println (apply str (map #(bit-and 3 %) (gpu/read states))))))
+;; {"a\"b": 1}
+;; 00112110000
+```
+
+The state before each byte is in the lowest two bits, since the text starts in state 0. With four bits for
+each state, 16 states fit in a long.
+
+## Keeping some of the indexes
+
+`keep-indices!` writes the indexes that pass a test to a buffer, in order, and answers how many there are. A
+kernel over that many can then work on just those:
+
+```clojure
+(with-open [xs (gpu/buffer :long [5 -1 7 -2 9])
+            at (gpu/buffer :int 5)
+            out (gpu/buffer :long 5)]
+  (let [n (gpu/keep-indices! [^longs xs] [i (alength xs)] (pos? (aget xs i)) at)]
+    (gpu/kernel [^longs xs ^ints at ^longs out ^long n] [k n]
+      (aset out k (aget xs (aget at k))))
+    (vec (take n (gpu/read out)))))
+;=> [5 7 9]
+```
+
+The output is an `:int` or a `:long` buffer. If it is too short for all the indexes, the call raises and
+writes nothing.
+
+Neither `scan!` nor `keep-indices!` needs an exception from the rules in [No races](#no_races). Your own
+kernels still can't write to an index they read from a buffer; use these two for that kind of work.
+
+[`bench/gpu_json.clj`](https://github.com/jolt-lang/jolt/blob/main/bench/gpu_json.clj) puts them together: it
+finds the structural characters of a JSON text and how deeply each is nested.
 
 ## Floats are 32 bits
 
@@ -405,7 +504,8 @@ An n-body step, where every body reads every other, in a built binary on an M1 M
 The native region runs on one thread and in doubles.
 
 Use a [native region](/docs/native-regions.html) when one call takes less than about a millisecond on the CPU,
-when each step depends on the one before it, or when you need doubles.
+when each step depends on the one before it in a way that [`scan!`](#scans) can't express, or when you need
+doubles.
 
 On a discrete GPU, buffers are fastest when the driver lets the CPU map the card's own memory (resizable
 BAR). Without that they sit in the computer's memory and the GPU reads them over the bus, so a kernel
