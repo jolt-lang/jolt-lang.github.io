@@ -12,7 +12,9 @@
     [ring.middleware.content-type :refer [wrap-content-type]]
     [ring.middleware.not-modified :refer [wrap-not-modified]]
     [site.llms :as llms]
-    [site.search :as search]))
+    [site.search :as search]
+    [site.api :as api]
+    [site.api-render :as api-render]))
 
 (parser/set-resource-path! (clojure.java.io/resource "templates"))
 
@@ -57,16 +59,18 @@
     (map (partial doc-page docs) (keys (dissoc docs :docs-by-topic :topics)))))
 
 (defn generate! []
-  (fs/delete-dir output-dir)
-  (fs/copy-dir "resources/static" output-dir)
-  (let [docs (util/generate-docs)]
-    (spit (str output-dir "/search-documents.json") (search/build-documents docs))
-    (spit (str output-dir "/llms-full.txt")
-          (llms/full-document (util/load-doc-pages)))
-    (when-let [versions (llms/versions-document)]
-      (spit (str output-dir "/llms-versions.txt") versions))
-    (doseq [page (pages docs)]
-      (render-page page))))
+  (let [manifest (api/load-manifest
+                   (or (System/getenv "JOLT_API_MANIFEST") api/latest-stable-url))]
+    (fs/delete-dir output-dir)
+    (fs/copy-dir "resources/static" output-dir)
+    (let [docs (util/generate-docs)]
+      (spit (str output-dir "/search-documents.json") (search/build-documents docs))
+      (spit (str output-dir "/llms-full.txt")
+            (llms/full-document (util/load-doc-pages)))
+      (when-let [versions (llms/versions-document)]
+        (spit (str output-dir "/llms-versions.txt") versions))
+      (doseq [page (concat (pages docs) (api-render/pages manifest))]
+        (render-page page)))))
 
 (defn wrap-index [handler]
   (fn [request]

@@ -397,6 +397,26 @@ code {
 .toc a { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
 .toc a:hover { color: var(--orange); }
 
+/* ── Generated API reference ─────────────────────────────────────────────── */
+.api-release {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline;
+  margin: -12px 0 28px; color: var(--muted); font-size: 0.85rem;
+}
+.api-release code { overflow-wrap: anywhere; }
+.api-var-summary { margin-bottom: 32px; }
+.api-var-list { columns: 2; }
+.api-var-list li { break-inside: avoid; }
+.api-var-list .api-marker { margin-left: 6px; }
+.api-var { padding: 24px 0; border-top: 1px solid var(--border); }
+.api-var h3 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.api-marker {
+  color: var(--orange); border: 1px solid var(--border-strong); border-radius: 4px;
+  padding: 0 5px; font-size: 0.7rem; font-weight: 500; line-height: 1.6;
+}
+.api-arglists { display: grid; gap: 6px; margin: 12px 0; }
+.api-arglist { white-space: pre-wrap; overflow-wrap: anywhere; }
+.api-source { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-size: 0.8rem; }
+
 /* ── 404 ─────────────────────────────────────────────────────────────────── */
 .notfound { text-align: center; padding: 140px 24px; }
 .notfound h1 {
@@ -442,6 +462,8 @@ footer a:hover { text-decoration: underline; }
   .table-scroll th, .table-scroll td { min-width: 10rem; }
   .docs-sidebar.menu-collapsible .docs-menu { display: none; }
   .docs-sidebar.menu-collapsible.open .docs-menu { display: block; }
+  .api-var-list { columns: 1; }
+  .api-release, .api-var h3 { align-items: flex-start; }
   .search-popover { position: fixed; top: var(--nav-h); left: 0; right: 0; width: auto; border-radius: 0; border-left: none; border-right: none; }
   .nav-search .search-field .search-kbd { display: none; }
 }
