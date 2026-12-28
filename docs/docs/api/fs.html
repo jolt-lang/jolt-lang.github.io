@@ -128,6 +128,10 @@
       </li>
       
       <li >
+        <a href="/docs/gpu-kernels.html">GPU Kernels</a>
+      </li>
+      
+      <li >
         <a href="/docs/performance-idioms.html">Performance Idioms</a>
       </li>
       
@@ -255,14 +259,41 @@
     </nav>
     
     <div id="content">
-      <p><code>jolt.fs</code> is Jolt's built-in file-system library: paths, files, directories, globbing, copy and move, timestamps, POSIX permissions, symbolic links, and zip/gzip archives. It is the <a href='https://github.com/babashka/fs'>babashka.fs</a> API, vendored into the runtime and running over a <code>java.nio.file</code> shim, so there is nothing to add to <code>deps.edn</code>.</p><pre><code class="clojure">&#40;require '&#91;jolt.fs :as fs&#93;&#41;
+      <p><code>jolt.fs</code> is Jolt's built-in file-system library: paths, files, directories, globbing,
+copy and move, timestamps, POSIX permissions, symbolic links, and zip/gzip archives. It
+is the <a href="https://github.com/babashka/fs">babashka.fs</a> API, vendored into the runtime and
+running over a <code>java.nio.file</code> shim, so there is nothing to add to <code>deps.edn</code>.</p>
+<pre><code class="clojure">(require '[jolt.fs :as fs])
 
-&#40;fs/exists? &quot;deps.edn&quot;&#41;                 ; =&gt; true
-&#40;fs/create-dirs &quot;target/classes&quot;&#41;       ; =&gt; #object&#91;Path ...&#93;
-&#40;fs/glob &quot;src&quot; &quot;&#42;&#42;.clj&quot;&#41;                ; =&gt; seq of Path under src ending .clj
-&#40;fs/which &quot;sh&quot;&#41;                         ; =&gt; #object&#91;Path /bin/sh&#93;
-</code></pre><p>Path-valued results are <code>java.nio.file.Path</code> values, matching babashka. The <a href='https://github.com/babashka/fs'>babashka.fs API docs</a> describe every function; the mental model transfers directly.</p><h2 id="babashka.fs">babashka.fs</h2><p>Code written against babashka.fs runs unchanged. The <code>babashka.fs</code> namespace is available under its own name, and <code>jolt.fs</code> re-exports the same vars, so either require works:</p><pre><code class="clojure">&#40;require '&#91;babashka.fs :as fs&#93;&#41;
-</code></pre><p>Use <code>jolt.fs</code> in new Jolt code; keep <code>babashka.fs</code> in code that also runs on babashka or the JVM.</p><h2 id="what%27s_covered">What's covered</h2><p>The core surface works: coercion (<code>path</code>/<code>file</code>), predicates (<code>exists?</code>, <code>directory?</code>, <code>regular-file?</code>, <code>sym-link?</code>, <code>readable?</code>/<code>writable?</code>/ <code>executable?</code>, <code>hidden?</code>), path pieces (<code>file-name</code>, <code>parent</code>, <code>components</code>, <code>extension</code>, <code>strip-ext</code>, <code>absolutize</code>, <code>canonicalize</code>, <code>real-path</code>, <code>relativize</code>, <code>cwd</code>), tree reading (<code>list-dir</code>, <code>walk-file-tree</code>, <code>glob</code>, <code>match</code>), creation and deletion (<code>create-dir&#40;s&#41;</code>, <code>create-file</code>, <code>create-temp-file</code>/<code>-dir</code>, <code>create-sym-link</code>/<code>create-link</code>, <code>delete</code>, <code>delete-if-exists</code>, <code>delete-tree</code>), copy and move (<code>copy</code>, <code>copy-tree</code>, <code>move</code>), times (<code>last-modified-time</code>/<code>set-last-modified-time</code>, <code>creation-time</code>), POSIX permissions (<code>posix-file-permissions</code>/<code>set-posix-file-permissions</code>, <code>posix-&gt;str</code>/<code>str-&gt;posix</code>), and archives (<code>zip</code>, <code>unzip</code>, <code>gzip</code>, <code>gunzip</code>, over the runtime's <code>java.util.zip</code>). Symbolic links, creation time, and permissions work through the shim's <code>stat</code>, <code>realpath</code>, <code>symlink</code>, and <code>chmod</code> bindings.</p><h2 id="gaps">Gaps</h2><p>A few edge cases around attribute preservation on copy remain. Everything else in babashka.fs runs.</p>
+(fs/exists? &quot;deps.edn&quot;)                 ; =&gt; true
+(fs/create-dirs &quot;target/classes&quot;)       ; =&gt; #object[Path ...]
+(fs/glob &quot;src&quot; &quot;**.clj&quot;)                ; =&gt; seq of Path under src ending .clj
+(fs/which &quot;sh&quot;)                         ; =&gt; #object[Path /bin/sh]
+</code></pre>
+<p>Path-valued results are <code>java.nio.file.Path</code> values, matching babashka. The <a href="https://github.com/babashka/fs">babashka.fs API docs</a> describe every
+function; the mental model transfers directly.</p>
+<h2 id="babashka.fs">babashka.fs</h2>
+<p>Code written against babashka.fs runs unchanged. The <code>babashka.fs</code> namespace is
+available under its own name, and <code>jolt.fs</code> re-exports the same vars, so either require
+works:</p>
+<pre><code class="clojure">(require '[babashka.fs :as fs])
+</code></pre>
+<p>Use <code>jolt.fs</code> in new Jolt code; keep <code>babashka.fs</code> in code that also runs on babashka or
+the JVM.</p>
+<h2 id="what%27s_covered">What's covered</h2>
+<p>The core surface works: coercion (<code>path</code>/<code>file</code>), predicates (<code>exists?</code>, <code>directory?</code>,
+<code>regular-file?</code>, <code>sym-link?</code>, <code>readable?</code>/<code>writable?</code>/ <code>executable?</code>, <code>hidden?</code>), path pieces (<code>file-name</code>, <code>parent</code>,
+<code>components</code>, <code>extension</code>, <code>strip-ext</code>, <code>absolutize</code>, <code>canonicalize</code>, <code>real-path</code>, <code>relativize</code>, <code>cwd</code>), tree
+reading (<code>list-dir</code>, <code>walk-file-tree</code>, <code>glob</code>, <code>match</code>), creation and deletion (<code>create-dir(s)</code>,
+<code>create-file</code>, <code>create-temp-file</code>/<code>-dir</code>, <code>create-sym-link</code>/<code>create-link</code>, <code>delete</code>, <code>delete-if-exists</code>, <code>delete-tree</code>), copy and
+move (<code>copy</code>, <code>copy-tree</code>, <code>move</code>), times (<code>last-modified-time</code>/<code>set-last-modified-time</code>, <code>creation-time</code>), POSIX
+permissions (<code>posix-file-permissions</code>/<code>set-posix-file-permissions</code>, <code>posix-&gt;str</code>/<code>str-&gt;posix</code>), and archives
+(<code>zip</code>, <code>unzip</code>, <code>gzip</code>, <code>gunzip</code>, over the runtime's <code>java.util.zip</code>). Symbolic links, creation time, and
+permissions work through the shim's <code>stat</code>, <code>realpath</code>, <code>symlink</code>, and <code>chmod</code> bindings.</p>
+<h2 id="gaps">Gaps</h2>
+<p>A few edge cases around attribute preservation on copy remain. Everything else in
+babashka.fs runs.</p>
+
     </div>
   </main>
 </div>

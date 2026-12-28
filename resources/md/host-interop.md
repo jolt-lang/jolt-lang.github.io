@@ -530,6 +530,10 @@ statics *merge* into whatever the class already has, and a `:ctor` *replaces* th
 process-wide. They are here so one spec can describe a class Jolt doesn't ship at all; the
 gap-filling guarantee below is about `:methods`.
 
+In a library, claim each added member under `:jolt/provides` as `"java.io.File#someMethod"`, so the first call to
+it loads your namespace without the program requiring it (Jolt 0.8.36+). See
+[Members added to a class Jolt has](/docs/tools-deps.html#members_added_to_a_class_jolt_has).
+
 A method name with a leading dash answers the field spelling: `"-length"` shims `(.-length x)`.
 
 **An addition can't change what Jolt already answers.** By default a registration is consulted only where the call would otherwise fail, so

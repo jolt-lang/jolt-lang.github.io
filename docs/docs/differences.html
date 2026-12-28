@@ -128,6 +128,10 @@
       </li>
       
       <li >
+        <a href="/docs/gpu-kernels.html">GPU Kernels</a>
+      </li>
+      
+      <li >
         <a href="/docs/performance-idioms.html">Performance Idioms</a>
       </li>
       
@@ -255,35 +259,176 @@
     </nav>
     
     <div id="content">
-      <p>Jolt targets Clojure semantics but runs on Scheme, not the JVM. Most portable Clojure runs unchanged: persistent collections (32-way-trie vectors, HAMT maps/sets, RRB vectors), the numeric tower (exact integers, bignums, ratios, doubles, and <code>BigDecimal</code> with <code>M</code> literals and <code>with-precision</code>), lazy and infinite sequences, transducers, destructuring, multimethods with hierarchies, protocols and records, metadata, namespaces, atoms, refs and software transactional memory (<code>ref</code>/<code>dosync</code>/<code>alter</code>/<code>commute</code>/<code>ref-set</code>/<code>ensure</code>), <code>future</code>/<code>promise</code>/<code>agent</code>/<code>pmap</code>, <code>clojure.core.async</code>, and runtime <code>eval</code>/<code>load-string</code>/<code>defmacro</code> all behave as on the JVM. <code>=</code> is category-aware (<code>&#40;= 3 3.0&#41;</code> ⇒ <code>false</code>) and <code>==</code> is value-equality, exactly as in Clojure.</p><p>The sections below are the genuine divergences, where the absence of the JVM actually shows through. Every example on this page is checked against reference JVM Clojure; the machine-readable list the conformance suite gates against lives in <a href='https://github.com/jolt-lang/jolt/blob/main/test/conformance/known-divergences.edn'><code>test/conformance/known-divergences.edn</code></a>, which is the authority when this page and it disagree.</p><h2 id="no_jvm%2C_no_java_interop">No JVM, no Java interop</h2><p>There is no JVM underneath, so there is no general Java interop, no reflection, and no <code>gen-class</code>/<code>proxy</code>. Interop syntax (<code>Class.</code>, <code>Class/staticMethod</code>, <code>.method</code>) resolves only against a shimmed subset of the <code>java.&#42;</code> standard library; a class token is a name, not a loaded class. See <a href='/docs/host-interop.html'>Host Interop</a> for what's covered, how to register a class Jolt doesn't ship, and how to add a method to one it only part-shims.</p><p>To call C libraries directly (the way the SQLite/Postgres and HTTP-client libraries work), Jolt has a foreign-function interface. See <a href='/docs/native-interop.html'>Native Interop</a>.</p><h2 id="the_java_42_shims_are_not_the_jvm">The <code>java.&#42;</code> shims are not the JVM</h2><p>A shimmed class implements its JVM counterpart's <em>API</em>, in Scheme. It does not bring the JVM's runtime along with it, so a shim can behave correctly call-for-call while everything around it follows Scheme's rules rather than the JVM's. When something surprising happens, check whether the explanation you have in mind is a JVM-runtime explanation:</p><ul><li><strong>No classloaders.</strong> Nothing loads classes at runtime. <code>Class/forName</code> answers only for names the runtime already shims  and throws for anything else, and there is no class path scanning or service-loader discovery.</li><li><strong>No JVM memory model to tune.</strong> Garbage collection is Chez's. JVM heap flags, GC ergonomics, and reference/finalizer  semantics have no counterpart.</li><li><strong>Recursion goes much deeper.</strong> The stack lives on the heap, so the limit is sized from memory (80% of the heap ceiling by  default, per thread) rather than from <code>-Xss</code>. Recursion the JVM stops at ten or twenty thousand  frames runs to millions here; past the limit it throws the same <code>java.lang.StackOverflowError</code>, with a message naming the  limit where the JVM's is <code>nil</code>. <code>JOLT&#95;STACK&#95;LIMIT</code> sets or disables it. See <a href='/docs/getting-started.html#stack_depth'>Stack depth</a>.</li><li><strong>Reflection answers about the model, not a class file.</strong> <code>&#40;count &#40;.getMethods String&#41;&#41;</code> is <code>5</code> where the JVM reports 96, and <code>&#40;supers String&#41;</code> lists 4 ancestors rather than 6:  Jolt reports what its registries know a class declares, and a class whose methods are implemented as  a Scheme <code>cond</code> has nothing to enumerate.</li></ul><h2 id="numbers">Numbers</h2><p>Jolt has one integer type. The narrowing constructors are accepted and return the same value, so the <em>class</em> collapses:</p><pre><code class="clojure">&#40;class &#40;byte 5&#41;&#41;     ;; Jolt: java.lang.Long   JVM: java.lang.Byte
-&#40;class &#40;int 5&#41;&#41;      ;; Jolt: java.lang.Long   JVM: java.lang.Integer
-&#40;class &#40;bigint 21&#41;&#41;  ;; Jolt: java.lang.Long   JVM: clojure.lang.BigInt
-</code></pre><p>Arithmetic values agree; only the box type differs. Code that dispatches on <code>&#40;class n&#41;</code> or on <code>instance?</code> for a numeric type is the code that notices.</p><p>Two related edges: <code>&#40;format &quot;%x&quot; -1&#41;</code> prints <code>&quot;ff&quot;</code> (the narrowest width that holds the value) where the JVM pads to a 64-bit <code>&quot;ffffffffffffffff&quot;</code>; and <code>&#40;double \a&#41;</code> returns <code>97.0</code> where the JVM throws <code>ClassCastException</code>.</p><p>The one integer type also means a <code>BigInt</code> inside the long range is indistinguishable from a long: <code>&#40;Math/abs 2N&#41;</code> answers <code>2</code>, where the JVM finds no <code>abs</code> taking a <code>BigInt</code> and throws.</p><p><code>Math</code> and <code>StrictMath</code> transcendentals (<code>sin</code>, <code>cos</code>, <code>tan</code>, <code>asin</code>, <code>acos</code>, <code>atan</code>, <code>atan2</code>, <code>sinh</code>, <code>cosh</code>, <code>tanh</code>, <code>exp</code>, <code>expm1</code>, <code>log</code>, <code>log1p</code>, <code>pow</code>, <code>hypot</code>, and <code>clojure.math</code>'s same functions) come from the platform's libm, so their last digit can differ from the JVM's: <code>&#40;Math/sinh 2.0&#41;</code> is <code>3.6268604078470186</code> with macOS's libm and <code>3.626860407847019</code> on JDK 21. The JVM's own answer varies too, since HotSpot computes some of these with per-CPU intrinsics rather than StrictMath's fdlibm.</p><h2 id="sequences_and_collections">Sequences and collections</h2><p>Chunking differs in one place: building a <code>dedupe</code> sequence realizes nothing on Jolt, where the JVM forces the first 32-element chunk just to construct it. Code that depends on chunk-boundary side effects sees a different number of them.</p><h2 id="codepoint_strings">Codepoint strings</h2><p>Strings are Chez strings: codepoint-indexed, with no UTF-16 surrogate pairs. <code>count</code>, <code>seq</code>, <code>subs</code>, and <code>nth</code> all index codepoints, so <code>&#40;count &quot;😀&quot;&#41;</code> is 1 where the JVM answers 2, and <code>subs</code> never splits a character in half. Only code doing UTF-16 unit arithmetic notices the difference.</p><p>The same model holds at a <code>Writer</code>: <code>write&#40;int&#41;</code> with a supplementary code point (U+10000 to U+10FFFF) writes it whole, where the JDK keeps the int's low 16 bits and writes a different character without an error. A library that writes text char by char with <code>&#40;.write w &#40;int c&#41;&#41;</code> keeps its emoji. Ints past U+10FFFF or below 0 keep the low 16 bits, as on the JDK.</p><pre><code class="clojure">&#40;let &#91;w &#40;java.io.StringWriter.&#41;&#93; &#40;.write w &#40;int 0x1F512&#41;&#41; &#40;mapv int &#40;str w&#41;&#41;&#41;
-;; Jolt: &#91;128274&#93;   JVM: &#91;62738&#93;
-</code></pre><h2 id="regex_engine">Regex engine</h2><p>Patterns compile through <a href='https://github.com/ashinn/irregex'>irregex</a> (vendored), not <code>java.util.regex</code>, behind a translator that reads Java's grammar: <code>\p{…}</code> classes, the line-terminator set <code>\n \r \r\n NEL LS PS</code> for <code>.</code> <code>&#94;</code> <code>$</code> (with <code>&#40;?d&#41;</code> narrowing it to <code>\n</code>), the inline flags, look-around, atomic groups, back-references, <code>\Q…\E</code>, and a <code>Matcher</code>'s <code>find&#40;int&#41;</code> / <code>region</code>. Capturing patterns use irregex's backtracking matcher, which is the JVM's own engine, so submatch semantics agree; group-free patterns get a DFA when it is affordable and the same backtracker when it is not. <code>Pattern/compile</code> takes the JDK's flags word (<code>Pattern/CASE&#95;INSENSITIVE</code>, <code>MULTILINE</code>, <code>DOTALL</code>, <code>COMMENTS</code>, <code>UNIX&#95;LINES</code>, <code>LITERAL</code> …), but a Jolt regex is its source string and nothing else, so the flags are spelled into it as the equivalent inline group: <code>.flags</code> reads them back, and <code>.pattern</code> answers <code>&quot;&#40;?i&#41;a.c&quot;</code> where the JVM keeps <code>&quot;a.c&quot;</code>. <code>UNICODE&#95;CHARACTER&#95;CLASS</code> is accepted and not yet applied: <code>\w</code> <code>\d</code> <code>\s</code> stay ASCII under it. Divergences that remain are recorded in <code>known-divergences.edn</code>; the one most likely to be met is that a lone surrogate code point has no representation in a code-point string (see above), so <code>&#40;format &quot;%c&quot; 0xD800&#41;</code> prints U+FFFD.</p><h2 id="the_reader">The reader</h2><p>Reader conditionals (<code>#?&#40;…&#41;</code>) are read by default; on the JVM they need <code>{:read-cond :allow}</code> and throw otherwise. The feature set is <code>#{:jolt :clj :default}</code>, so a <code>:jolt</code> clause written before the <code>:clj</code> one is how a library ships a Jolt-specific branch: see <a href='/docs/cljc-interop.html'>Cljc Interop</a>.</p><p>Three more reader differences, all in the direction of reading something the JVM refuses:</p><pre><code class="clojure">&#40;read-string &quot;&quot;&#41;           ;; Jolt: nil        JVM: throws &#40;EOF&#41;
-&#40;read-string &quot;2r1010N&quot;&#41;    ;; Jolt: 10         JVM: NumberFormatException
-&#40;read-string &quot;#foo/bar 5&quot;&#41; ;; Jolt: #foo/bar 5 JVM: throws &#40;no reader fn&#41;
-</code></pre><p>An unregistered tag reads as an inert tagged literal rather than failing, so data carrying a tag you have not registered can be inspected before you decide what to do with it. That is <code>read-string</code> only: the same tag in a source file being compiled is an error naming the tag, the way the JVM's reader raises on it.</p><p>The <code>#</code> dispatch table is also <strong>open for punctuation</strong>, which Clojure's is not: <code>jolt.reader/set-dispatch-macro!</code> puts a reader function on a character. Jolt ships one, <code>#$&quot;a &#126;{x} b &#126;&#40;inc x&#41;&quot;</code>, applying <code>clojure.core.strint</code>'s interpolation grammar at read time. Additive in the same direction as everything else in this section (every <code>#&lt;punctuation&gt;</code> sequence is a read error on the JVM), but a file using it will not read on Clojure. See <a href='/docs/api/reader.html'>Reader Macros & Interpolation</a>.</p><h2 id="namespaces_and_vars">Namespaces and vars</h2><p><code>ns-aliases</code> also takes no argument, answering for the current namespace; on the JVM it takes one.</p><p><strong>A <code>require</code> cycle on one thread loads.</strong> <code>a.core</code> requiring <code>b.core</code>, whose <code>ns</code> form requires <code>a.core</code> back, is the JVM's <code>Cyclic load dependency</code> error; Jolt's loader is modeled on Java class initialization instead, so the thread that owns an in-progress load and asks for it again gets the partially loaded namespace and continues. <code>b.core</code> sees whatever <code>a.core</code> had defined before the <code>require</code>. The same machinery detects a cross-thread or cross-fiber load deadlock the JVM cannot, and raises there instead. Code that relies on the JVM refusing its own cycle does not get the refusal here.</p><h2 id="printing">Printing</h2><p>Jolt renders a lazy sequence by its contents, which is friendlier and deliberately not the JVM's answer:</p><pre><code class="clojure">&#40;str &#40;map inc &#91;1 2&#93;&#41;&#41;
-;; Jolt: &quot;&#40;2 3&#41;&quot;    JVM: &quot;clojure.lang.LazySeq@402&quot;
-</code></pre><h2 id="where_jolt_is_more_permissive">Where Jolt is more permissive</h2><p>Several operations with one reasonable meaning succeed here and throw on the JVM. This is a superset: portable JVM code behaves identically, and only code that <em>depends on the throw</em> differs.</p><pre><code class="clojure">&#40;distinct #{1 2 3}&#41;                    ;; Jolt: &#40;1 3 2&#41;  JVM: UnsupportedOperationException
-&#40;keys &#91;&#91;:a 1&#93; &#91;:b 2&#93;&#93;&#41;                 ;; Jolt: &#40;:a :b&#41;  JVM: ClassCastException
-&#40;.-value {:value 41}&#41;                  ;; Jolt: 41       JVM: IllegalArgumentException
-&#40;clojure.string/replace &quot;abc&quot; \b &quot;XX&quot;&#41; ;; Jolt: &quot;aXXc&quot;   JVM: ClassCastException
-&#40;let &#91;&#94;long x 2.7&#93; x&#41;                   ;; Jolt: 2        JVM: compile error
-</code></pre><p><code>&#40;.-field m&#41;</code> reading a map as an object is the one worth calling out. It makes a map interchangeable with a record for field access, and it will not port back.</p><p>A nil subject puns in <code>clojure.string</code>, <code>subs</code>, the regex searches, <code>alength</code> and <code>aclone</code>, as it already does in <code>get</code> and <code>nth</code>. The JVM throws <code>NullPointerException</code> in all of these:</p><pre><code class="clojure">&#40;clojure.string/upper-case nil&#41;        ;; Jolt: nil      JVM: NullPointerException
-&#40;clojure.string/includes? nil &quot;a&quot;&#41;     ;; Jolt: false    JVM: NullPointerException
-&#40;subs nil 1&#41;                           ;; Jolt: nil      JVM: NullPointerException
-&#40;re-find #&quot;a&quot; nil&#41;                     ;; Jolt: nil      JVM: NullPointerException
-&#40;alength nil&#41;                          ;; Jolt: 0        JVM: throws
-&#40;aclone nil&#41;                           ;; Jolt: nil      JVM: throws
-</code></pre><p>Only the subject puns. A nil needle, replacement or pattern beside a real string still throws, as do method calls on nil and reads through an array type hint.</p><p>On the I/O side, <code>line-seq</code> and <code>file-seq</code> are duck-typed and accept a path string, <code>with-open</code> closes anything carrying a <code>:close</code> function, and <code>spit</code> is atomic: a failure leaves the original file intact, which is stronger than the JVM's guarantee.</p><h2 id="where_jolt_is_stricter">Where Jolt is stricter</h2><p>A call the compiler can prove always throws is a compile error (<code>analyze/type-error</code>, see <a href='/docs/getting-started.html'>Getting Started</a>). The JVM compiles such a call and throws only if it runs, so a call in a branch that never runs is refused here and accepted there:</p><pre><code class="clojure">&#40;defn f &#91;x&#93; &#40;if &#40;string? x&#41; &#40;inc x&#41; x&#41;&#41;
-;; Jolt: error&#91;analyze/type-error&#93;: `inc` requires a number, but argument 1 &#40;`x`&#41; is a string ...
-;; JVM:  #'user/f, and &#40;f 1&#41; is 1
-</code></pre><h2 id="dependencies_org_clojure_clojure_is_terminal">Dependencies: <code>org.clojure/clojure</code> is terminal</h2><p><code>org.clojure/clojure</code> contributes no transitive dependencies in Jolt, so a project that declares only Clojure does <strong>not</strong> get <code>spec.alpha</code> and <code>core.specs.alpha</code> along with it. Requiring <code>clojure.spec.alpha</code> then fails with a message that reads like a coverage gap rather than a missing coordinate:</p><pre><code>Could not locate clojure/spec/alpha.jolt &#40;or .clj/.cljc&#41; on the source roots
-</code></pre><p>Declare them explicitly:</p><pre><code class="clojure">{:deps {org.clojure/clojure          {:mvn/version &quot;1.12.0&quot;}
+      <p>Jolt targets Clojure semantics but runs on Scheme, not the JVM. Most portable Clojure runs
+unchanged: persistent collections (32-way-trie vectors, HAMT maps/sets, RRB vectors), the numeric
+tower (exact integers, bignums, ratios, doubles, and <code>BigDecimal</code> with <code>M</code> literals and <code>with-precision</code>),
+lazy and infinite sequences, transducers, destructuring, multimethods with hierarchies, protocols
+and records, metadata, namespaces, atoms, refs and software transactional memory
+(<code>ref</code>/<code>dosync</code>/<code>alter</code>/<code>commute</code>/<code>ref-set</code>/<code>ensure</code>), <code>future</code>/<code>promise</code>/<code>agent</code>/<code>pmap</code>, <code>clojure.core.async</code>, and
+runtime <code>eval</code>/<code>load-string</code>/<code>defmacro</code> all behave as on the JVM. <code>=</code> is category-aware (<code>(= 3 3.0)</code> ⇒
+<code>false</code>) and <code>==</code> is value-equality, exactly as in Clojure.</p>
+<p>The sections below are the genuine divergences, where the absence of the JVM actually shows through.
+Every example on this page is checked against reference JVM Clojure; the machine-readable list the
+conformance suite gates against lives in <a href="https://github.com/jolt-lang/jolt/blob/main/test/conformance/known-divergences.edn"><code>test/conformance/known-divergences.edn</code></a>, which is the authority when this page and it
+disagree.</p>
+<h2 id="no_jvm%2C_no_java_interop">No JVM, no Java interop</h2>
+<p>There is no JVM underneath, so there is no general Java
+interop, no reflection, and no <code>gen-class</code>/<code>proxy</code>. Interop syntax (<code>Class.</code>, <code>Class/staticMethod</code>, <code>.method</code>) resolves
+only against a shimmed subset of the <code>java.*</code> standard library; a class token is a name, not a loaded
+class. See <a href="/docs/host-interop.html">Host Interop</a> for what's covered, how to register a class Jolt doesn't ship, and how to add a
+method to one it only part-shims.</p>
+<p>To call C libraries directly (the way the SQLite/Postgres and HTTP-client libraries work), Jolt has
+a foreign-function interface. See <a href="/docs/native-interop.html">Native Interop</a>.</p>
+<h2 id="the_java_42_shims_are_not_the_jvm">The <code>java.*</code> shims are not the JVM</h2>
+<p>A shimmed class implements its JVM counterpart's <em>API</em>, in Scheme. It does not bring the JVM's
+runtime along with it, so a shim can behave correctly call-for-call while everything around it
+follows Scheme's rules rather than the JVM's. When something surprising happens, check whether the
+explanation you have in mind is a JVM-runtime explanation:</p>
+<ul>
+<li><strong>No classloaders.</strong> Nothing loads classes at runtime. <code>Class/forName</code> answers only for names the runtime already shims
+and throws for anything else, and there is no class path scanning or service-loader discovery.</li>
+<li><strong>No JVM memory model to tune.</strong> Garbage collection is Chez's. JVM heap flags, GC ergonomics, and reference/finalizer
+semantics have no counterpart.</li>
+<li><strong>Recursion goes much deeper.</strong> The stack lives on the heap, so the limit is sized from memory (an eighth of the heap ceiling
+by default, up to 1 GB, per thread) rather than from <code>-Xss</code>. Recursion the JVM stops at ten or twenty thousand
+frames runs to millions here; past the limit it throws the same <code>java.lang.StackOverflowError</code>, with a message naming the
+limit where the JVM's is <code>nil</code>. <code>JOLT_STACK_LIMIT</code> sets or disables it. See <a href="/docs/getting-started.html#stack_depth">Stack depth</a>.</li>
+<li><strong>Reflection answers about the model, not a class file.</strong> <code>(count (.getMethods String))</code> is <code>5</code> where the JVM reports 96, and <code>(supers String)</code> lists 4 ancestors rather than 6:
+Jolt reports what its registries know a class declares, and a class whose methods are implemented as
+a Scheme <code>cond</code> has nothing to enumerate.</li>
+</ul>
+<h2 id="numbers">Numbers</h2>
+<p>Jolt has one integer type. The narrowing constructors are accepted and return the same value, so the
+<em>class</em> collapses:</p>
+<pre><code class="clojure">(class (byte 5))     ;; Jolt: java.lang.Long   JVM: java.lang.Byte
+(class (int 5))      ;; Jolt: java.lang.Long   JVM: java.lang.Integer
+(class (bigint 21))  ;; Jolt: java.lang.Long   JVM: clojure.lang.BigInt
+</code></pre>
+<p>Arithmetic values agree; only the box type differs. Code that dispatches on <code>(class n)</code> or on <code>instance?</code>
+for a numeric type is the code that notices.</p>
+<p>Two related edges: <code>(format &quot;%x&quot; -1)</code> prints <code>&quot;ff&quot;</code> (the narrowest width that holds the value) where the JVM
+pads to a 64-bit <code>&quot;ffffffffffffffff&quot;</code>; and <code>(double \a)</code> returns <code>97.0</code> where the JVM throws <code>ClassCastException</code>.</p>
+<p>The one integer type also means a <code>BigInt</code> inside the long range is indistinguishable from a long:
+<code>(Math/abs 2N)</code> answers <code>2</code>, where the JVM finds no <code>abs</code> taking a <code>BigInt</code> and throws.</p>
+<p><code>Math</code> and <code>StrictMath</code> transcendentals (<code>sin</code>, <code>cos</code>, <code>tan</code>, <code>asin</code>, <code>acos</code>, <code>atan</code>, <code>atan2</code>, <code>sinh</code>, <code>cosh</code>,
+<code>tanh</code>, <code>exp</code>, <code>expm1</code>, <code>log</code>, <code>log1p</code>, <code>pow</code>, <code>hypot</code>, and <code>clojure.math</code>'s same functions) come from the
+platform's libm, so their last digit can differ from the JVM's: <code>(Math/sinh 2.0)</code> is <code>3.6268604078470186</code> with
+macOS's libm and <code>3.626860407847019</code> on JDK 21. The JVM's own answer varies too, since HotSpot computes some of
+these with per-CPU intrinsics rather than StrictMath's fdlibm.</p>
+<h2 id="sequences_and_collections">Sequences and collections</h2>
+<p>Chunking differs in one place: building a <code>dedupe</code> sequence realizes nothing on Jolt, where the JVM forces
+the first 32-element chunk just to construct it. Code that depends on chunk-boundary side effects sees a
+different number of them.</p>
+<h2 id="codepoint_strings">Codepoint strings</h2>
+<p>Strings are Chez strings: codepoint-indexed, with no UTF-16 surrogate pairs. <code>count</code>, <code>seq</code>,
+<code>subs</code>, and <code>nth</code> all index codepoints, so <code>(count &quot;😀&quot;)</code> is 1 where the JVM answers 2, and <code>subs</code>
+never splits a character in half. Only code doing UTF-16 unit arithmetic notices the difference.</p>
+<p>The same model holds at a <code>Writer</code>: <code>write(int)</code> with a supplementary code point (U+10000 to U+10FFFF) writes it whole, where
+the JDK keeps the int's low 16 bits and writes a different character without an error. A library that writes text char by
+char with <code>(.write w (int c))</code> keeps its emoji. Ints past U+10FFFF or below 0 keep the low 16 bits, as on the JDK.</p>
+<pre><code class="clojure">(let [w (java.io.StringWriter.)] (.write w (int 0x1F512)) (mapv int (str w)))
+;; Jolt: [128274]   JVM: [62738]
+</code></pre>
+<h2 id="regex_engine">Regex engine</h2>
+<p>Patterns compile through <a href="https://github.com/ashinn/irregex">irregex</a> (vendored), not <code>java.util.regex</code>, behind a translator that reads Java's
+grammar: <code>\p{…}</code> classes, the line-terminator set <code>\n \r \r\n NEL LS PS</code> for <code>.</code> <code>^</code> <code>$</code> (with <code>(?d)</code>
+narrowing it to <code>\n</code>), the inline flags, look-around, atomic groups, back-references, <code>\Q…\E</code>,
+and a <code>Matcher</code>'s <code>find(int)</code> / <code>region</code>. Capturing patterns use irregex's backtracking matcher, which
+is the JVM's own engine, so submatch semantics agree; group-free patterns get a DFA when it is
+affordable and the same backtracker when it is not. <code>Pattern/compile</code> takes the JDK's flags word (<code>Pattern/CASE_INSENSITIVE</code>,
+<code>MULTILINE</code>, <code>DOTALL</code>, <code>COMMENTS</code>, <code>UNIX_LINES</code>, <code>LITERAL</code> …), but a Jolt regex is its source string and
+nothing else, so the flags are spelled into it as the equivalent inline group: <code>.flags</code> reads them
+back, and <code>.pattern</code> answers <code>&quot;(?i)a.c&quot;</code> where the JVM keeps <code>&quot;a.c&quot;</code>. <code>UNICODE_CHARACTER_CLASS</code> is accepted and not yet
+applied: <code>\w</code> <code>\d</code> <code>\s</code> stay ASCII under it. Divergences that remain are recorded in
+<code>known-divergences.edn</code>; the one most likely to be met is that a lone surrogate code point has no representation in
+a code-point string (see above), so <code>(format &quot;%c&quot; 0xD800)</code> prints U+FFFD.</p>
+<h2 id="the_reader">The reader</h2>
+<p>Reader conditionals (<code>#?(…)</code>) are read by default; on the JVM they need <code>{:read-cond :allow}</code> and throw otherwise.
+The feature set is <code>#{:jolt :clj :default}</code>, so a <code>:jolt</code> clause written before the <code>:clj</code> one is how a library
+ships a Jolt-specific branch: see <a href="/docs/cljc-interop.html">Cljc Interop</a>.</p>
+<p>Three more reader differences, all in the direction of reading something the JVM refuses:</p>
+<pre><code class="clojure">(read-string &quot;&quot;)           ;; Jolt: nil        JVM: throws (EOF)
+(read-string &quot;2r1010N&quot;)    ;; Jolt: 10         JVM: NumberFormatException
+(read-string &quot;#foo/bar 5&quot;) ;; Jolt: #foo/bar 5 JVM: throws (no reader fn)
+</code></pre>
+<p>An unregistered tag reads as an inert tagged literal rather than failing, so data carrying a tag you
+have not registered can be inspected before you decide what to do with it. That is <code>read-string</code> only: the
+same tag in a source file being compiled is an error naming the tag, the way the JVM's reader raises
+on it.</p>
+<p>The <code>#</code> dispatch table is also <strong>open for punctuation</strong>, which Clojure's is not: <code>jolt.reader/set-dispatch-macro!</code> puts a reader function
+on a character. Jolt ships one, <code>#$&quot;a ~{x} b ~(inc x)&quot;</code>, applying <code>clojure.core.strint</code>'s interpolation grammar at read time.
+Additive in the same direction as everything else in this section (every <code>#&lt;punctuation&gt;</code> sequence is a read
+error on the JVM), but a file using it will not read on Clojure. See <a href="/docs/api/reader.html">Reader Macros &amp; Interpolation</a>.</p>
+<h2 id="namespaces_and_vars">Namespaces and vars</h2>
+<p><code>ns-aliases</code> also takes no argument, answering for the current namespace; on the JVM it takes one.</p>
+<p><strong>A <code>require</code> cycle on one thread loads.</strong> <code>a.core</code> requiring <code>b.core</code>, whose <code>ns</code> form requires <code>a.core</code> back, is the JVM's <code>Cyclic load dependency</code>
+error; Jolt's loader is modeled on Java class initialization instead, so the thread that owns an
+in-progress load and asks for it again gets the partially loaded namespace and continues. <code>b.core</code>
+sees whatever <code>a.core</code> had defined before the <code>require</code>. The same machinery detects a cross-thread or
+cross-fiber load deadlock the JVM cannot, and raises there instead. Code that relies on the JVM
+refusing its own cycle does not get the refusal here.</p>
+<h2 id="printing">Printing</h2>
+<p>Jolt renders a lazy sequence by its contents, which is friendlier and deliberately not the JVM's
+answer:</p>
+<pre><code class="clojure">(str (map inc [1 2]))
+;; Jolt: &quot;(2 3)&quot;    JVM: &quot;clojure.lang.LazySeq@402&quot;
+</code></pre>
+<h2 id="where_jolt_is_more_permissive">Where Jolt is more permissive</h2>
+<p>Several operations with one reasonable meaning succeed here and throw on the JVM. This is a
+superset: portable JVM code behaves identically, and only code that <em>depends on the throw</em> differs.</p>
+<pre><code class="clojure">(distinct #{1 2 3})                    ;; Jolt: (1 3 2)  JVM: UnsupportedOperationException
+(keys [[:a 1] [:b 2]])                 ;; Jolt: (:a :b)  JVM: ClassCastException
+(.-value {:value 41})                  ;; Jolt: 41       JVM: IllegalArgumentException
+(clojure.string/replace &quot;abc&quot; \b &quot;XX&quot;) ;; Jolt: &quot;aXXc&quot;   JVM: ClassCastException
+(let [^long x 2.7] x)                   ;; Jolt: 2        JVM: compile error
+</code></pre>
+<p><code>(.-field m)</code> reading a map as an object is the one worth calling out. It makes a map interchangeable with
+a record for field access, and it will not port back.</p>
+<p>A nil subject puns in <code>clojure.string</code>, <code>subs</code>, the regex searches, <code>alength</code> and <code>aclone</code>, as it already does in
+<code>get</code> and <code>nth</code>. The JVM throws <code>NullPointerException</code> in all of these:</p>
+<pre><code class="clojure">(clojure.string/upper-case nil)        ;; Jolt: nil      JVM: NullPointerException
+(clojure.string/includes? nil &quot;a&quot;)     ;; Jolt: false    JVM: NullPointerException
+(subs nil 1)                           ;; Jolt: nil      JVM: NullPointerException
+(re-find #&quot;a&quot; nil)                     ;; Jolt: nil      JVM: NullPointerException
+(alength nil)                          ;; Jolt: 0        JVM: throws
+(aclone nil)                           ;; Jolt: nil      JVM: throws
+</code></pre>
+<p>Only the subject puns. A nil needle, replacement or pattern beside a real string still throws, as do method
+calls on nil and reads through an array type hint.</p>
+<p>On the I/O side, <code>line-seq</code> and <code>file-seq</code> are duck-typed and accept a path string, <code>with-open</code> closes
+anything carrying a <code>:close</code> function, and <code>spit</code> is atomic: a failure leaves the original file
+intact, which is stronger than the JVM's guarantee.</p>
+<h2 id="where_jolt_is_stricter">Where Jolt is stricter</h2>
+<p>A call the compiler can prove always throws is a compile error (<code>analyze/type-error</code>, see
+<a href="/docs/getting-started.html">Getting Started</a>). The JVM compiles such a call and throws only if it runs, so a
+call in a branch that never runs is refused here and accepted there:</p>
+<pre><code class="clojure">(defn f [x] (if (string? x) (inc x) x))
+;; Jolt: error[analyze/type-error]: `inc` requires a number, but argument 1 (`x`) is a string ...
+;; JVM:  #'user/f, and (f 1) is 1
+</code></pre>
+<h2 id="dependencies_org_clojure_clojure_is_terminal">Dependencies: <code>org.clojure/clojure</code> is terminal</h2>
+<p><code>org.clojure/clojure</code> contributes no transitive dependencies in Jolt, so a project that declares only Clojure does
+<strong>not</strong> get <code>spec.alpha</code> and <code>core.specs.alpha</code> along with it. Requiring <code>clojure.spec.alpha</code> then fails with a message that
+reads like a coverage gap rather than a missing coordinate:</p>
+<pre><code>Could not locate clojure/spec/alpha.jolt (or .clj/.cljc) on the source roots
+</code></pre>
+<p>Declare them explicitly:</p>
+<pre><code class="clojure">{:deps {org.clojure/clojure          {:mvn/version &quot;1.12.0&quot;}
         org.clojure/spec.alpha       {:mvn/version &quot;0.5.238&quot;}
         org.clojure/core.specs.alpha {:mvn/version &quot;0.4.74&quot;}}}
-</code></pre><p>The same applies to <code>org.clojure/clojurescript</code>.</p><h2 id="coverage">Coverage</h2><p><code>clojure.core</code> is implemented function by function against a conformance corpus whose expected values come from reference JVM Clojure. Coverage is broad but not total: a namespace can load with most functions working and a few not yet implemented. The per-function coverage lives in the <a href='/docs/spec/README.html'>language specification</a>.</p><h2 id="the_jolt_extension">The <code>.jolt</code> extension</h2><p>A namespace's source can be <code>foo.jolt</code> as well as <code>foo.clj</code> or <code>foo.cljc</code>, and the three are the same language; the reader, analyzer, and emitter never look at the extension. <code>.jolt</code> is a marker for readers and tooling. It says the file uses jolt-specific interop and is not portable Clojure. It resolves first, so a library can ship a portable <code>foo.cljc</code> next to a <code>foo.jolt</code> that wins on Jolt, the way <code>.clj</code> wins over <code>.cljc</code> on the JVM. <code>data&#95;readers.jolt</code> works like <code>data&#95;readers.clj</code> too. See <a href='/docs/cljc-interop.html'>Cljc Interop</a>.</p>
+</code></pre>
+<p>The same applies to <code>org.clojure/clojurescript</code>.</p>
+<h2 id="coverage">Coverage</h2>
+<p><code>clojure.core</code> is implemented function by function against a conformance corpus whose expected values come
+from reference JVM Clojure. Coverage is broad but not total: a namespace can load with most
+functions working and a few not yet implemented. The per-function coverage lives in the <a href="/docs/spec/README.html">language specification</a>.</p>
+<h2 id="the_jolt_extension">The <code>.jolt</code> extension</h2>
+<p>A namespace's source can be <code>foo.jolt</code> as well as <code>foo.clj</code> or <code>foo.cljc</code>, and the three are the same
+language; the reader, analyzer, and emitter never look at the extension. <code>.jolt</code> is a marker for
+readers and tooling. It says the file uses jolt-specific interop and is not portable Clojure. It
+resolves first, so a library can ship a portable <code>foo.cljc</code> next to a <code>foo.jolt</code> that wins on Jolt, the
+way <code>.clj</code> wins over <code>.cljc</code> on the JVM. <code>data_readers.jolt</code> works like <code>data_readers.clj</code> too. See <a href="/docs/cljc-interop.html">Cljc Interop</a>.</p>
+
     </div>
   </main>
 </div>

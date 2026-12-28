@@ -4,6 +4,7 @@
    library tags and SHAs)."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
+            [jolt.process :as process]
             [site.util :as util]))
 
 (def site-url "https://jolt-lang.net")
@@ -102,19 +103,13 @@
        last))
 
 (defn- run-cmd
-  "Run a process and return {:exit code :out stdout+stderr}. Uses ProcessBuilder
-   directly so no Clojure agent pool is started (clojure.java.shell/sh would
-   keep the JVM alive for 60s after the build exits)."
+  "Run a process and return {:exit code :out stdout+stderr}."
   [args]
-  (let [pb (doto (ProcessBuilder. (into-array String args))
-             (.redirectErrorStream true))
-        _  (doto (.environment pb)
-             (.put "GIT_TERMINAL_PROMPT" "0"))
-        p  (.start pb)]
-    (with-open [r (io/reader (.getInputStream p))]
-      (let [out (slurp r)]
-        {:exit (.waitFor p)
-         :out out}))))
+  (select-keys
+    (apply process/sh {:extra-env {"GIT_TERMINAL_PROMPT" "0"}
+                       :err :out}
+           args)
+    [:exit :out]))
 
 (defn- ls-remote-tags [url]
   (let [{:keys [exit out]}

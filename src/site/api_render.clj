@@ -1,9 +1,8 @@
 (ns site.api-render
   (:require [clojure.string :as str]
             [hiccup.core :as hiccup :refer [h]]
-            [markdown.core :refer [md-to-html-string]]
-            [site.api :as api])
-  (:import [java.security MessageDigest]))
+            [site.api :as api]
+            [site.util :as util]))
 
 (defn- source-url [revision {:keys [file repo-file line]}]
   (when (and revision (or repo-file file) line)
@@ -14,10 +13,16 @@
     [:a.api-source {:href url :target "_blank" :rel "noopener"}
      (h (str (:file source) ":" (:line source)))]))
 
-(defn- short-hash [value]
-  (let [digest (.digest (MessageDigest/getInstance "SHA-256")
-                        (.getBytes (pr-str value) "UTF-8"))]
-    (apply str (map #(format "%02x" %) (take 6 digest)))))
+(defn- short-hash
+  "Twelve hex digits of the 64-bit FNV-1a hash of `value` as printed. It only
+   keeps anchors apart, and Jolt has no MessageDigest without OpenSSL."
+  [value]
+  (let [hash (reduce (fn [hash b]
+                       (unchecked-multiply (bit-xor hash (bit-and (long b) 0xff))
+                                           0x100000001b3))
+                     (unchecked-long 0xcbf29ce484222325)
+                     (.getBytes (pr-str value) "UTF-8"))]
+    (subs (format "%016x" hash) 0 12)))
 
 (defn- anchor-slug [value]
   (let [slug (str/replace value #"[^A-Za-z0-9_-]+" "-")]
@@ -28,7 +33,7 @@
 (defn- markdown-doc [prefix doc]
   (let [heading-index (atom 0)
         prefix (anchor-slug prefix)]
-    (str/replace (md-to-html-string doc)
+    (str/replace (util/docstring->html doc)
                  #"<h([23])(?![^>]*\bid=)([^>]*)>"
                  (fn [[_ level attrs]]
                    (str "<h" level " id=\"" prefix "-heading-"

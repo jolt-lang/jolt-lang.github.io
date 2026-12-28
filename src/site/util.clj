@@ -1,33 +1,16 @@
 (ns site.util
-  (:require [markdown.core :as md]
-            [crouton.html :as html]
+  (:require [buzz-parse.html :as html]
             [hiccup.core :as hiccup]
+            [jotdown.core :as jotdown]
+            [jotdown.html :as jotdown-html]
             [clojure.edn :as edn]
             [clojure.java.io :refer [resource]]
             [clojure.string :as s]))
 
-(defn remove-div-spans [text state]
-  (let [opener #"&lt;(boot|lein)-div&gt;"
-        closer #"&lt;/(boot|lein)-div&gt;"]
-    (if (or (:codeblock state)
-            (:code state))
-      [(-> text
-           (s/replace opener "<div class=\"$1\">")
-           (s/replace closer "</div>"))
-       state]
-      [text state])))
-
-(defn format-time
-  "formats the time using SimpleDateFormat, the default format is
-   \"dd MMM, yyyy\" and a custom one can be passed in as the second argument"
-  ([time] (format-time time "dd MMM, yyyy"))
-  ([time fmt]
-   (.format (new java.text.SimpleDateFormat fmt) time)))
-
 (defn slurp-resource
-  "reads a markdown file from resources/md and returns an HTML string"
+  "Reads a file from resources and returns its contents as a string."
   [filename]
-  (->> filename resource slurp))
+  (slurp (resource filename)))
 
 (defn load-doc-pages []
   (edn/read-string (slurp (resource "docpages.edn"))))
@@ -48,21 +31,71 @@
       (s/replace #"[^a-z0-9]+" "_")
       (s/replace #"^_+|_+$" "")))
 
-(defn fix-heading-ids
-  "markdown-clj derives a heading's id from its RENDERED text, so a heading
-   holding inline markup gets the tags in its id (id=\"<code>:varargs</code>\")
-   — URL-encoded since markdown-clj 1.12 (id=\"%3Ccode%3E%3Avarargs%3C%2Fcode%3E\"),
-   which is why the check decodes first. Rewrite those to a slug of the text.
-   The table of contents reads ids back out of this HTML, so both sides stay in
-   agreement; a heading without markup keeps markdown-clj's id, which existing
-   links point at."
+(def ^:private code-entities
+  [["*" "&#42;"] ["^" "&#94;"] ["_" "&#95;"] ["~" "&#126;"]
+   ["[" "&#91;"] ["]" "&#93;"] ["(" "&#40;"] [")" "&#41;"]])
+
+(defn- restore-code-entities
+  "markdown-clj escaped these characters inside inline code as numeric
+   entities before deriving a heading's id. Jotdown leaves them literal, so
+   put the entities back when deriving the id to keep existing anchors."
+  [inner]
+  (s/replace inner #"(?s)<code>(.*?)</code>"
+             (fn [[whole content]]
+               (str "<code>"
+                    (reduce (fn [text [char entity]]
+                              (s/replace text char entity))
+                            content
+                            code-entities)
+                    "</code>"))))
+
+(defn- unescape-html
+  "The characters Jotdown escapes in text, back to the characters they are."
+  [text]
+  (-> text
+      (s/replace "&lt;" "<")
+      (s/replace "&gt;" ">")
+      (s/replace "&quot;" "\"")
+      (s/replace "&#39;" "'")
+      (s/replace "&amp;" "&")))
+
+(defn heading-id
+  "The id old markdown-clj assigned to a heading whose rendered inner HTML
+   is `inner`, kept so anchors already published keep resolving. Plain
+   headings keep markdown-clj's URL-encoded underscore slug; headings holding
+   inline markup get a slug of their text."
+  [inner]
+  (let [inner (-> inner s/trim restore-code-entities)]
+    (if (s/includes? inner "<")
+      (slugify (s/replace inner #"<[^>]*>" ""))
+      (-> (unescape-html inner)
+          (s/replace #"\s+" "_")
+          s/lower-case
+          (java.net.URLEncoder/encode "UTF-8")))))
+
+(defn add-heading-ids
+  "Gives every heading Jotdown renders the id markdown-clj used to give it."
   [html]
-  (s/replace html #"<h([123]) id=\"([^\"]*)\">"
-             (fn [[whole level id]]
-               (let [decoded (java.net.URLDecoder/decode id "UTF-8")]
-                 (if (s/includes? decoded "<")
-                   (str "<h" level " id=\"" (slugify (s/replace decoded #"<[^>]*>" "")) "\">")
-                   whole)))))
+  (s/replace html #"(?s)<h([1-6])>(.*?)</h\1>"
+             (fn [[_ level inner]]
+               (str "<h" level " id=\"" (heading-id inner) "\">"
+                    inner "</h" level ">"))))
+
+(defn- code-block-classes
+  "markdown-clj gave fenced code the language itself as its class; Jotdown
+   prefixes it with language-. Keep the class the stylesheet expects."
+  [html]
+  (s/replace html #"<pre><code class=\"language-([^\"]+)\">"
+             (fn [[_ lang]] (str "<pre><code class=\"" lang "\">"))))
+
+(defn markdown->html
+  "Renders markdown with Jotdown's GitHub dialect, adding the heading ids and
+   code classes the site relies on."
+  [markdown]
+  (-> (jotdown/parse-as markdown :github)
+      jotdown/html
+      add-heading-ids
+      code-block-classes))
 
 (defn wrap-tables
   "Wrap each table in a scroll container, so a table wider than a narrow
@@ -72,23 +105,31 @@
       (s/replace "<table>" "<div class=\"table-scroll\"><table>")
       (s/replace "</table>" "</table></div>")))
 
+(defn docstring->html
+  "Renders a docstring's markdown. Docstrings write placeholders such as
+   <name> outside code, so raw HTML is escaped as text instead of passed
+   through. Headings get no ids; the caller has to keep them unique."
+  [docstring]
+  (-> (jotdown/parse-as docstring :github)
+      jotdown/hiccup
+      jotdown-html/hiccup->html
+      code-block-classes
+      wrap-tables))
+
 (defn parse-doc [name]
-  (-> (md/md-to-html-string
-       (slurp-resource (str "md/" name))
-       :heading-anchors true
-       :code-style #(str "class=\"" % "\"")
-       :replacement-transformers (conj markdown.transformers/transformer-vector remove-div-spans))
-      fix-heading-ids
+  (-> (slurp-resource (str "md/" name))
+      markdown->html
       wrap-tables))
 
 (defn get-headings [content]
   (reduce
-    (fn [headings {:keys [tag attrs content] :as elm}]
-      (if (and (some #{tag} [:h1 :h2 :h3]) (:id attrs))
-        (conj headings elm)
-        (if-let [more-headings (get-headings content)]
-          (into headings more-headings)
-          headings)))
+    (fn [headings node]
+      (if (map? node)
+        (let [{:keys [tag attrs content]} node]
+          (if (and (some #{tag} [:h1 :h2 :h3]) (:id attrs))
+            (conj headings node)
+            (into headings (get-headings content))))
+        headings))
     [] content))
 
 (defn make-links [headings]
@@ -119,10 +160,7 @@
 (defn generate-toc [content]
   (when content
     (-> content
-        (.getBytes)
-        (java.io.ByteArrayInputStream.)
-        html/parse
-        :content
+        html/parse-fragment
         get-headings
         make-links)))
 

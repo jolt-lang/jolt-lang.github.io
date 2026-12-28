@@ -1,9 +1,10 @@
 (ns site.api
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [clojure.pprint :as pprint]
-            [clojure.string :as str])
-  (:import [clojure.lang LineNumberingPushbackReader]))
+            [clojure.string :as str]
+            [jolt.process :as process])
+  (:import [clojure.lang LineNumberingPushbackReader]
+           [java.io StringReader]))
 
 (def latest-stable-url
   "https://github.com/jolt-lang/jolt/releases/latest/download/jolt-api.edn")
@@ -231,8 +232,22 @@
                       {:path [] :line (.getLineNumber reader)}
                       error)))))
 
+(defn- fetch
+  "The body of an http(s) URL. Jolt's io/reader only opens files, so curl does
+   the request, as git does for the library versions."
+  [url]
+  (let [{:keys [exit out err]} (process/sh "curl" "-fsSL" url)]
+    (when-not (zero? exit)
+      (fail! (str "Could not download API manifest: " (str/trim err)) [] nil {:url url}))
+    out))
+
+(defn- open-source [source]
+  (if (re-find #"^https?://" (str source))
+    (StringReader. (fetch (str source)))
+    (io/reader source)))
+
 (defn- read-manifest [source]
-  (with-open [reader (LineNumberingPushbackReader. (io/reader source))]
+  (with-open [reader (LineNumberingPushbackReader. (open-source source))]
     (let [manifest (read-edn reader)]
       (when (= ::eof manifest)
         (fail! "API manifest is empty" [] (.getLineNumber reader) {}))
@@ -252,11 +267,24 @@
                         {:path [] :line nil}
                         error))))))
 
+(defn- manifest-lines
+  "The manifest as EDN with each namespace, class and coverage row on its own
+   line, so a new release diffs entry by entry. pprint would take over ten
+   seconds on a full manifest."
+  [manifest]
+  (let [sections [:namespaces :classes :coverage]]
+    (concat
+      [(str "{" (str/join ",\n " (for [[k v] (sort-by key (apply dissoc manifest sections))]
+                                   (str (pr-str k) " " (pr-str v)))))]
+      (for [section sections]
+        (str " " (pr-str section) "\n [" (str/join "\n  " (map pr-str (get manifest section))) "]"))
+      ["}"])))
+
 (defn write-manifest! [manifest destination]
   (io/make-parents destination)
-  (with-open [writer (io/writer destination)]
-    (binding [*out* writer]
-      (pprint/pprint manifest)))
+  (binding [*print-length* nil
+            *print-level* nil]
+    (spit destination (str (str/join "\n" (manifest-lines manifest)) "\n")))
   destination)
 
 (defn- by-name [entries]

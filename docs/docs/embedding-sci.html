@@ -128,6 +128,10 @@
       </li>
       
       <li >
+        <a href="/docs/gpu-kernels.html">GPU Kernels</a>
+      </li>
+      
+      <li >
         <a href="/docs/performance-idioms.html">Performance Idioms</a>
       </li>
       
@@ -255,66 +259,101 @@
     </nav>
     
     <div id="content">
-      <h1 id="embedding_sci">Embedding SCI</h1><p><a href='https://github.com/babashka/sci'>SCI</a> (the Small Clojure Interpreter behind babashka) (runs on Jolt as an ordinary dependency, and a Jolt program can use it the way a JVM program does: to evaluate user-supplied code, plugins or extensions in a sandboxed context. This page covers the one place where an embedder has to know something Jolt-specific: <strong>sharing a host protocol</strong> with the code SCI evaluates. Everything else) (<code>sci/init</code>, <code>sci/eval-string&#42;</code>, <code>:classes</code>, <code>:namespaces</code>, <code>copy-var&#42;</code> of functions and values) works as documented by SCI.</p><pre><code class="clojure">{:deps {org.babashka/sci {:mvn/version &quot;0.13.53&quot;}}}
-</code></pre><h2 id="sharing_functions_and_values">Sharing functions and values</h2><p><code>sci/copy-var&#42;</code> and <code>:namespaces</code> work as on the JVM:</p><pre><code class="clojure">&#40;require '&#91;sci.core :as sci&#93;&#41;
+      <h1 id="embedding_sci">Embedding SCI</h1>
+<p><a href="https://github.com/babashka/sci">SCI</a> (the Small Clojure Interpreter behind babashka) (runs on Jolt as an ordinary dependency,
+and a Jolt program can use it the way a JVM program does: to evaluate user-supplied code, plugins
+or extensions in a sandboxed context. This page covers the one place where an embedder has to
+know something Jolt-specific: <strong>sharing a host protocol</strong> with the code SCI evaluates. Everything else) (<code>sci/init</code>,
+<code>sci/eval-string*</code>, <code>:classes</code>, <code>:namespaces</code>, <code>copy-var*</code> of functions and values) works as documented by SCI.</p>
+<pre><code class="clojure">{:deps {org.babashka/sci {:mvn/version &quot;0.13.53&quot;}}}
+</code></pre>
+<h2 id="sharing_functions_and_values">Sharing functions and values</h2>
+<p><code>sci/copy-var*</code> and <code>:namespaces</code> work as on the JVM:</p>
+<pre><code class="clojure">(require '[sci.core :as sci])
 
-&#40;def my-ns &#40;sci/create-ns 'my.api&#41;&#41;
-&#40;def ctx &#40;sci/init {:namespaces {'my.api {'greet &#40;sci/copy-var&#42; #'greet my-ns&#41;}}}&#41;&#41;
-&#40;sci/eval-string&#42; ctx &quot;&#40;my.api/greet \&quot;world\&quot;&#41;&quot;&#41;
-</code></pre><h2 id="sharing_a_protocol">Sharing a protocol</h2><p>SCI has one model of a protocol: a map <code>{:methods #{…} :ns &lt;sci namespace&gt;}</code> whose methods are <strong>multimethods dispatching on <code>sci.impl.types/type-impl</code></strong>. That is what <code>defrecord</code>, <code>deftype</code>, <code>extend-type</code> and <code>extend-protocol</code> evaluated inside SCI register into: one <code>defmethod</code> per method, keyed by the SCI type. A host protocol var copied in as-is (<code>sci/copy-var&#42;</code> on <code>#'P</code>) is not that shape on any host: Jolt's protocol value has no <code>:ns</code> and its methods are plain dispatch functions, and the JVM's has no <code>:ns</code> either. SCI cannot name the methods it generates, and a record implementing the protocol fails in analysis (<code>Unable to resolve symbol: m</code>). On babashka it <em>appears</em> to work only because babashka's own <code>defprotocol</code> is SCI's.</p><p>The supported way to share a host protocol is the one babashka itself uses for <code>clojure.core.protocols</code> (<code>babashka.impl.protocols</code>): one multimethod per method whose <code>:default</code> answers through the host protocol, a SCI-side protocol map naming them, and (for the other direction) the host protocol extended to SCI's record and type classes, routing back through the multimethods. It is host-agnostic: the same code runs on Jolt and on the JVM.</p><pre><code class="clojure">&#40;ns my.plugins
-  &#40;:require &#91;sci.core :as sci&#93;
-            &#91;sci.impl.types :as types&#93;&#41;&#41;
+(def my-ns (sci/create-ns 'my.api))
+(def ctx (sci/init {:namespaces {'my.api {'greet (sci/copy-var* #'greet my-ns)}}}))
+(sci/eval-string* ctx &quot;(my.api/greet \&quot;world\&quot;)&quot;)
+</code></pre>
+<h2 id="sharing_a_protocol">Sharing a protocol</h2>
+<p>SCI has one model of a protocol: a map <code>{:methods #{…} :ns &lt;sci namespace&gt;}</code> whose methods are <strong>multimethods dispatching on <code>sci.impl.types/type-impl</code></strong>. That is what <code>defrecord</code>,
+<code>deftype</code>, <code>extend-type</code> and <code>extend-protocol</code> evaluated inside SCI register into: one <code>defmethod</code> per method, keyed by
+the SCI type. A host protocol var copied in as-is (<code>sci/copy-var*</code> on <code>#'P</code>) is not that shape on any
+host: Jolt's protocol value has no <code>:ns</code> and its methods are plain dispatch functions, and the
+JVM's has no <code>:ns</code> either. SCI cannot name the methods it generates, and a record implementing
+the protocol fails in analysis (<code>Unable to resolve symbol: m</code>). On babashka it <em>appears</em> to work only because
+babashka's own <code>defprotocol</code> is SCI's.</p>
+<p>The supported way to share a host protocol is the one babashka itself uses for <code>clojure.core.protocols</code> (<code>babashka.impl.protocols</code>):
+one multimethod per method whose <code>:default</code> answers through the host protocol, a SCI-side protocol
+map naming them, and (for the other direction) the host protocol extended to SCI's record and
+type classes, routing back through the multimethods. It is host-agnostic: the same code runs on
+Jolt and on the JVM.</p>
+<pre><code class="clojure">(ns my.plugins
+  (:require [sci.core :as sci]
+            [sci.impl.types :as types]))
 
 ;; the host protocol
-&#40;defprotocol Shape
-  &#40;area &#91;this&#93;&#41;
-  &#40;scaled &#91;this k&#93;&#41;&#41;
+(defprotocol Shape
+  (area [this])
+  (scaled [this k]))
 
 ;; SCI-side methods: dispatch on SCI's notion of a value's type. A value SCI
 ;; did not build — a host record, a string — falls to the host protocol.
-&#40;defmulti sci-area types/type-impl&#41;
-&#40;defmulti sci-scaled types/type-impl&#41;
-&#40;defmethod sci-area :default &#91;x&#93; &#40;area x&#41;&#41;
-&#40;defmethod sci-scaled :default &#91;x k&#93; &#40;scaled x k&#41;&#41;
+(defmulti sci-area types/type-impl)
+(defmulti sci-scaled types/type-impl)
+(defmethod sci-area :default [x] (area x))
+(defmethod sci-scaled :default [x k] (scaled x k))
 
 ;; the other direction: a SCI record or type reaching the HOST protocol answers
 ;; through the method its defrecord/deftype registered. Only a method the type
 ;; registered counts — the :default is the host protocol itself, and answering
 ;; through it here would loop.
-&#40;defn- sci-method &#91;mm this&#93;
-  &#40;let &#91;f &#40;get-method mm &#40;types/type-impl this&#41;&#41;&#93;
-    &#40;when-not &#40;identical? f &#40;get-method mm :default&#41;&#41; f&#41;&#41;&#41;
-&#40;defn- via-sci &#91;mm&#93;
-  &#40;fn &#91;this &amp; args&#93;
-    &#40;if-let &#91;f &#40;sci-method mm this&#41;&#93;
-      &#40;apply f this args&#41;
-      &#40;throw &#40;IllegalArgumentException.
-              &#40;str &quot;No implementation of method: &quot; mm &quot; for SCI type: &quot;
-                   &#40;types/type-impl this&#41;&#41;&#41;&#41;&#41;&#41;&#41;
-&#40;doseq &#91;c &#91;sci.impl.records.SciRecord sci.impl.deftype.SciType&#93;&#93;
-  &#40;extend c Shape {:area &#40;via-sci sci-area&#41; :scaled &#40;via-sci sci-scaled&#41;}&#41;&#41;
+(defn- sci-method [mm this]
+  (let [f (get-method mm (types/type-impl this))]
+    (when-not (identical? f (get-method mm :default)) f)))
+(defn- via-sci [mm]
+  (fn [this &amp; args]
+    (if-let [f (sci-method mm this)]
+      (apply f this args)
+      (throw (IllegalArgumentException.
+              (str &quot;No implementation of method: &quot; mm &quot; for SCI type: &quot;
+                   (types/type-impl this)))))))
+(doseq [c [sci.impl.records.SciRecord sci.impl.deftype.SciType]]
+  (extend c Shape {:area (via-sci sci-area) :scaled (via-sci sci-scaled)}))
 
 ;; the SCI namespace: the protocol map plus its methods
-&#40;def shapes-ns &#40;sci/create-ns 'shapes&#41;&#41;
-&#40;def ctx
-  &#40;sci/init {:namespaces
-             {'shapes {'Shape &#40;sci/new-var 'shapes/Shape
+(def shapes-ns (sci/create-ns 'shapes))
+(def ctx
+  (sci/init {:namespaces
+             {'shapes {'Shape (sci/new-var 'shapes/Shape
                                            {:methods #{sci-area sci-scaled}
                                             :ns shapes-ns
                                             :name 'shapes/Shape
                                             :protocol Shape}
-                                           {:ns shapes-ns}&#41;
-                       'area &#40;sci/copy-var&#42; #'sci-area shapes-ns&#41;
-                       'scaled &#40;sci/copy-var&#42; #'sci-scaled shapes-ns&#41;}}}&#41;&#41;
-</code></pre><p>With that in place, code evaluated in the context implements the protocol the usual ways, and values it builds answer the host protocol when they come back:</p><pre><code class="clojure">&#40;sci/eval-string&#42; ctx
-  &quot;&#40;defrecord Sq &#91;s&#93; shapes/Shape &#40;area &#91;&#95;&#93; &#40;&#42; s s&#41;&#41; &#40;scaled &#91;&#95; k&#93; &#40;-&gt;Sq &#40;&#42; s k&#41;&#41;&#41;&#41;
-   &#40;deftype Rect &#91;w h&#93; shapes/Shape &#40;area &#91;&#95;&#93; &#40;&#42; w h&#41;&#41; &#40;scaled &#91;&#95; k&#93; &#40;-&gt;Rect &#40;&#42; w k&#41; &#40;&#42; h k&#41;&#41;&#41;&#41;
-   &#40;extend-type String shapes/Shape &#40;area &#91;s&#93; &#40;count s&#41;&#41; &#40;scaled &#91;s k&#93; &#40;apply str &#40;repeat k s&#41;&#41;&#41;&#41;
-   &#40;shapes/area &#40;-&gt;Sq 3&#41;&#41;&quot;&#41;                                   ; =&gt; 9
+                                           {:ns shapes-ns})
+                       'area (sci/copy-var* #'sci-area shapes-ns)
+                       'scaled (sci/copy-var* #'sci-scaled shapes-ns)}}}))
+</code></pre>
+<p>With that in place, code evaluated in the context implements the protocol the usual ways, and
+values it builds answer the host protocol when they come back:</p>
+<pre><code class="clojure">(sci/eval-string* ctx
+  &quot;(defrecord Sq [s] shapes/Shape (area [_] (* s s)) (scaled [_ k] (-&gt;Sq (* s k))))
+   (deftype Rect [w h] shapes/Shape (area [_] (* w h)) (scaled [_ k] (-&gt;Rect (* w k) (* h k))))
+   (extend-type String shapes/Shape (area [s] (count s)) (scaled [s k] (apply str (repeat k s))))
+   (shapes/area (-&gt;Sq 3))&quot;)                                   ; =&gt; 9
 
-&#40;area &#40;sci/eval-string&#42; ctx &quot;&#40;-&gt;Rect 2 5&#41;&quot;&#41;&#41;                   ; =&gt; 10, from the host side
-&#40;satisfies? Shape &#40;sci/eval-string&#42; ctx &quot;&#40;-&gt;Sq 1&#41;&quot;&#41;&#41;           ; =&gt; true
-</code></pre><p>Inside SCI, <code>satisfies?</code>, <code>extends?</code> and <code>instance?</code> on <code>shapes/Shape</code> read the <code>:methods</code> set, so they answer for SCI records, types and <code>extend-type</code> targets alike. A SCI record whose type does not implement the protocol is refused by the host protocol with <code>IllegalArgumentException</code>, the same exception the reference raises for a missing implementation.</p><p><code>extend-type</code> on a host class <em>inside</em> SCI (<code>String</code> above) registers into the SCI multimethod only; the host protocol called from host code on a string does not see it. That is how babashka behaves too, and it keeps a sandboxed context from extending the host's protocols behind its back.</p><p>This recipe is pinned by Jolt's <code>scifunctional</code> gate (<code>test/chez/sci-functional-test.clj</code>), which runs it end to end on every build.</p>
+(area (sci/eval-string* ctx &quot;(-&gt;Rect 2 5)&quot;))                   ; =&gt; 10, from the host side
+(satisfies? Shape (sci/eval-string* ctx &quot;(-&gt;Sq 1)&quot;))           ; =&gt; true
+</code></pre>
+<p>Inside SCI, <code>satisfies?</code>, <code>extends?</code> and <code>instance?</code> on <code>shapes/Shape</code> read the <code>:methods</code> set, so they answer for SCI
+records, types and <code>extend-type</code> targets alike. A SCI record whose type does not implement the protocol
+is refused by the host protocol with <code>IllegalArgumentException</code>, the same exception the reference raises for a
+missing implementation.</p>
+<p><code>extend-type</code> on a host class <em>inside</em> SCI (<code>String</code> above) registers into the SCI multimethod only; the
+host protocol called from host code on a string does not see it. That is how babashka behaves
+too, and it keeps a sandboxed context from extending the host's protocols behind its back.</p>
+<p>This recipe is pinned by Jolt's <code>scifunctional</code> gate (<code>test/chez/sci-functional-test.clj</code>), which runs it end to end on every build.</p>
+
     </div>
   </main>
 </div>

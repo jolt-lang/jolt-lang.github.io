@@ -8,5 +8,4 @@ target/
 .clj-kondo/
 .lsp/
 .jolt/
-.lein-failures
 .worktrees/

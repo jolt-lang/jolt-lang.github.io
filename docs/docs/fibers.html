@@ -128,6 +128,10 @@
       </li>
       
       <li >
+        <a href="/docs/gpu-kernels.html">GPU Kernels</a>
+      </li>
+      
+      <li >
         <a href="/docs/performance-idioms.html">Performance Idioms</a>
       </li>
       
@@ -255,122 +259,416 @@
     </nav>
     
     <div id="content">
-      <h1 id="fibers%3A_green_threads_for_core.async">Fibers: green threads for core.async</h1><p>Jolt runs a <code>go</code> body on a <strong>fiber</strong>, a green thread scheduled inside the process, instead of on an operating-system thread. Fibers are cheap enough to have hundreds of thousands of them, and they share channels with ordinary threads, so the two kinds of process interoperate freely.</p><p>Since 0.8.33 this is the <strong>default</strong>. A parked <code>go</code> block holds no OS thread, which is also true on the JVM, where <code>go</code> rewrites its body into a state machine that hands its pool thread back at every park. Before 0.8.33 a <code>go</code> block ran on core.async's <code>:mixed</code> pool of OS threads and <em>held</em> its thread while parked, so 10 000 go blocks waiting on replies meant 10 000 threads. That backend is still there on request:</p><pre><code class="clojure">&#40;require '&#91;clojure.core.async :as a&#93;&#41;
+      <h1 id="fibers%3A_green_threads_for_core.async">Fibers: green threads for core.async</h1>
+<p>Jolt runs a <code>go</code> body on a <strong>fiber</strong>, a green thread scheduled inside the process, instead of on
+an operating-system thread. Fibers are cheap enough to have hundreds of thousands of them, and
+they share channels with ordinary threads, so the two kinds of process interoperate freely.</p>
+<p>Since 0.8.33 this is the <strong>default</strong>. A parked <code>go</code> block holds no OS thread, which is also true
+on the JVM, where <code>go</code> rewrites its body into a state machine that hands its pool thread back at
+every park. Before 0.8.33 a <code>go</code> block ran on core.async's <code>:mixed</code> pool of OS threads and <em>held</em>
+its thread while parked, so 10 000 go blocks waiting on replies meant 10 000 threads. That
+backend is still there on request:</p>
+<pre><code class="clojure">(require '[clojure.core.async :as a])
 
 ;; the default: on a fiber
-&#40;a/go &#40;a/&lt;! ch&#41;&#41;
+(a/go (a/&lt;! ch))
 
 ;; on the :mixed pool of daemon OS threads named async-mixed-N
-&#40;binding &#91;a/&#42;go-backend&#42; :thread&#93;
-  &#40;a/go &#40;a/&lt;! ch&#41;&#41;&#41;
-</code></pre><p><code>&#42;go-backend&#42;</code> is read when a <code>go</code> spawns rather than when it is compiled, so the binding covers every <code>go</code> that runs inside its scope along with the ones inside functions it calls. Setting <code>JOLT&#95;GO&#95;BACKEND=thread</code> in the environment makes <code>:thread</code> the default for the whole process. A program that names its own executor for go blocks through the <code>clojure.core.async.executor-factory</code> system property keeps running them on that executor, as core.async 1.9.865 does.</p><p>The examples on this page bind <code>&#42;go-backend&#42;</code> to <code>:fiber</code> explicitly, so they behave the same on releases before 0.8.33. On 0.8.33 and later the binding changes nothing.</p><p>A go block on a fiber is its own virtual thread: <code>&#40;.isVirtual &#40;Thread/currentThread&#41;&#41;</code> answers <code>true</code> inside one, where the JVM answers <code>false</code> from a pool thread that can change at each park.</p><h2 id="core.async_on_jolt">core.async on Jolt</h2><p>The whole library is here: <code>chan</code> with the three buffer kinds, <code>go</code>/<code>go-loop</code>, <code>&lt;!</code>/<code>&gt;!</code>/<code>&lt;!!</code>/<code>&gt;!!</code>, <code>alts!</code>/<code>alts!!</code>, <code>poll!</code>/<code>offer!</code>, <code>timeout</code>, <code>promise-chan</code>, <code>close!</code>, <code>thread</code>, <code>pipe</code>, <code>pipeline</code>/<code>pipeline-blocking</code>/ <code>pipeline-async</code>, <code>split</code>, <code>reduce</code>/<code>transduce</code>/<code>into</code>/<code>take</code>, <code>mult</code>/<code>tap</code>, <code>mix</code>, <code>pub</code>/<code>sub</code>, <code>map</code>, <code>merge</code>, and the deprecated <code>map&lt;</code>/<code>filter&gt;</code>/… set. Everything below runs the same on either backend.</p><p>A squaring stage between two channels:</p><pre><code class="clojure">&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;let &#91;in &#40;a/chan 8&#41;, out &#40;a/chan 8&#41;&#93;
-    &#40;a/go-loop &#91;&#93;
-      &#40;when-let &#91;v &#40;a/&lt;! in&#41;&#93;
-        &#40;a/&gt;! out &#40;&#42; v v&#41;&#41;
-        &#40;recur&#41;&#41;&#41;
-    &#40;a/go &#40;doseq &#91;i &#40;range 5&#41;&#93; &#40;a/&gt;! in i&#41;&#41;
-          &#40;a/close! in&#41;&#41;
-    &#40;a/&lt;!! &#40;a/into &#91;&#93; &#40;a/take 5 out&#41;&#41;&#41;&#41;&#41;         ;=&gt; &#91;0 1 4 9 16&#93;
-</code></pre><p><code>alts!</code>, with a timeout, a put spec, and a <code>:default</code> probe that never parks:</p><pre><code class="clojure">&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;let &#91;ch &#40;a/chan&#41;, out &#40;a/chan 1&#41;&#93;
-    &#40;a/go &#40;let &#91;&#91;v port&#93; &#40;a/alts! &#91;ch &#40;a/timeout 50&#41;&#93;&#41;&#93;
-            &#40;if &#40;= port ch&#41; &#91;:value v&#93; :timed-out&#41;&#41;&#41;   ;=&gt; :timed-out
-    &#40;a/&lt;!! &#40;a/go &#40;a/alts! &#91;&#91;out :v&#93;&#93;&#41;&#41;&#41;                ;=&gt; &#91;true #&lt;channel&gt;&#93;
-    &#40;a/&lt;!! &#40;a/go &#40;a/alts! &#91;ch&#93; :default :none&#41;&#41;&#41;&#41;&#41;     ;=&gt; &#91;:none :default&#93;
-</code></pre><p>A parallel transform, fan-out to two consumers, and topic routing:</p><pre><code class="clojure">&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;let &#91;out &#40;a/chan 10&#41;&#93;
-    &#40;a/pipeline 4 out &#40;map inc&#41; &#40;a/to-chan! &#40;range 10&#41;&#41;&#41;
-    &#40;a/&lt;!! &#40;a/into &#91;&#93; out&#41;&#41;&#41;&#41;                    ;=&gt; &#91;1 2 3 ... 10&#93;
+(binding [a/*go-backend* :thread]
+  (a/go (a/&lt;! ch)))
+</code></pre>
+<p><code>*go-backend*</code> is read when a <code>go</code> spawns rather than when it is compiled, so the binding covers
+every <code>go</code> that runs inside its scope along with the ones inside functions it calls. Setting
+<code>JOLT_GO_BACKEND=thread</code> in the environment makes <code>:thread</code> the default for the whole process. A
+program that names its own executor for go blocks through the <code>clojure.core.async.executor-factory</code>
+system property keeps running them on that executor, as core.async 1.9.865 does.</p>
+<p>The examples on this page bind <code>*go-backend*</code> to <code>:fiber</code> explicitly, so they behave the same on
+releases before 0.8.33. On 0.8.33 and later the binding changes nothing.</p>
+<p>A go block on a fiber is its own virtual thread: <code>(.isVirtual (Thread/currentThread))</code> answers
+<code>true</code> inside one, where the JVM answers <code>false</code> from a pool thread that can change at each park.</p>
+<h2 id="core.async_on_jolt">core.async on Jolt</h2>
+<p>The whole library is here: <code>chan</code> with the three buffer kinds, <code>go</code>/<code>go-loop</code>,
+<code>&lt;!</code>/<code>&gt;!</code>/<code>&lt;!!</code>/<code>&gt;!!</code>, <code>alts!</code>/<code>alts!!</code>, <code>poll!</code>/<code>offer!</code>, <code>timeout</code>, <code>promise-chan</code>,
+<code>close!</code>, <code>thread</code>, <code>pipe</code>, <code>pipeline</code>/<code>pipeline-blocking</code>/ <code>pipeline-async</code>, <code>split</code>,
+<code>reduce</code>/<code>transduce</code>/<code>into</code>/<code>take</code>, <code>mult</code>/<code>tap</code>, <code>mix</code>, <code>pub</code>/<code>sub</code>, <code>map</code>,
+<code>merge</code>, and the deprecated <code>map&lt;</code>/<code>filter&gt;</code>/… set. Everything below runs the same on either
+backend.</p>
+<p>A squaring stage between two channels:</p>
+<pre><code class="clojure">(binding [a/*go-backend* :fiber]
+  (let [in (a/chan 8), out (a/chan 8)]
+    (a/go-loop []
+      (when-let [v (a/&lt;! in)]
+        (a/&gt;! out (* v v))
+        (recur)))
+    (a/go (doseq [i (range 5)] (a/&gt;! in i))
+          (a/close! in))
+    (a/&lt;!! (a/into [] (a/take 5 out)))))         ;=&gt; [0 1 4 9 16]
+</code></pre>
+<p><code>alts!</code>, with a timeout, a put spec, and a <code>:default</code> probe that never parks:</p>
+<pre><code class="clojure">(binding [a/*go-backend* :fiber]
+  (let [ch (a/chan), out (a/chan 1)]
+    (a/go (let [[v port] (a/alts! [ch (a/timeout 50)])]
+            (if (= port ch) [:value v] :timed-out)))   ;=&gt; :timed-out
+    (a/&lt;!! (a/go (a/alts! [[out :v]])))                ;=&gt; [true #&lt;channel&gt;]
+    (a/&lt;!! (a/go (a/alts! [ch] :default :none)))))     ;=&gt; [:none :default]
+</code></pre>
+<p>A parallel transform, fan-out to two consumers, and topic routing:</p>
+<pre><code class="clojure">(binding [a/*go-backend* :fiber]
+  (let [out (a/chan 10)]
+    (a/pipeline 4 out (map inc) (a/to-chan! (range 10)))
+    (a/&lt;!! (a/into [] out))))                    ;=&gt; [1 2 3 ... 10]
 
-&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;let &#91;src &#40;a/chan 4&#41;, m &#40;a/mult src&#41;, a1 &#40;a/chan 4&#41;, a2 &#40;a/chan 4&#41;&#93;
-    &#40;a/tap m a1&#41;
-    &#40;a/tap m a2&#41;
-    &#40;a/go &#40;a/&gt;! src :x&#41; &#40;a/close! src&#41;&#41;
-    &#91;&#40;a/&lt;!! a1&#41; &#40;a/&lt;!! a2&#41;&#93;&#41;&#41;                    ;=&gt; &#91;:x :x&#93;
+(binding [a/*go-backend* :fiber]
+  (let [src (a/chan 4), m (a/mult src), a1 (a/chan 4), a2 (a/chan 4)]
+    (a/tap m a1)
+    (a/tap m a2)
+    (a/go (a/&gt;! src :x) (a/close! src))
+    [(a/&lt;!! a1) (a/&lt;!! a2)]))                    ;=&gt; [:x :x]
 
-&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;let &#91;src &#40;a/chan 4&#41;, p &#40;a/pub src :topic&#41;, evens &#40;a/chan 4&#41;&#93;
-    &#40;a/sub p :even evens&#41;
-    &#40;a/go &#40;a/&gt;! src {:topic :even :n 2}&#41;
-          &#40;a/&gt;! src {:topic :odd  :n 3}&#41;&#41;
-    &#40;a/&lt;!! evens&#41;&#41;&#41;                              ;=&gt; {:topic :even :n 2}
-</code></pre><p>A <code>go</code> body that throws closes its channel like any other, so the reader cannot tell it apart from one that returned <code>nil</code>, but a <code>go-monitor</code> can:</p><pre><code class="clojure">&#40;let &#91;g &#40;a/go &#40;throw &#40;ex-info &quot;boom&quot; {}&#41;&#41;&#41;&#93;
-  &#40;a/&lt;!! g&#41;                                    ;=&gt; nil, like a body that returned nil
-  &#40;a/&lt;!! &#40;a/go-monitor g&#41;&#41;&#41;                    ;=&gt; the throwable, or nil if it lived
-</code></pre><p>It answers the same way on either backend, and on a <code>thread</code> block's channel too. Monitoring any other channel gives <code>nil</code> rather than an error.</p><p><code>&#40;timeout ms&#41;</code> is served by one shared timer thread, so <code>&#40;&lt;! &#40;timeout 100&#41;&#41;</code> parks the fiber and costs no thread. Since 0.8.16 <code>&#40;Thread/sleep 100&#41;</code> on a fiber parks it too, with a deadline, and is interruptible mid-sleep; see <a href='#what_parks_and_what_pins'>what parks and what pins</a> below.</p><h2 id="callbacks%2C_pools_and_pending_operations">Callbacks, pools and pending operations</h2><p>A <code>put!</code> on a full channel or a <code>take!</code> on an empty one waits as a registration on the channel and holds no thread, so a program can leave as many pending as the channel allows. The callback runs where core.async 1.9.865 runs it: with <code>on-caller?</code> true (the default) on the thread that completes the operation, otherwise on the <code>:mixed</code> pool. A callback that blocks therefore holds up whoever completed its operation, as on the JVM; pass <code>on-caller?</code> false to keep it off that thread.</p><pre><code class="clojure">&#40;let &#91;c &#40;a/chan&#41; p &#40;promise&#41;&#93;
-  &#40;a/put! c :v &#40;fn &#91;&#95;&#93; &#40;deliver p &#40;.getName &#40;Thread/currentThread&#41;&#41;&#41;&#41;&#41;
-  &#40;a/&lt;!! c&#41;
-  @p&#41;                                          ;=&gt; &quot;main&quot;, the thread that took
+(binding [a/*go-backend* :fiber]
+  (let [src (a/chan 4), p (a/pub src :topic), evens (a/chan 4)]
+    (a/sub p :even evens)
+    (a/go (a/&gt;! src {:topic :even :n 2})
+          (a/&gt;! src {:topic :odd  :n 3}))
+    (a/&lt;!! evens)))                              ;=&gt; {:topic :even :n 2}
+</code></pre>
+<p>A <code>go</code> body that throws closes its channel like any other, so the reader cannot tell it
+apart from one that returned <code>nil</code>, but a <code>go-monitor</code> can:</p>
+<pre><code class="clojure">(let [g (a/go (throw (ex-info &quot;boom&quot; {})))]
+  (a/&lt;!! g)                                    ;=&gt; nil, like a body that returned nil
+  (a/&lt;!! (a/go-monitor g)))                    ;=&gt; the throwable, or nil if it lived
+</code></pre>
+<p>It answers the same way on either backend, and on a <code>thread</code> block's channel too. Monitoring any
+other channel gives <code>nil</code> rather than an error.</p>
+<p><code>(timeout ms)</code> is served by one shared timer thread, so <code>(&lt;! (timeout 100))</code> parks the fiber and costs no thread.
+Since 0.8.16 <code>(Thread/sleep 100)</code> on a fiber parks it too, with a deadline, and is interruptible mid-sleep;
+see <a href="#what_parks_and_what_pins">what parks and what pins</a> below.</p>
+<h2 id="callbacks%2C_pools_and_pending_operations">Callbacks, pools and pending operations</h2>
+<p>A <code>put!</code> on a full channel or a <code>take!</code> on an empty one waits as a registration on the channel and holds
+no thread, so a program can leave as many pending as the channel allows. The callback runs where
+core.async 1.9.865 runs it: with <code>on-caller?</code> true (the default) on the thread that completes the
+operation, otherwise on the <code>:mixed</code> pool. A callback that blocks therefore holds up whoever completed its
+operation, as on the JVM; pass <code>on-caller?</code> false to keep it off that thread.</p>
+<pre><code class="clojure">(let [c (a/chan) p (promise)]
+  (a/put! c :v (fn [_] (deliver p (.getName (Thread/currentThread)))))
+  (a/&lt;!! c)
+  @p)                                          ;=&gt; &quot;main&quot;, the thread that took
 
-&#40;let &#91;c &#40;a/chan&#41; p &#40;promise&#41;&#93;
-  &#40;a/take! c &#40;fn &#91;v&#93; &#40;deliver p &#40;.getName &#40;Thread/currentThread&#41;&#41;&#41;&#41; false&#41;
-  &#40;a/&gt;!! c 1&#41;
-  @p&#41;                                          ;=&gt; &quot;async-mixed-1&quot;
-</code></pre><p><code>thread</code> bodies, callbacks that run off the caller, and go blocks on the <code>:thread</code> backend share the <code>:mixed</code> pool. <code>&#40;a/thread-call f :compute&#41;</code> runs on a separate <code>async-compute-N</code> pool. The <code>clojure.core.async.executor-factory</code> system property works as upstream's does: the fn it names is asked once per workload, and an <code>Executor</code> it returns runs that workload.</p><p>A channel allows at most 1024 pending puts and 1024 pending takes, as on the JVM, and the next one throws an <code>AssertionError</code> ("No more than 1024 pending puts are allowed on a single channel. ..."). Every waiting operation counts: <code>put!</code>/<code>take!</code> callbacks, <code>alts!</code> registrations, parked go blocks and threads blocked in <code>&lt;!!</code> or <code>&gt;!!</code>. Puts that fit in the buffer are not pending:</p><pre><code class="clojure">&#40;let &#91;c &#40;a/chan 1024&#41;&#93;
-  &#40;dotimes &#91;i 2000&#93; &#40;a/put! c i&#41;&#41;              ; 1024 buffered, 976 pending
-  &#40;count &#40;a/&lt;!! &#40;a/into &#91;&#93; &#40;a/take 2000 c&#41;&#41;&#41;&#41;&#41; ;=&gt; 2000
-</code></pre><p><code>alts!</code> with <code>:default</code> tries its ports in the same order it would without it (random unless <code>:priority</code>), registering on each as it goes, and answers the default only if nothing landed on those registrations by the end. A put that arrives on an earlier port during the scan wins, as on the JVM.</p><p><code>count</code> on a buffer you passed to <code>chan</code> answers how many values it holds, so code that kept the <code>buffer</code>, <code>dropping-buffer</code> or <code>sliding-buffer</code> can watch it fill.</p><h3 id="ports_you_implement">Ports you implement</h3><p>The channel operations call the <code>ReadPort</code> and <code>WritePort</code> protocol methods with a <code>Handler</code>, as upstream does, so a type of your own can stand in for a channel: <code>put!</code>, <code>take!</code>, <code>&lt;!!</code>, <code>&gt;!!</code>, <code>&lt;!</code>, <code>&gt;!</code>, <code>alts!</code> and <code>alts!!</code> all accept it, mixed freely with ordinary channels. <code>clojure.core.async.impl.protocols</code> has <code>Handler</code>, <code>ReadPort</code>, <code>WritePort</code> and <code>FnHandler</code>. A port that forwards to a channel can hand the handler on unchanged:</p><pre><code class="clojure">&#40;require '&#91;clojure.core.async.impl.protocols :as impl&#93;&#41;
+(let [c (a/chan) p (promise)]
+  (a/take! c (fn [v] (deliver p (.getName (Thread/currentThread)))) false)
+  (a/&gt;!! c 1)
+  @p)                                          ;=&gt; &quot;async-mixed-1&quot;
+</code></pre>
+<p><code>thread</code> bodies, callbacks that run off the caller, and go blocks on the <code>:thread</code> backend share the <code>:mixed</code> pool.
+<code>(a/thread-call f :compute)</code> runs on a separate <code>async-compute-N</code> pool. The
+<code>clojure.core.async.executor-factory</code> system property works as upstream's does: the fn it names is asked
+once per workload, and an <code>Executor</code> it returns runs that workload.</p>
+<p>A channel allows at most 1024 pending puts and 1024 pending takes, as on the JVM, and the next one throws
+an <code>AssertionError</code> (&quot;No more than 1024 pending puts are allowed on a single channel. ...&quot;). Every waiting
+operation counts: <code>put!</code>/<code>take!</code> callbacks, <code>alts!</code> registrations, parked go blocks and threads blocked in
+<code>&lt;!!</code> or <code>&gt;!!</code>. Puts that fit in the buffer are not pending:</p>
+<pre><code class="clojure">(let [c (a/chan 1024)]
+  (dotimes [i 2000] (a/put! c i))              ; 1024 buffered, 976 pending
+  (count (a/&lt;!! (a/into [] (a/take 2000 c))))) ;=&gt; 2000
+</code></pre>
+<p><code>alts!</code> with <code>:default</code> tries its ports in the same order it would without it (random unless
+<code>:priority</code>), registering on each as it goes, and answers the default only if nothing landed on those
+registrations by the end. A put that arrives on an earlier port during the scan wins, as on the JVM.</p>
+<p><code>count</code> on a buffer you passed to <code>chan</code> answers how many values it holds, so code that kept the
+<code>buffer</code>, <code>dropping-buffer</code> or <code>sliding-buffer</code> can watch it fill.</p>
+<h3 id="ports_you_implement">Ports you implement</h3>
+<p>The channel operations call the <code>ReadPort</code> and <code>WritePort</code> protocol methods with a <code>Handler</code>, as upstream
+does, so a type of your own can stand in for a channel: <code>put!</code>, <code>take!</code>, <code>&lt;!!</code>, <code>&gt;!!</code>, <code>&lt;!</code>, <code>&gt;!</code>, <code>alts!</code> and
+<code>alts!!</code> all accept it, mixed freely with ordinary channels. <code>clojure.core.async.impl.protocols</code> has
+<code>Handler</code>, <code>ReadPort</code>, <code>WritePort</code> and <code>FnHandler</code>. A port that forwards to a channel can hand the handler on
+unchanged:</p>
+<pre><code class="clojure">(require '[clojure.core.async.impl.protocols :as impl])
 
-&#40;defn forwarding &#91;ch&#93;
-  &#40;reify impl/ReadPort
-    &#40;take! &#91;&#95; handler&#93; &#40;impl/take! ch handler&#41;&#41;&#41;&#41;
+(defn forwarding [ch]
+  (reify impl/ReadPort
+    (take! [_ handler] (impl/take! ch handler))))
 
-&#40;let &#91;ch &#40;a/chan 1&#41; port &#40;forwarding ch&#41;&#93;
-  &#40;a/&gt;!! ch :hello&#41;
-  &#40;a/&lt;!! port&#41;&#41;                                ;=&gt; :hello
-</code></pre><h2 id="parking_works_through_function_calls">Parking works through function calls</h2><p>On the JVM, <code>go</code> is a macro that rewrites its body into a state machine, and a parking operation has to appear <strong>lexically</strong> inside the body. You cannot put <code>&lt;!</code> in a helper function and call it from a <code>go</code> block.</p><p>Jolt's fibers capture a continuation, so there is no such restriction:</p><pre><code class="clojure">&#40;defn read-one &#91;ch&#93; &#40;a/&lt;! ch&#41;&#41;          ; parks, several frames deep
-&#40;defn read-two &#91;ch&#93; &#91;&#40;read-one ch&#41; &#40;read-one ch&#41;&#93;&#41;
+(let [ch (a/chan 1) port (forwarding ch)]
+  (a/&gt;!! ch :hello)
+  (a/&lt;!! port))                                ;=&gt; :hello
+</code></pre>
+<h2 id="parking_works_through_function_calls">Parking works through function calls</h2>
+<p>On the JVM, <code>go</code> is a macro that rewrites its body into a state machine, and a parking
+operation has to appear <strong>lexically</strong> inside the body. You cannot put <code>&lt;!</code> in a helper function
+and call it from a <code>go</code> block.</p>
+<p>Jolt's fibers capture a continuation, so there is no such restriction:</p>
+<pre><code class="clojure">(defn read-one [ch] (a/&lt;! ch))          ; parks, several frames deep
+(defn read-two [ch] [(read-one ch) (read-one ch)])
 
-&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;a/go &#40;read-two ch&#41;&#41;&#41;                  ; works
-</code></pre><p>This is the main thing fibers buy you beyond cost, and it means ordinary functions can do channel work without being written specially. A park reached through a callback, a higher-order function, or <code>eval</code> works for the same reason.</p><h2 id="lt_and_lt_are_the_same_thing_on_a_fiber"><code>&lt;!</code> and <code>&lt;!!</code> are the same thing on a fiber</h2><p>Off a fiber they differ as always: <code>&lt;!</code> is the parking take, <code>&lt;!!</code> the blocking one. On a fiber, <strong>both park</strong>. Parking preserves what a blocking take means (your code does not proceed until a value arrives) without holding the OS thread, so there is no reason to make one of them worse. The JVM throws if you use <code>&lt;!!</code> in a <code>go</code> block; Jolt does not need to. The same goes for <code>alts!</code> and <code>alts!!</code>.</p><h2 id="two_ways_to_park%2C_picked_for_you">Two ways to park, picked for you</h2><p>Capturing a continuation costs a stack segment, held for as long as the process is parked. Jolt avoids it where it can see how: when a parking operation appears directly in the <code>go</code> body, the compiler rewrites the rest of the body into a closure, and the channel operation stores that closure instead of capturing anything. Such a process is about <strong>5.5x smaller while parked</strong>.</p><p>The choice is made per parking site, not per body, and it never changes what your code does:</p><pre><code class="clojure">&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;a/go &#40;let &#91;v &#40;a/&lt;! in&#41;&#93;      ; rewritten; no continuation captured
-          &#40;a/&gt;! out &#40;f v&#41;&#41;&#41;&#41;    ; rewritten
+(binding [a/*go-backend* :fiber]
+  (a/go (read-two ch)))                  ; works
+</code></pre>
+<p>This is the main thing fibers buy you beyond cost, and it means ordinary functions can do
+channel work without being written specially. A park reached through a callback, a higher-order
+function, or <code>eval</code> works for the same reason.</p>
+<h2 id="lt_and_lt_are_the_same_thing_on_a_fiber"><code>&lt;!</code> and <code>&lt;!!</code> are the same thing on a fiber</h2>
+<p>Off a fiber they differ as always: <code>&lt;!</code> is the parking take, <code>&lt;!!</code> the blocking one. On a
+fiber, <strong>both park</strong>. Parking preserves what a blocking take means (your code does not proceed until
+a value arrives) without holding the OS thread, so there is no reason to make one of them
+worse. The JVM throws if you use <code>&lt;!!</code> in a <code>go</code> block; Jolt does not need to. The same
+goes for <code>alts!</code> and <code>alts!!</code>.</p>
+<h2 id="two_ways_to_park%2C_picked_for_you">Two ways to park, picked for you</h2>
+<p>Capturing a continuation costs a stack segment, held for as long as the process is parked. Jolt
+avoids it where it can see how: when a parking operation appears directly in the <code>go</code> body,
+the compiler rewrites the rest of the body into a closure, and the channel operation stores
+that closure instead of capturing anything. Such a process is about <strong>5.5x smaller while parked</strong>.</p>
+<p>The choice is made per parking site, not per body, and it never changes what your code does:</p>
+<pre><code class="clojure">(binding [a/*go-backend* :fiber]
+  (a/go (let [v (a/&lt;! in)]      ; rewritten; no continuation captured
+          (a/&gt;! out (f v))))    ; rewritten
 
-  &#40;a/go &#40;read-two ch&#41;&#41;&#41;         ; parks inside a call: captures, as before
-</code></pre><p>A body can mix the two freely: the parks it can see get the cheap form, the rest keep working exactly as they do today. Nothing needs annotating, and there is no case where you have to know which one you got.</p><p>Parking still captures when it happens inside a called function, inside a <code>try</code>, inside a nested <code>fn</code>, through <code>eval</code>, or in an <code>alts!</code>. <code>binding</code>, <code>dosync</code> and <code>locking</code> hand their body over as a function, so a park inside one of those captures too. All of these cost memory to preserve correctness.</p><h2 id="a_compute-bound_body_does_not_starve_its_carrier">A compute-bound body does not starve its carrier</h2><p>Fibers on one carrier take turns whether or not they reach a channel operation. The scheduler is preemptive. Chez polls a timer at procedure calls and loop back edges, so even a tight arithmetic loop yields, at a quantum of roughly 0.45 ms.</p><pre><code class="clojure">&#40;alter-var-root #'a/&#42;fiber-carrier-count&#42; &#40;constantly 1&#41;&#41;   ; one carrier, on purpose
+  (a/go (read-two ch)))         ; parks inside a call: captures, as before
+</code></pre>
+<p>A body can mix the two freely: the parks it can see get the cheap form, the rest keep working
+exactly as they do today. Nothing needs annotating, and there is no case where you have to know
+which one you got.</p>
+<p>Parking still captures when it happens inside a called function, inside a <code>try</code>, inside a
+nested <code>fn</code>, through <code>eval</code>, or in an <code>alts!</code>. <code>binding</code>, <code>dosync</code> and <code>locking</code> hand their body
+over as a function, so a park inside one of those captures too. All of these cost memory to
+preserve correctness.</p>
+<h2 id="a_compute-bound_body_does_not_starve_its_carrier">A compute-bound body does not starve its carrier</h2>
+<p>Fibers on one carrier take turns whether or not they reach a channel operation. The scheduler
+is preemptive. Chez polls a timer at procedure calls and loop back edges, so even a tight
+arithmetic loop yields, at a quantum of roughly 0.45 ms.</p>
+<pre><code class="clojure">(alter-var-root #'a/*fiber-carrier-count* (constantly 1))   ; one carrier, on purpose
 
-&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;let &#91;done &#40;a/chan 2&#41;&#93;
-    &#40;a/go &#40;loop &#91;i 0&#93;                        ; pure computation, never parks
-            &#40;if &#40;&lt; i 80000000&#41; &#40;recur &#40;inc i&#41;&#41; &#40;a/&gt;! done :spinner&#41;&#41;&#41;&#41;
-    &#40;a/go &#40;a/&gt;! done :queued-behind-it&#41;&#41;
-    &#40;a/&lt;!! done&#41;&#41;&#41;                           ;=&gt; :queued-behind-it
-</code></pre><p>The queued fiber runs while the spinner is still spinning. There is no value of the quantum that turns preemption off: cooperative-only is an unbounded starvation window, because a fiber cannot migrate to another carrier to escape one. Code that wants effectively cooperative behaviour asks for a very long quantum instead.</p><p>Preemption stops at the runtime's edge. A fiber inside a blocking foreign call is not running Scheme, so no timer fires for it.</p><h2 id="locks_work_across_a_park">Locks work across a park</h2><p>A lock is a lock. You can hold a monitor across a <code>&lt;!</code>, run a transaction that parks in the middle, and force a <code>delay</code> whose body waits on a channel; exclusion holds in every case, because those locks carry ownership on the fiber rather than on the OS thread it happens to be running on.</p><pre><code class="clojure">&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;let &#91;lock &#40;Object.&#41;, ch &#40;a/chan&#41;, log &#40;atom &#91;&#93;&#41;&#93;
-    &#40;a/go &#40;locking lock
-            &#40;swap! log conj :a-in&#41;
-            &#40;a/&lt;! ch&#41;                        ; parks, still holding the monitor
-            &#40;swap! log conj :a-out&#41;&#41;&#41;
-    &#40;a/go &#40;locking lock &#40;swap! log conj :b&#41;&#41;&#41;
-    ;; while the first fiber is parked inside the monitor: @log is &#91;:a-in&#93;
-    ;; after it is resumed and leaves:                     @log is &#91;:a-in :a-out :b&#93;
-    &#41;&#41;
-</code></pre><h2 id="what_parks_and_what_pins">What parks and what pins</h2><p>A fiber runs on a <strong>carrier</strong>, an OS thread shared by many fibers. Parking frees the carrier for other fibers. Blocking does not. It holds the carrier, and Jolt cannot move the queued fibers elsewhere, because a captured continuation can only be resumed on the thread that captured it. Adding carriers does not help; the stranded fibers are already bound to the blocked one.</p><div class="table-scroll"><table><thead><tr><th>operation</th><th>on a fiber</th></tr></thead><tbody><tr><td>channel ops, <code>alts!</code>, <code>&#40;&lt;! &#40;timeout ms&#41;&#41;</code></td><td>park</td></tr><tr><td><code>Thread/sleep</code>, <code>Thread/yield</code></td><td>park (since 0.8.16)</td></tr><tr><td>socket read / write / <code>accept</code> / <code>connect</code></td><td>park (readiness goes through <code>kqueue</code>/<code>epoll</code>)</td></tr><tr><td>file IO, <code>slurp</code>, an FFI call</td><td><strong>pin the carrier</strong></td></tr></tbody></table></div><p>So real blocking work goes on a thread, and the fiber waits for it on a channel:</p><pre><code class="clojure">;; wrong: pins the carrier and stalls every fiber behind it
-&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;a/go &#40;slurp &quot;big-file.txt&quot;&#41;&#41;&#41;
+(binding [a/*go-backend* :fiber]
+  (let [done (a/chan 2)]
+    (a/go (loop [i 0]                        ; pure computation, never parks
+            (if (&lt; i 80000000) (recur (inc i)) (a/&gt;! done :spinner))))
+    (a/go (a/&gt;! done :queued-behind-it))
+    (a/&lt;!! done)))                           ;=&gt; :queued-behind-it
+</code></pre>
+<p>The queued fiber runs while the spinner is still spinning. There is no value of the quantum
+that turns preemption off: cooperative-only is an unbounded starvation window, because a fiber
+cannot migrate to another carrier to escape one. Code that wants effectively cooperative
+behaviour asks for a very long quantum instead.</p>
+<p>Preemption stops at the runtime's edge. A fiber inside a blocking foreign call is not running
+Scheme, so no timer fires for it.</p>
+<h2 id="locks_work_across_a_park">Locks work across a park</h2>
+<p>A lock is a lock. You can hold a monitor across a <code>&lt;!</code>, run a transaction that parks in the
+middle, and force a <code>delay</code> whose body waits on a channel; exclusion holds in every case,
+because those locks carry ownership on the fiber rather than on the OS thread it happens to be
+running on.</p>
+<pre><code class="clojure">(binding [a/*go-backend* :fiber]
+  (let [lock (Object.), ch (a/chan), log (atom [])]
+    (a/go (locking lock
+            (swap! log conj :a-in)
+            (a/&lt;! ch)                        ; parks, still holding the monitor
+            (swap! log conj :a-out)))
+    (a/go (locking lock (swap! log conj :b)))
+    ;; while the first fiber is parked inside the monitor: @log is [:a-in]
+    ;; after it is resumed and leaves:                     @log is [:a-in :a-out :b]
+    ))
+</code></pre>
+<h2 id="what_parks_and_what_pins">What parks and what pins</h2>
+<p>A fiber runs on a <strong>carrier</strong>, an OS thread shared by many fibers. Parking frees the carrier for
+other fibers. Blocking does not. It holds the carrier, and Jolt cannot move the queued fibers
+elsewhere, because a captured continuation can only be resumed on the thread that captured it.
+Adding carriers does not help; the stranded fibers are already bound to the blocked one.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>operation</th>
+<th>on a fiber</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>channel ops, <code>alts!</code>, <code>(&lt;! (timeout ms))</code></td>
+<td>park</td>
+</tr>
+<tr>
+<td><code>Thread/sleep</code>, <code>Thread/yield</code></td>
+<td>park (since 0.8.16)</td>
+</tr>
+<tr>
+<td>socket read / write / <code>accept</code> / <code>connect</code></td>
+<td>park (readiness goes through <code>kqueue</code>/<code>epoll</code>)</td>
+</tr>
+<tr>
+<td>file IO, <code>slurp</code>, an FFI call</td>
+<td><strong>pin the carrier</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>So real blocking work goes on a thread, and the fiber waits for it on a channel:</p>
+<pre><code class="clojure">;; wrong: pins the carrier and stalls every fiber behind it
+(binding [a/*go-backend* :fiber]
+  (a/go (slurp &quot;big-file.txt&quot;)))
 
 ;; right
-&#40;binding &#91;a/&#42;go-backend&#42; :fiber&#93;
-  &#40;a/go &#40;a/&lt;! &#40;a/thread &#40;slurp &quot;big-file.txt&quot;&#41;&#41;&#41;&#41;&#41;
-</code></pre><p><code>thread</code> always runs its body on an OS thread from the <code>:mixed</code> pool, whatever <code>&#42;go-backend&#42;</code> says. It is the documented escape, and it is the correct answer for anything genuinely blocking.</p><h3 id="finding_a_pinned_carrier">Finding a pinned carrier</h3><p>A pinned carrier fails quietly: the fibers behind it just stop making progress. To find one, set <code>JOLT&#95;TRACE&#95;PINNED&#95;FIBERS</code>, the counterpart of the JDK's <code>jdk.tracePinnedThreads</code>. It is off unless set, and then the runtime watches each carrier and reports, on stderr and once per incident, a fiber that has held its carrier past a threshold in a call that does not park while other fibers wait behind it:</p><pre><code>$ JOLT&#95;TRACE&#95;PINNED&#95;FIBERS=100 jolt -M -m my.app
-Fiber carrier 0 pinned for 101ms with 1 fiber&#40;s&#41; waiting behind it &#40;a call that blocks the OS thread without parking&#41;.
-</code></pre><div class="table-scroll"><table><thead><tr><th>value</th><th>effect</th></tr></thead><tbody><tr><td>unset, empty or <code>0</code></td><td>off: no sampler thread runs and nothing is printed</td></tr><tr><td>a positive integer</td><td>report a carrier pinned for at least that many milliseconds</td></tr><tr><td>anything else (<code>short</code>, <code>true</code>, …)</td><td>report at 20 ms, the default threshold of the JDK's <code>jdk.VirtualThreadPinned</code> event</td></tr></tbody></table></div><p>The variable is read once, when the carrier pool starts. A busy fiber is never reported: preemption switches it out within a quantum, so only a call that blocks the OS thread can hold a carrier that long.</p><p>Sockets need no such care: <code>jolt.socket</code> sets <code>O&#95;NONBLOCK</code> and registers the fd with a per-process poller, so a socket read parks the fiber when there is one and does a plain blocking wait when there is not. The same socket code works either way.</p><h2 id="jolt_fibers_the_fiber_itself"><code>jolt.fibers</code>: the fiber itself</h2><p>Everything above reaches fibers through core.async. <code>jolt.fibers</code> is the same runtime one level down: spawn a body on a fiber directly, join its value, watch its completion. No channel involved unless you bring one.</p><pre><code class="clojure">&#40;require '&#91;jolt.fibers :as fib&#93;&#41;
+(binding [a/*go-backend* :fiber]
+  (a/go (a/&lt;! (a/thread (slurp &quot;big-file.txt&quot;)))))
+</code></pre>
+<p><code>thread</code> always runs its body on an OS thread from the <code>:mixed</code> pool, whatever <code>*go-backend*</code> says. It is the
+documented escape, and it is the correct answer for anything genuinely blocking.</p>
+<h3 id="finding_a_pinned_carrier">Finding a pinned carrier</h3>
+<p>A pinned carrier fails quietly: the fibers behind it just stop making progress. To find one, set
+<code>JOLT_TRACE_PINNED_FIBERS</code>, the counterpart of the JDK's <code>jdk.tracePinnedThreads</code>. It is off unless
+set, and then the runtime watches each carrier and reports, on stderr and once per incident, a fiber
+that has held its carrier past a threshold in a call that does not park while other fibers wait
+behind it:</p>
+<pre><code>$ JOLT_TRACE_PINNED_FIBERS=100 jolt -M -m my.app
+Fiber carrier 0 pinned for 101ms with 1 fiber(s) waiting behind it (a call that blocks the OS thread without parking).
+</code></pre>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>value</th>
+<th>effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>unset, empty or <code>0</code></td>
+<td>off: no sampler thread runs and nothing is printed</td>
+</tr>
+<tr>
+<td>a positive integer</td>
+<td>report a carrier pinned for at least that many milliseconds</td>
+</tr>
+<tr>
+<td>anything else (<code>short</code>, <code>true</code>, …)</td>
+<td>report at 20 ms, the default threshold of the JDK's <code>jdk.VirtualThreadPinned</code> event</td>
+</tr>
+</tbody>
+</table></div>
+<p>The variable is read once, when the carrier pool starts. A busy fiber is never reported: preemption
+switches it out within a quantum, so only a call that blocks the OS thread can hold a carrier that long.</p>
+<p>Sockets need no such care: <code>jolt.socket</code> sets <code>O_NONBLOCK</code> and registers the fd with a per-process poller,
+so a socket read parks the fiber when there is one and does a plain blocking wait when there is
+not. The same socket code works either way.</p>
+<h2 id="jolt_fibers_the_fiber_itself"><code>jolt.fibers</code>: the fiber itself</h2>
+<p>Everything above reaches fibers through core.async. <code>jolt.fibers</code> is the same runtime one level down:
+spawn a body on a fiber directly, join its value, watch its completion. No channel involved
+unless you bring one.</p>
+<pre><code class="clojure">(require '[jolt.fibers :as fib])
 
-&#40;fib/join &#40;fib/spawn &#40;fn &#91;&#93; &#40;+ 1 2&#41;&#41;&#41;&#41;         ;=&gt; 3
-</code></pre><p><code>spawn</code> returns the fiber handle immediately; the body runs on the carrier pool, with the caller's dynamic bindings conveyed (<code>&#42;txn&#42;</code> never is). <code>join</code> waits (parking when called on a fiber, blocking on a thread) and returns the body's value; with a timeout, <code>&#40;fib/join f 100 :not-yet&#41;</code> gives up. A body that throws kills its fiber, and <code>join</code> rethrows the original error:</p><pre><code class="clojure">&#40;def dead &#40;fib/spawn &#40;fn &#91;&#93; &#40;throw &#40;ex-info &quot;boom&quot; {:why :demo}&#41;&#41;&#41;&#41;&#41;
-&#40;try &#40;fib/join dead&#41;
-     &#40;catch clojure.lang.ExceptionInfo e &#40;ex-data e&#41;&#41;&#41;    ;=&gt; {:why :demo}
-&#40;fib/state dead&#41;                                          ;=&gt; :dead
-</code></pre><p><code>monitor!</code> observes a completion without waiting for it: the callback runs exactly once with <code>nil</code> for a clean finish or the error for a death, and a fiber that already finished fires it inline; registering can never race the completion. It runs on the fiber's carrier, so keep it short and never block in it.</p><pre><code class="clojure">&#40;fib/monitor! &#40;fib/spawn work&#41; &#40;fn &#91;err&#93; &#40;when err &#40;log-error err&#41;&#41;&#41;&#41;
-</code></pre><p>The rest of the surface: <code>fiber?</code> (is this value a fiber handle), <code>current-fiber</code> / <code>in-fiber?</code> (where am I), <code>state</code> (<code>:ready</code>/<code>:running</code>/<code>:parked</code>/<code>:done</code>/<code>:dead</code>), and <code>yield</code> (reschedule behind the other fibers on this carrier; rarely needed, since preemption already time-slices).</p><p><code>fibers</code> lists the fibers that haven't finished, across the default pool and named ones, including those core.async starts itself (<code>io-thread</code>, a go block on the <code>:fiber</code> backend, a flow process), so a tool can show what is running without wrapping <code>spawn</code>. It is a snapshot vector: a fiber in it may finish before you look, and <code>state</code>, <code>interrupt!</code> and <code>kill!</code> work on each one. The list holds fibers weakly, so a parked fiber nothing else can reach may drop out once the collector runs.</p><pre><code class="clojure">&#40;map fib/state &#40;fib/fibers&#41;&#41;   ;=&gt; &#40;:parked :running&#41;
-</code></pre><p>Everything on the core.async page applies to a spawned body: channel ops and <code>deref</code> park it, <code>alts!</code> works, blocking IO pins its carrier, <code>jolt.socket</code> parks. The two APIs share the one pool, so fibers and <code>go</code> blocks interleave freely.</p><h2 id="pools">Pools</h2><p>The default pool is one carrier pool for everyone. <code>pool</code> makes more, of carriers of their own:</p><pre><code class="clojure">&#40;def io &#40;fib/pool {:name :io :size 8}&#41;&#41;
-&#40;fib/spawn poll-sockets {:pool io}&#41;
-</code></pre><p>A fiber spawned into a pool runs on those carriers only, for life, so a fiber that pins its carrier (a blocking foreign call, a long computation) holds up only the fibers of its own pool. Channels, promises, <code>interrupt!</code> and <code>kill!</code> work across pools as within one. <code>:size</code> defaults to the default pool's size, <code>:name</code> is any value, for <code>pool-name</code>. A spawn into a pool that has been shut down throws.</p><p><code>shutdown!</code> stops a pool taking fibers: a spawn into it throws from now on, and its carriers run the fibers already in them to the end (parked ones included) before their threads end. It returns at once, without waiting for them.</p><p><code>pool-of</code> names a fiber's pool (<code>nil</code> for the default one), <code>pool?</code> tests for one, and <code>pool-size</code> counts its carriers.</p><h2 id="tuning">Tuning</h2><p>Both knobs are read <strong>once, when the carrier pool starts</strong>; set them before the first <code>go</code>. Neither is dynamic, so <code>alter-var-root</code> rather than <code>binding</code>; a <code>binding</code> would be thread-local and the pool that reads them is on another thread.</p><div class="table-scroll"><table><thead><tr><th>var</th><th>default</th><th>effect</th></tr></thead><tbody><tr><td><code>a/&#42;fiber-carrier-count&#42;</code></td><td>the processor count, at least 8</td><td>how many OS threads carry fibers</td></tr><tr><td><code>a/&#42;fiber-preempt-ticks&#42;</code></td><td>~0.45 ms</td><td>the preemption quantum, in Chez engine ticks</td></tr></tbody></table></div><pre><code class="clojure">&#40;alter-var-root #'a/&#42;fiber-carrier-count&#42; &#40;constantly 1&#41;&#41;
-</code></pre><p>Since 0.8.33 the default pool has at least 8 carriers, the size of core.async's go pool for most of its history; a machine with more processors gets one carrier per processor. A <code>go</code> body that does heavy work inline holds its carrier for that long, and a fiber cannot move to another, so a pool of one carrier per core left a small machine with little room. An idle carrier parks, so the extra ones cost a thread stack and nothing else. The <code>clojure.core.async.pool-size</code> system property, the knob JVM core.async reads for its go pool, sets the size when <code>&#42;fiber-carrier-count&#42;</code> is not set:</p><pre><code class="clojure">&#40;System/setProperty &quot;clojure.core.async.pool-size&quot; &quot;16&quot;&#41;   ; before the first go
-</code></pre><p><code>jolt.fibers</code> mirrors the knobs as functions (<code>set-carrier-count!</code> / <code>carrier-count</code>, <code>set-preempt-ticks!</code> / <code>preempt-ticks</code>) writing the same settings, so either spelling works and they never disagree. There is no value that turns preemption off: cooperative-only is an unbounded starvation window, so effectively-cooperative wants a very large quantum instead.</p><p>Pinning the pool to one carrier is worth knowing about: two fibers ping-ponging on the same carrier never leave the thread, which is the fastest channel handoff Jolt has.</p><p>Two environment variables complete the set:</p><div class="table-scroll"><table><thead><tr><th>variable</th><th>default</th><th>effect</th></tr></thead><tbody><tr><td><code>JOLT&#95;GO&#95;BACKEND</code></td><td>unset (<code>:fiber</code>)</td><td><code>thread</code> makes <code>:thread</code> the root value of <code>&#42;go-backend&#42;</code></td></tr><tr><td><code>JOLT&#95;TRACE&#95;PINNED&#95;FIBERS</code></td><td>unset (off)</td><td>report pinned carriers; see <a href='#finding_a_pinned_carrier'>finding a pinned carrier</a></td></tr></tbody></table></div><h2 id="choosing">Choosing</h2><p>Fibers are the default because most <code>go</code> code is **many mostly-idle processes doing channel or socket work** (thousands of connections, a large pipeline, per-item processes). That is where the spawn cost and the memory difference are decisive, and where fan-in throughput favours them. It is also what JVM core.async code assumes: a parked go block costs no thread.</p><p>Move the blocking part of a <code>go</code> body onto <code>thread</code> when it **blocks on something the poller does not cover** (file IO, FFI), and <code>&lt;!</code> its result. <code>JOLT&#95;TRACE&#95;PINNED&#95;FIBERS</code> shows where that is needed. Bind <code>&#42;go-backend&#42;</code> to <code>:thread</code>, or set <code>JOLT&#95;GO&#95;BACKEND=thread</code>, only for code that relies on each <code>go</code> body owning an OS thread.</p>
+(fib/join (fib/spawn (fn [] (+ 1 2))))         ;=&gt; 3
+</code></pre>
+<p><code>spawn</code> returns the fiber handle immediately; the body runs on the carrier pool, with the
+caller's dynamic bindings conveyed (<code>*txn*</code> never is). <code>join</code> waits (parking when called on a
+fiber, blocking on a thread) and returns the body's value; with a timeout, <code>(fib/join f 100 :not-yet)</code> gives up. A
+body that throws kills its fiber, and <code>join</code> rethrows the original error:</p>
+<pre><code class="clojure">(def dead (fib/spawn (fn [] (throw (ex-info &quot;boom&quot; {:why :demo})))))
+(try (fib/join dead)
+     (catch clojure.lang.ExceptionInfo e (ex-data e)))    ;=&gt; {:why :demo}
+(fib/state dead)                                          ;=&gt; :dead
+</code></pre>
+<p><code>monitor!</code> observes a completion without waiting for it: the callback runs exactly once with
+<code>nil</code> for a clean finish or the error for a death, and a fiber that already finished fires it
+inline; registering can never race the completion. It runs on the fiber's carrier, so keep it
+short and never block in it.</p>
+<pre><code class="clojure">(fib/monitor! (fib/spawn work) (fn [err] (when err (log-error err))))
+</code></pre>
+<p>The rest of the surface: <code>fiber?</code> (is this value a fiber handle), <code>current-fiber</code> / <code>in-fiber?</code> (where am
+I), <code>state</code> (<code>:ready</code>/<code>:running</code>/<code>:parked</code>/<code>:done</code>/<code>:dead</code>), and <code>yield</code> (reschedule behind the other
+fibers on this carrier; rarely needed, since preemption already time-slices).</p>
+<p><code>fibers</code> lists the fibers that haven't finished, across the default pool and named ones,
+including those core.async starts itself (<code>io-thread</code>, a go block on the <code>:fiber</code> backend, a flow
+process), so a tool can show what is running without wrapping <code>spawn</code>. It is a snapshot vector:
+a fiber in it may finish before you look, and <code>state</code>, <code>interrupt!</code> and <code>kill!</code> work on each one.
+The list holds fibers weakly, so a parked fiber nothing else can reach may drop out once the
+collector runs.</p>
+<pre><code class="clojure">(map fib/state (fib/fibers))   ;=&gt; (:parked :running)
+</code></pre>
+<p>Everything on the core.async page applies to a spawned body: channel ops and <code>deref</code> park it,
+<code>alts!</code> works, blocking IO pins its carrier, <code>jolt.socket</code> parks. The two APIs share the one pool, so
+fibers and <code>go</code> blocks interleave freely.</p>
+<h2 id="pools">Pools</h2>
+<p>The default pool is one carrier pool for everyone. <code>pool</code> makes more, of carriers of their own:</p>
+<pre><code class="clojure">(def io (fib/pool {:name :io :size 8}))
+(fib/spawn poll-sockets {:pool io})
+</code></pre>
+<p>A fiber spawned into a pool runs on those carriers only, for life, so a fiber that pins its
+carrier (a blocking foreign call, a long computation) holds up only the fibers of its own pool.
+Channels, promises, <code>interrupt!</code> and <code>kill!</code> work across pools as within one. <code>:size</code> defaults to
+the default pool's size, <code>:name</code> is any value, for <code>pool-name</code>. A spawn into a pool that has been shut
+down throws.</p>
+<p><code>shutdown!</code> stops a pool taking fibers: a spawn into it throws from now on, and its carriers run
+the fibers already in them to the end (parked ones included) before their threads end. It
+returns at once, without waiting for them.</p>
+<p><code>pool-of</code> names a fiber's pool (<code>nil</code> for the default one), <code>pool?</code> tests for one, and <code>pool-size</code>
+counts its carriers.</p>
+<h2 id="tuning">Tuning</h2>
+<p>Both knobs are read <strong>once, when the carrier pool starts</strong>; set them before the first <code>go</code>. Neither is dynamic, so
+<code>alter-var-root</code> rather than <code>binding</code>; a <code>binding</code> would be thread-local and the pool that reads them is on
+another thread.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>var</th>
+<th>default</th>
+<th>effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a/*fiber-carrier-count*</code></td>
+<td>the processor count, at least 8</td>
+<td>how many OS threads carry fibers</td>
+</tr>
+<tr>
+<td><code>a/*fiber-preempt-ticks*</code></td>
+<td>~0.45 ms</td>
+<td>the preemption quantum, in Chez engine ticks</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="clojure">(alter-var-root #'a/*fiber-carrier-count* (constantly 1))
+</code></pre>
+<p>Since 0.8.33 the default pool has at least 8 carriers, the size of core.async's go pool for most of its
+history; a machine with more processors gets one carrier per processor. A <code>go</code> body that does heavy work
+inline holds its carrier for that long, and a fiber cannot move to another, so a pool of one carrier per
+core left a small machine with little room. An idle carrier parks, so the extra ones cost a thread stack
+and nothing else. The <code>clojure.core.async.pool-size</code> system property, the knob JVM core.async reads for
+its go pool, sets the size when <code>*fiber-carrier-count*</code> is not set:</p>
+<pre><code class="clojure">(System/setProperty &quot;clojure.core.async.pool-size&quot; &quot;16&quot;)   ; before the first go
+</code></pre>
+<p><code>jolt.fibers</code> mirrors the knobs as functions (<code>set-carrier-count!</code> / <code>carrier-count</code>, <code>set-preempt-ticks!</code> / <code>preempt-ticks</code>) writing the same
+settings, so either spelling works and they never disagree. There is no value that turns
+preemption off: cooperative-only is an unbounded starvation window, so effectively-cooperative
+wants a very large quantum instead.</p>
+<p>Pinning the pool to one carrier is worth knowing about: two fibers ping-ponging on the same
+carrier never leave the thread, which is the fastest channel handoff Jolt has.</p>
+<p>Two environment variables complete the set:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>variable</th>
+<th>default</th>
+<th>effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>JOLT_GO_BACKEND</code></td>
+<td>unset (<code>:fiber</code>)</td>
+<td><code>thread</code> makes <code>:thread</code> the root value of <code>*go-backend*</code></td>
+</tr>
+<tr>
+<td><code>JOLT_TRACE_PINNED_FIBERS</code></td>
+<td>unset (off)</td>
+<td>report pinned carriers; see <a href="#finding_a_pinned_carrier">finding a pinned carrier</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="choosing">Choosing</h2>
+<p>Fibers are the default because most <code>go</code> code is <strong>many mostly-idle processes doing channel or socket
+work</strong> (thousands of connections, a large pipeline, per-item processes). That is where the spawn
+cost and the memory difference are decisive, and where fan-in throughput favours them. It is also
+what JVM core.async code assumes: a parked go block costs no thread.</p>
+<p>Move the blocking part of a <code>go</code> body onto <code>thread</code> when it <strong>blocks on something the poller does not
+cover</strong> (file IO, FFI), and <code>&lt;!</code> its result. <code>JOLT_TRACE_PINNED_FIBERS</code> shows where that is needed.
+Bind <code>*go-backend*</code> to <code>:thread</code>, or set <code>JOLT_GO_BACKEND=thread</code>, only for code that relies on each
+<code>go</code> body owning an OS thread.</p>
+
     </div>
   </main>
 </div>

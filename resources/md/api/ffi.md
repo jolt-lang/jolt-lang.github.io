@@ -286,6 +286,10 @@ rejected at compile time. Callbacks take and return structs by value too; see [b
     (c-qsort arr n (ffi/sizeof :int) cmp)))
 ```
 
+`foreign-callable`, `callback` and `export!` take a fn, a var or anything else that can be called. With a var, C calls
+what the var holds at each call, so redefining `compare-ints` at the REPL reaches a callback made from
+`#'compare-ints`. Something that can't be called raises when the callback is made. Vars work from 0.8.37.
+
 ### Structs by value in callbacks
 
 `foreign-callable`, `callback` and `export!` take `[:by-value [:struct ...]]` in the argument vector and as the result,

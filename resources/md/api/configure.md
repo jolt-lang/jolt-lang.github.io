@@ -1,7 +1,7 @@
 # Finding Native Libraries (jolt.configure)
 
 `jolt.configure` finds the shared libraries a project's `:jolt/native` specs name on the machine it runs on, and
-records where they are in the project's [`deps.local.edn`](/docs/building-and-deps.html#local_overrides:_deps.local.edn). It does for a Jolt project what `./configure`
+records where they are in the project's [`deps.local.edn`](/docs/building-and-deps.html#per-machine_overrides_with_deps.local.edn). It does for a Jolt project what `./configure`
 does for a C one. The `deps.edn` stays portable (`{:name "sqlite3" :linux ["libsqlite3.so.0"]}`), and the paths that are
 true only on this machine (a Homebrew prefix, a Nix store path, `/opt`, a library built into `~/.local`) live in a file
 that is not committed.

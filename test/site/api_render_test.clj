@@ -1,10 +1,11 @@
 (ns site.api-render-test
-  (:require [clojure.data.json :as json]
+  (:require [jolt.time]
+            [clojure.data.json :as json]
             [clojure.edn :as edn]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [hiccup.core :as hiccup]
-            [me.raynes.fs :as fs]
+            [jolt.fs :as fs]
             [selmer.parser :as parser]
             [site.api :as api]
             [site.api-render :as render]
@@ -605,33 +606,39 @@
       (finally
         (.delete destination)))))
 
-(deftest directory-urls-resolve-to-index-pages
-  (let [handler (core/wrap-index identity)]
-    (doseq [[uri expected] [["/" "/index.html"]
-                            ["/api/" "/api/index.html"]
-                            ["/api/clojure/" "/api/clojure/index.html"]
-                            ["/api/java/" "/api/java/index.html"]
-                            ["/api/java/java.util/" "/api/java/java.util/index.html"]
-                            ["/api/java/java.util/ArrayList.html"
-                             "/api/java/java.util/ArrayList.html"]]]
-      (is (= expected (:uri (handler {:uri uri})))))))
-
-(deftest check-api-validates-without-generating-the-site
-  (let [generate-calls (atom 0)
-        output (with-redefs [core/generate! #(swap! generate-calls inc)]
-                 (try
-                   (with-out-str
-                     (core/-main "check-api" "test/fixtures/jolt-api.edn"))
-                   (catch Exception _ "")))]
-    (is (= "API manifest valid: 1 namespaces, 2 classes\n" output))
-    (is (zero? @generate-calls))))
-
 (defn temporary-output-directory []
   (.getAbsolutePath
     (.toFile
       (java.nio.file.Files/createTempDirectory
         "site-api-generate"
         (make-array java.nio.file.attribute.FileAttribute 0)))))
+
+(deftest directory-urls-serve-index-pages
+  (let [output-directory (temporary-output-directory)]
+    (try
+      (doseq [path ["/index.html" "/api/index.html" "/api/java/java.util/index.html"]]
+        (clojure.java.io/make-parents (str output-directory path))
+        (spit (str output-directory path) path))
+      (with-redefs [core/output-dir output-directory]
+        (let [handler (core/app)
+              body #(let [b (:body (handler {:request-method :get :uri % :headers {}}))]
+                      (if (string? b) b (slurp b)))]
+          (is (= "/index.html" (body "/")))
+          (is (= "/api/index.html" (body "/api/")))
+          (is (= "/api/java/java.util/index.html" (body "/api/java/java.util/")))
+          (is (= "Not found" (body "/api/nope/")))))
+      (finally
+        (fs/delete-tree output-directory)))))
+
+(deftest check-api-validates-without-generating-the-site
+  (let [generate-calls (atom 0)
+        output (with-redefs [core/generate! #(swap! generate-calls inc)]
+                 (try
+                   (with-out-str
+                     (core/check-api "test/fixtures/jolt-api.edn"))
+                   (catch Exception _ "")))]
+    (is (= "API manifest valid: 1 namespaces, 2 classes\n" output))
+    (is (zero? @generate-calls))))
 
 (deftest generate-writes-integrated-api-outputs-to-the-configured-directory
   (let [output-directory (temporary-output-directory)
@@ -670,7 +677,7 @@
           (is (not (re-find #"(?m)[ \t]+$"
                             (slurp (str output-directory path)))))))
       (finally
-        (fs/delete-dir output-directory)))))
+        (fs/delete-tree output-directory)))))
 
 (deftest malformed-manifest-preserves-existing-output-directory
   (let [output-directory (temporary-output-directory)
@@ -686,4 +693,4 @@
       (is (= "pre-existing output" (slurp sentinel)))
       (is (= ["sentinel.txt"] (sort (.list (java.io.File. output-directory)))))
       (finally
-        (fs/delete-dir output-directory)))))
+        (fs/delete-tree output-directory)))))

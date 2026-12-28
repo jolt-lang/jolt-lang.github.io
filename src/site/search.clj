@@ -1,11 +1,12 @@
 (ns site.search
-  (:require [clojure.data.json :as json]
+  (:require [jolt.time]
+            [clojure.data.json :as json]
             [clojure.string :as s]
-            [crouton.html :as html]
+            [buzz-parse.html :as html]
             [site.util :as util]))
 
 (defn- doc-url [doc-id]
-  (str "/docs/" (s/replace doc-id #".md$" ".html")))
+  (str "/docs/" (s/replace doc-id #"\.md$" ".html")))
 
 (defn- squeeze [text]
   (->> (s/split text #"\s+")
@@ -42,7 +43,11 @@
     []
     nodes))
 
-(defn- flatten-sectional [nodes]
+(defn- flatten-sectional
+  "Splice the children of div, section and article nodes into the node
+   sequence, so headings nested in generated API markup are found. A heading
+   that opens an element with an id takes that id."
+  [nodes]
   (mapcat (fn [node]
             (if (and (map? node) (#{:div :section :article} (:tag node)))
               (let [content (:content node)
@@ -58,20 +63,13 @@
               [node]))
           nodes))
 
-(defn- body-content
-  "crouton parses fragments into a full document; page content lives under
-   the <body> node."
-  [nodes]
-  (flatten-sectional
-    (if-let [body (some #(when (and (map? %) (= :body (:tag %))) %) nodes)]
-      (:content body)
-      nodes)))
-
 (defn page-sections
-  "Split a rendered page into searchable sections linked to its canonical URL."
-  [title url html]
-  (let [nodes (vec (body-content
-                     (:content (html/parse (java.io.ByteArrayInputStream. (.getBytes html))))))
+  "Split a rendered page into searchable sections: a page section linking to
+   `url` itself (carrying any content before the first heading) plus one
+   section per h2, with h3 subsections nested under their parent h2's heading
+   path."
+  [title url page-html]
+  (let [nodes (vec (flatten-sectional (html/parse-fragment page-html)))
         split (count (take-while #(not (and (map? %) (#{:h1 :h2} (:tag %)))) nodes))
         intro (take split nodes)]
     (for [{:keys [anchor heading text]}
@@ -95,12 +93,15 @@
        :href (str url (when anchor (str "#" anchor)))
        :text text})))
 
-(defn doc-sections [doc-id title html]
-  (page-sections title (doc-url doc-id) html))
+(defn doc-sections
+  "The searchable sections of the documentation page `doc-id`."
+  [doc-id title page-html]
+  (page-sections title (doc-url doc-id) page-html))
 
 (defn build-documents
   "JSON string: one document per section, sorted by href for deterministic
-   output. Non-page keys (:topics, :docs-by-topic) are skipped."
+   output. Non-page keys (:topics, :docs-by-topic) are skipped.
+   `extra-documents` are records already in that shape."
   ([docs]
    (build-documents docs []))
   ([docs extra-documents]

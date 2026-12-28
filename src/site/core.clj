@@ -1,24 +1,19 @@
 (ns site.core
   (:require
-    [me.raynes.fs :as fs]
+    [jolt.time]
+    [jolt.fs :as fs]
     [clojure.java.io :as io]
     [clojure.string :as string]
     [site.util :as util]
     [selmer.parser :as parser]
-    [selmer.filters :refer [add-filter!]]
-    [markdown.core :refer [md-to-html-string]]
-    [ring.adapter.jetty :as jetty]
-    [ring.middleware.file :refer [wrap-file]]
-    [ring.middleware.content-type :refer [wrap-content-type]]
-    [ring.middleware.not-modified :refer [wrap-not-modified]]
-    [site.llms :as llms]
-    [site.search :as search]
+    [plumeria.core :as http]
+    [plumeria.static :as static]
     [site.api :as api]
-    [site.api-render :as api-render]))
+    [site.api-render :as api-render]
+    [site.llms :as llms]
+    [site.search :as search]))
 
-(parser/set-resource-path! (clojure.java.io/resource "templates"))
-
-(add-filter! :markdown (fn [content] [:safe (md-to-html-string content)]))
+(parser/set-resource-path! (io/resource "templates"))
 
 (def output-dir "docs")
 
@@ -31,14 +26,14 @@
                                     (assoc params
                                            :page template
                                            :canonical (string/replace url #"index\.html$" "")))]
-    (io/make-parents path)
+    (fs/create-dirs (fs/parent path))
     (spit path (cond-> content
                  (string/starts-with? url "/api/") strip-trailing-whitespace))))
 
 (defn translated-topics [docs]
   (mapv
     (fn [[doc-id title type]]
-      [(string/replace doc-id #".md$" ".html") title type])
+      [(string/replace doc-id #"\.md$" ".html") title type])
     (:topics docs)))
 
 (defn render-doc [docs doc-id]
@@ -52,7 +47,7 @@
       (get docs doc-id))))
 
 (defn doc-page [docs doc-id]
-  [(str "/docs/" (string/replace doc-id #".md$" ".html"))
+  [(str "/docs/" (string/replace doc-id #"\.md$" ".html"))
    "docs.html"
    (assoc (render-doc docs doc-id)
           :nav (if (= doc-id "get-involved.md") "get-involved" "docs"))])
@@ -63,22 +58,25 @@
      ["/404.html" "404.html"]]
     (map (partial doc-page docs) (keys (dissoc docs :docs-by-topic :topics)))))
 
-(defn generate! []
+(defn- api-search-documents [api-pages]
+  (mapcat (fn [[url _ {:keys [title content release revision]}]]
+            (map #(assoc % :release release :revision revision)
+                 (search/page-sections title url content)))
+          api-pages))
+
+(defn generate!
+  "Builds the site into output-dir. The manifest is loaded and rendered before
+   the old output is deleted, so a bad manifest leaves it in place."
+  []
   (let [manifest (api/load-manifest
                    (or (System/getenv "JOLT_API_MANIFEST") api/latest-stable-url))
         docs (util/generate-docs)
         api-pages (api-render/pages manifest)]
-    (fs/delete-dir output-dir)
-    (fs/copy-dir "resources/static" output-dir)
+    (when (fs/exists? output-dir)
+      (fs/delete-tree output-dir))
+    (fs/copy-tree "resources/static" output-dir {:replace-existing true})
     (spit (str output-dir "/search-documents.json")
-          (search/build-documents
-            docs
-            (mapcat (fn [[url _ {:keys [title content]}]]
-                      (map #(assoc %
-                                   :release (get-in manifest [:jolt :version])
-                                   :revision (get-in manifest [:jolt :revision]))
-                           (search/page-sections title url content)))
-                    api-pages)))
+          (search/build-documents docs (api-search-documents api-pages)))
     (spit (str output-dir "/llms-full.txt")
           (strip-trailing-whitespace
             (llms/full-document (util/load-doc-pages)
@@ -89,34 +87,34 @@
     (doseq [page (concat (pages docs) api-pages)]
       (render-page page))))
 
-(defn wrap-index [handler]
-  (fn [request]
-    (let [uri (:uri request)]
-      (handler
-        (if (string/ends-with? uri "/")
-          (assoc request :uri (str uri "index.html"))
-          request)))))
+(defn check-api
+  "Validates the manifest at `source`, a path or URL. Throws when it is
+   invalid, which makes `jolt run check-api` exit non-zero."
+  [source]
+  (when (string/blank? source)
+    (throw (ex-info "usage: jolt run check-api <path or URL of jolt-api.edn>" {})))
+  (let [manifest (api/load-manifest source)]
+    (println "API manifest valid:"
+             (count (:namespaces manifest)) "namespaces,"
+             (count (:classes manifest)) "classes")))
 
 (defn app []
-  (-> (constantly {:status 404 :headers {} :body "Not found"})
-      (wrap-file output-dir {:index-files? false})
-      wrap-content-type
-      wrap-not-modified
-      wrap-index))
+  (static/wrap-static
+    (constantly {:status 404
+                 :headers {"Content-Type" "text/plain; charset=utf-8"}
+                 :body "Not found"})
+    output-dir
+    {:index-files ["index.html"]}))
 
 (defn -main [& args]
-  (if (= (first args) "check-api")
-    (let [manifest (api/load-manifest (second args))]
-      (println "API manifest valid:"
-               (count (:namespaces manifest)) "namespaces,"
-               (count (:classes manifest)) "classes"))
-    (do
-      (generate!)
-      (if (= (first args) "build")
-        (println "Site generated in" output-dir)
-        (let [port (Integer/parseInt (or (first args) "3000"))]
-          (println (str "Site generated. Starting server at http://localhost:" port))
-          (jetty/run-jetty (app) {:port port :join? true}))))))
+  (generate!)
+  (if (= (first args) "build")
+    (println "Site generated in" output-dir)
+    (let [port (Integer/parseInt (or (first args) "3000"))]
+      (println (str "Site generated. Starting server at http://localhost:" port))
+      (http/run-server (app) {:port port :host "127.0.0.1"})
+      ;; run-server returns at once; keep the process up while fibers serve.
+      @(promise))))
 
 (comment
   (generate!))

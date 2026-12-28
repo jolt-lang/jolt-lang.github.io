@@ -128,6 +128,10 @@
       </li>
       
       <li >
+        <a href="/docs/gpu-kernels.html">GPU Kernels</a>
+      </li>
+      
+      <li >
         <a href="/docs/performance-idioms.html">Performance Idioms</a>
       </li>
       
@@ -255,47 +259,128 @@
     </nav>
     
     <div id="content">
-      <p>Jolt ships <a href='https://github.com/babashka/process'>babashka.process</a> as a built-in library for shelling out, over the <code>java.lang.ProcessBuilder</code> / <code>Process</code> shims. Require <code>jolt.process</code>, the public surface, or <code>babashka.process</code> directly; the two expose the same functions.</p><pre><code class="clojure">&#40;require '&#91;jolt.process :as p&#93;&#41;
+      <p>Jolt ships <a href="https://github.com/babashka/process">babashka.process</a> as a built-in library for shelling out,
+over the <code>java.lang.ProcessBuilder</code> / <code>Process</code> shims. Require <code>jolt.process</code>, the public surface, or
+<code>babashka.process</code> directly; the two expose the same functions.</p>
+<pre><code class="clojure">(require '[jolt.process :as p])
 
-&#40;:out &#40;p/sh &quot;git&quot; &quot;status&quot; &quot;--porcelain&quot;&#41;&#41;   ; =&gt; a string: the tree's changes, &quot;&quot; when clean
-&#40;p/shell &quot;ls&quot; &quot;-la&quot;&#41;                         ; prints, throws on non-zero exit
-&#40;-&gt; &#40;p/process &quot;echo&quot; &quot;abc&quot;&#41;
-    &#40;p/process {:out :string} &quot;tr&quot; &quot;a-z&quot; &quot;A-Z&quot;&#41;
-    deref :out&#41;                              ; =&gt; &quot;ABC\n&quot;
-</code></pre><h2 id="running_a_command">Running a command</h2><p>Three entry points cover most uses. They take the same arguments: an optional options map first, then the program and its arguments, one per form. Nothing goes through a shell, so a glob, a <code>&#126;</code> or a <code>&amp;&amp;</code> reaches the program as the literal string you wrote.</p><pre><code class="clojure">&#40;p/sh &quot;echo&quot; &quot;hi&quot;&#41;
-;; =&gt; {:proc #object&#91;java.lang.Process ...&#93;, :exit 0, :out &quot;hi\n&quot;, :err &quot;&quot;, :prev nil, :cmd &#91;&quot;echo&quot; &quot;hi&quot;&#93;}
-</code></pre><p><strong><code>sh</code></strong> blocks and captures. <code>:out</code> and <code>:err</code> come back as strings, <code>:exit</code> holds the exit code, and a non-zero exit does not throw. This is <code>clojure.java.shell/sh</code> with the same defaults.</p><pre><code class="clojure">&#40;p/shell &quot;cargo&quot; &quot;build&quot; &quot;--release&quot;&#41;
-</code></pre><p><strong><code>shell</code></strong> is the one for a command whose output the user should see as it runs: stdin, stdout and stderr are inherited, and a non-zero exit throws an <code>ex-info</code> whose message is the stderr, empty while stderr is inherited. Pass <code>{:continue true}</code> to get the result map back instead. The <code>shell</code> a <a href='/docs/tools-deps.html#tasks'>task</a> body calls is this function.</p><pre><code class="clojure">&#40;def build &#40;p/process &quot;cargo&quot; &quot;build&quot; &quot;--release&quot;&#41;&#41;
-&#40;p/alive? build&#41;                             ; =&gt; true while it runs
-&#40;assoc &#40;deref build&#41; :out &#40;slurp &#40;:out build&#41;&#41;&#41;
-</code></pre><p><strong><code>process</code></strong> spawns without waiting. The returned record derefs to a map with <code>:exit</code>; until then <code>:out</code> and <code>:err</code> are the child's streams, and reading them blocks until the child closes them (or fills the pipe buffer, which is why a long-running child that is not read can stall).</p><p>The first argument is tokenized when it is a string with spaces, so these are equivalent:</p><pre><code class="clojure">&#40;p/sh &quot;git log --oneline&quot;&#41;
-&#40;p/sh &quot;git&quot; &quot;log&quot; &quot;--oneline&quot;&#41;
-</code></pre><p>A string that names an existing file is not tokenized, so <code>./script.sh</code> runs as one program name. Non-string arguments are stringified. To split a string yourself, <code>tokenize</code> honours single and double quotes:</p><pre><code class="clojure">&#40;p/tokenize &quot;git commit -m \&quot;a b\&quot;&quot;&#41;          ; =&gt; &#91;&quot;git&quot; &quot;commit&quot; &quot;-m&quot; &quot;a b&quot;&#93;
-</code></pre><p>A program that does not exist throws <code>java.io.IOException</code> at the spawn, from any entry point.</p><h2 id="options">Options</h2><p>The options map goes first. These are the ones that come up:</p><pre><code class="clojure">&#40;p/sh {:dir &quot;/tmp&quot;, :env {&quot;PATH&quot; &quot;/usr/bin&quot;}, :extra-env {&quot;RUST&#95;LOG&quot; &quot;debug&quot;}}
-      &quot;sh&quot; &quot;-c&quot; &quot;pwd; echo $RUST&#95;LOG&quot;&#41;
+(:out (p/sh &quot;git&quot; &quot;status&quot; &quot;--porcelain&quot;))   ; =&gt; a string: the tree's changes, &quot;&quot; when clean
+(p/shell &quot;ls&quot; &quot;-la&quot;)                         ; prints, throws on non-zero exit
+(-&gt; (p/process &quot;echo&quot; &quot;abc&quot;)
+    (p/process {:out :string} &quot;tr&quot; &quot;a-z&quot; &quot;A-Z&quot;)
+    deref :out)                              ; =&gt; &quot;ABC\n&quot;
+</code></pre>
+<h2 id="running_a_command">Running a command</h2>
+<p>Three entry points cover most uses. They take the same arguments: an optional options map first, then the
+program and its arguments, one per form. Nothing goes through a shell, so a glob, a <code>~</code> or a <code>&amp;&amp;</code> reaches
+the program as the literal string you wrote.</p>
+<pre><code class="clojure">(p/sh &quot;echo&quot; &quot;hi&quot;)
+;; =&gt; {:proc #object[java.lang.Process ...], :exit 0, :out &quot;hi\n&quot;, :err &quot;&quot;, :prev nil, :cmd [&quot;echo&quot; &quot;hi&quot;]}
+</code></pre>
+<p><strong><code>sh</code></strong> blocks and captures. <code>:out</code> and <code>:err</code> come back as strings, <code>:exit</code> holds the exit code, and a
+non-zero exit does not throw. This is <code>clojure.java.shell/sh</code> with the same defaults.</p>
+<pre><code class="clojure">(p/shell &quot;cargo&quot; &quot;build&quot; &quot;--release&quot;)
+</code></pre>
+<p><strong><code>shell</code></strong> is the one for a command whose output the user should see as it runs: stdin, stdout and
+stderr are inherited, and a non-zero exit throws an <code>ex-info</code> whose message is the stderr, empty while
+stderr is inherited. Pass <code>{:continue true}</code> to get the result map back instead. The <code>shell</code> a
+<a href="/docs/tools-deps.html#tasks">task</a> body calls is this function.</p>
+<pre><code class="clojure">(def build (p/process &quot;cargo&quot; &quot;build&quot; &quot;--release&quot;))
+(p/alive? build)                             ; =&gt; true while it runs
+(assoc (deref build) :out (slurp (:out build)))
+</code></pre>
+<p><strong><code>process</code></strong> spawns without waiting. The returned record derefs to a map with <code>:exit</code>; until then <code>:out</code>
+and <code>:err</code> are the child's streams, and reading them blocks until the child closes them (or fills the
+pipe buffer, which is why a long-running child that is not read can stall).</p>
+<p>The first argument is tokenized when it is a string with spaces, so these are equivalent:</p>
+<pre><code class="clojure">(p/sh &quot;git log --oneline&quot;)
+(p/sh &quot;git&quot; &quot;log&quot; &quot;--oneline&quot;)
+</code></pre>
+<p>A string that names an existing file is not tokenized, so <code>./script.sh</code> runs as one program name.
+Non-string arguments are stringified. To split a string yourself, <code>tokenize</code> honours single and double
+quotes:</p>
+<pre><code class="clojure">(p/tokenize &quot;git commit -m \&quot;a b\&quot;&quot;)          ; =&gt; [&quot;git&quot; &quot;commit&quot; &quot;-m&quot; &quot;a b&quot;]
+</code></pre>
+<p>A program that does not exist throws <code>java.io.IOException</code> at the spawn, from any entry point.</p>
+<h2 id="options">Options</h2>
+<p>The options map goes first. These are the ones that come up:</p>
+<pre><code class="clojure">(p/sh {:dir &quot;/tmp&quot;, :env {&quot;PATH&quot; &quot;/usr/bin&quot;}, :extra-env {&quot;RUST_LOG&quot; &quot;debug&quot;}}
+      &quot;sh&quot; &quot;-c&quot; &quot;pwd; echo $RUST_LOG&quot;)
 ;; =&gt; {:exit 0, :out &quot;/tmp\ndebug\n&quot;, :err &quot;&quot;, ...}
-</code></pre><ul><li><code>:out</code>, <code>:err</code>: <code>:string</code> (default for <code>sh</code>), <code>:bytes</code>, <code>:inherit</code> (default for <code>shell</code>), a file name  to write to, <code>:discard</code>, or a <code>java.io.File</code>. With a bare process, <code>:out :string</code> leaves a future in  <code>:out</code> until the process is deref'd. <code>:err :out</code> merges stderr into stdout.</li><li><code>:in</code>: anything <code>clojure.java.io/copy</code> accepts, a string included.</li><li><code>:dir</code>: working directory. <code>:env</code> replaces the child's environment, <code>:extra-env</code> adds to it.</li><li><code>:append true</code> with <code>:out-file</code>: append to the file instead of truncating it. (Also <code>:err-file</code>.)</li><li><code>:shutdown</code>: a function of the process record, run when jolt shuts down or the child exits, whichever  comes first. <code>destroy-tree</code> is the usual choice.</li><li><code>:exit-fn</code>: a function called with the finished process map once the child has exited, on another  thread, so it may run after <code>deref</code> returns. <code>:pre-start-fn</code>: called with <code>{:cmd &#91;...&#93;}</code> just before  the spawn.</li></ul><p>In a pipeline, the upstream process's stdout is wired to the next process's stdin, unless <code>:in</code> is set on the receiving process, in which case that wins.</p><h2 id="exit_codes">Exit codes</h2><p><code>sh</code> never checks; <code>shell</code> always does. For a bare <code>process</code>, <code>check</code> waits and throws on a non-zero exit:</p><pre><code class="clojure">&#40;p/check &#40;p/process &quot;false&quot;&#41;&#41;
+</code></pre>
+<ul>
+<li><code>:out</code>, <code>:err</code>: <code>:string</code> (default for <code>sh</code>), <code>:bytes</code>, <code>:inherit</code> (default for <code>shell</code>), a file name
+to write to, <code>:discard</code>, or a <code>java.io.File</code>. With a bare process, <code>:out :string</code> leaves a future in
+<code>:out</code> until the process is deref'd. <code>:err :out</code> merges stderr into stdout.</li>
+<li><code>:in</code>: anything <code>clojure.java.io/copy</code> accepts, a string included.</li>
+<li><code>:dir</code>: working directory. <code>:env</code> replaces the child's environment, <code>:extra-env</code> adds to it.</li>
+<li><code>:append true</code> with <code>:out-file</code>: append to the file instead of truncating it. (Also <code>:err-file</code>.)</li>
+<li><code>:shutdown</code>: a function of the process record, run when jolt shuts down or the child exits, whichever
+comes first. <code>destroy-tree</code> is the usual choice.</li>
+<li><code>:exit-fn</code>: a function called with the finished process map once the child has exited, on another
+thread, so it may run after <code>deref</code> returns. <code>:pre-start-fn</code>: called with <code>{:cmd [...]}</code> just before
+the spawn.</li>
+</ul>
+<p>In a pipeline, the upstream process's stdout is wired to the next process's stdin, unless <code>:in</code> is set
+on the receiving process, in which case that wins.</p>
+<h2 id="exit_codes">Exit codes</h2>
+<p><code>sh</code> never checks; <code>shell</code> always does. For a bare <code>process</code>, <code>check</code> waits and throws on a non-zero exit:</p>
+<pre><code class="clojure">(p/check (p/process &quot;false&quot;))
 ;; Unhandled exception:
-;;   ex-data: #babashka.process.Process{:proc ..., :exit 1, :out ..., :prev nil, :cmd &#91;&quot;false&quot;&#93;, :type :babashka.process/error}
-</code></pre><p>The exception's <code>ex-data</code> is the result map plus <code>:type :babashka.process/error</code>, and its message is the process's stderr.</p><h2 id="pipelines">Pipelines</h2><p>Thread the processes with <code>-&gt;</code>, options map before the command in each receiving form:</p><pre><code class="clojure">&#40;-&gt; &#40;p/process &quot;cat&quot; &quot;project.clj&quot;&#41;
-    &#40;p/process {:out :string} &quot;grep&quot; &quot;defproject&quot;&#41;
-    deref :out&#41;
-;; =&gt; &quot;&#40;defproject jolt-docs ...\n&quot;
-</code></pre><p><code>-&gt;&gt;</code> puts the previous process last, where it is read as an argument rather than as the input source, so it does not work here. For more than two stages, <code>pb</code> builds without starting and <code>pipeline</code> starts the whole chain from the builders:</p><pre><code class="clojure">&#40;def procs &#40;p/pipeline &#40;p/pb &quot;cat&quot; &quot;project.clj&quot;&#41;
-                       &#40;p/pb &quot;tr&quot; &quot;a-z&quot; &quot;A-Z&quot;&#41;
-                       &#40;p/pb &quot;wc&quot; &quot;-l&quot;&#41;&#41;&#41;
-&#40;slurp &#40;:out &#40;last procs&#41;&#41;&#41;
+;;   ex-data: #babashka.process.Process{:proc ..., :exit 1, :out ..., :prev nil, :cmd [&quot;false&quot;], :type :babashka.process/error}
+</code></pre>
+<p>The exception's <code>ex-data</code> is the result map plus <code>:type :babashka.process/error</code>, and its message is the
+process's stderr.</p>
+<h2 id="pipelines">Pipelines</h2>
+<p>Thread the processes with <code>-&gt;</code>, options map before the command in each receiving form:</p>
+<pre><code class="clojure">(-&gt; (p/process &quot;cat&quot; &quot;project.clj&quot;)
+    (p/process {:out :string} &quot;grep&quot; &quot;defproject&quot;)
+    deref :out)
+;; =&gt; &quot;(defproject jolt-docs ...\n&quot;
+</code></pre>
+<p><code>-&gt;&gt;</code> puts the previous process last, where it is read as an argument rather than as the input source,
+so it does not work here. For more than two stages, <code>pb</code> builds without starting and <code>pipeline</code> starts
+the whole chain from the builders:</p>
+<pre><code class="clojure">(def procs (p/pipeline (p/pb &quot;cat&quot; &quot;project.clj&quot;)
+                       (p/pb &quot;tr&quot; &quot;a-z&quot; &quot;A-Z&quot;)
+                       (p/pb &quot;wc&quot; &quot;-l&quot;)))
+(slurp (:out (last procs)))
 ;; =&gt; &quot;      16\n&quot;
-</code></pre><p>Given a single process, <code>pipeline</code> returns the vector of processes in its chain. <code>start</code> starts a <code>pb</code>.</p><p>Builders started through <code>pipeline</code> do not capture: <code>:out</code> on the last process is the child's stream even with <code>:out :string</code> on the builder, so <code>slurp</code> it. To capture the end of a pipeline, thread with <code>-&gt;</code> instead, where each <code>process</code> form honours its options.</p><h2 id="the_macro">The <code>$</code> macro</h2><p><code>$</code> is <code>process</code> with <code>&#126;</code> interpolation of Clojure values into the command. Deref the result to wait:</p><pre><code class="clojure">&#40;let &#91;branch &quot;main&quot;&#93;
-  &#40;deref &#40;p/$ {:out :string} git log --oneline -n 5 &#126;branch&#41;&#41;&#41;
-</code></pre><p>Each <code>&#126;</code> contributes one argument, so compose one before the form rather than inside it:</p><pre><code class="clojure">&#40;let &#91;n 5&#93;
-  &#40;:cmd &#40;deref &#40;p/$ git log --oneline -n &#126;n&#41;&#41;&#41;&#41;
-;; =&gt; &#91;&quot;git&quot; &quot;log&quot; &quot;--oneline&quot; &quot;-n&quot; &quot;5&quot;&#93;
-</code></pre><h2 id="killing">Killing</h2><p><code>destroy</code> sends a termination request and <code>destroy-tree</code> does the same to the child and every descendant it has spawned. Both return the argument, so they thread:</p><pre><code class="clojure">&#40;def server &#40;p/process &quot;python3&quot; &quot;-m&quot; &quot;http.server&quot; &quot;8080&quot;&#41;&#41;
+</code></pre>
+<p>Given a single process, <code>pipeline</code> returns the vector of processes in its chain. <code>start</code> starts a <code>pb</code>.</p>
+<p>Builders started through <code>pipeline</code> do not capture: <code>:out</code> on the last process is the child's stream even
+with <code>:out :string</code> on the builder, so <code>slurp</code> it. To capture the end of a pipeline, thread with <code>-&gt;</code>
+instead, where each <code>process</code> form honours its options.</p>
+<h2 id="the_macro">The <code>$</code> macro</h2>
+<p><code>$</code> is <code>process</code> with <code>~</code> interpolation of Clojure values into the command. Deref the result to wait:</p>
+<pre><code class="clojure">(let [branch &quot;main&quot;]
+  (deref (p/$ {:out :string} git log --oneline -n 5 ~branch)))
+</code></pre>
+<p>Each <code>~</code> contributes one argument, so compose one before the form rather than inside it:</p>
+<pre><code class="clojure">(let [n 5]
+  (:cmd (deref (p/$ git log --oneline -n ~n))))
+;; =&gt; [&quot;git&quot; &quot;log&quot; &quot;--oneline&quot; &quot;-n&quot; &quot;5&quot;]
+</code></pre>
+<h2 id="killing">Killing</h2>
+<p><code>destroy</code> sends a termination request and <code>destroy-tree</code> does the same to the child and every
+descendant it has spawned. Both return the argument, so they thread:</p>
+<pre><code class="clojure">(def server (p/process &quot;python3&quot; &quot;-m&quot; &quot;http.server&quot; &quot;8080&quot;))
 ;; later
-&#40;p/destroy-tree server&#41;
-&#40;deref server&#41;                                ; =&gt; {:exit 143, ...}
-</code></pre><h2 id="gaps">Gaps</h2><p><code>jolt.process</code> on 0.8.32 leaves out a few things upstream babashka.process has:</p><ul><li><code>pid</code> is not re-exported, and <code>babashka.process/pid</code> is not present either.</li><li><code>destroy</code> and <code>destroy-tree</code> take one argument: the <code>{:force true}</code> option for a forcible kill is  not available.</li><li><code>exec</code> (replacing the current image, GraalVM only) is left out on purpose, since it only throws here.</li><li><code>&#42;defaults&#42;</code> is not re-exported; reach it as <code>babashka.process/&#42;defaults&#42;</code>.</li><li><code>$</code> does not split a lone string command, and ignores metadata on its form. Pass an options map as  the first argument, and the command as separate forms.</li></ul>
+(p/destroy-tree server)
+(deref server)                                ; =&gt; {:exit 143, ...}
+</code></pre>
+<h2 id="gaps">Gaps</h2>
+<p><code>jolt.process</code> on 0.8.32 leaves out a few things upstream babashka.process has:</p>
+<ul>
+<li><code>pid</code> is not re-exported, and <code>babashka.process/pid</code> is not present either.</li>
+<li><code>destroy</code> and <code>destroy-tree</code> take one argument: the <code>{:force true}</code> option for a forcible kill is
+not available.</li>
+<li><code>exec</code> (replacing the current image, GraalVM only) is left out on purpose, since it only throws here.</li>
+<li><code>*defaults*</code> is not re-exported; reach it as <code>babashka.process/*defaults*</code>.</li>
+<li><code>$</code> does not split a lone string command, and ignores metadata on its form. Pass an options map as
+the first argument, and the command as separate forms.</li>
+</ul>
+
     </div>
   </main>
 </div>

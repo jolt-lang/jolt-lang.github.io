@@ -128,6 +128,10 @@
       </li>
       
       <li >
+        <a href="/docs/gpu-kernels.html">GPU Kernels</a>
+      </li>
+      
+      <li >
         <a href="/docs/performance-idioms.html">Performance Idioms</a>
       </li>
       
@@ -255,24 +259,148 @@
     </nav>
     
     <div id="content">
-      <h1 id="finding_native_libraries_%28jolt.configure%29">Finding Native Libraries (jolt.configure)</h1><p><code>jolt.configure</code> finds the shared libraries a project's <code>:jolt/native</code> specs name on the machine it runs on, and records where they are in the project's <a href='/docs/building-and-deps.html#local_overrides:_deps.local.edn'><code>deps.local.edn</code></a>. It does for a Jolt project what <code>./configure</code> does for a C one. The <code>deps.edn</code> stays portable (<code>{:name &quot;sqlite3&quot; :linux &#91;&quot;libsqlite3.so.0&quot;&#93;}</code>), and the paths that are true only on this machine (a Homebrew prefix, a Nix store path, <code>/opt</code>, a library built into <code>&#126;/.local</code>) live in a file that is not committed.</p><h2 id="running_it_from_a_task">Running it from a task</h2><pre><code class="clojure">{:tasks {configure {:exec-fn jolt.configure/configure!}}}
-</code></pre><pre><code class="bash">$ jolt run configure
+      <h1 id="finding_native_libraries_%28jolt.configure%29">Finding Native Libraries (jolt.configure)</h1>
+<p><code>jolt.configure</code> finds the shared libraries a project's <code>:jolt/native</code> specs name on the machine it runs on, and
+records where they are in the project's <a href="/docs/building-and-deps.html#per-machine_overrides_with_deps.local.edn"><code>deps.local.edn</code></a>. It does for a Jolt project what <code>./configure</code>
+does for a C one. The <code>deps.edn</code> stays portable (<code>{:name &quot;sqlite3&quot; :linux [&quot;libsqlite3.so.0&quot;]}</code>), and the paths that are
+true only on this machine (a Homebrew prefix, a Nix store path, <code>/opt</code>, a library built into <code>~/.local</code>) live in a file
+that is not committed.</p>
+<h2 id="running_it_from_a_task">Running it from a task</h2>
+<pre><code class="clojure">{:tasks {configure {:exec-fn jolt.configure/configure!}}}
+</code></pre>
+<pre><code class="bash">$ jolt run configure
 jolt.configure: 3 native libraries on linux
-  sqlite3              found    /lib/x86&#95;64-linux-gnu/libsqlite3.so.0 &#40;system&#41;
-  z                    present  &#40;a declared candidate opens&#41;
-  pq                   missing  &#40;optional&#41;
+  sqlite3              found    /lib/x86_64-linux-gnu/libsqlite3.so.0 (system)
+  z                    present  (a declared candidate opens)
+  pq                   missing  (optional)
 wrote /home/me/app/deps.local.edn
-</code></pre><p>It looks at every <code>:jolt/native</code> library the project resolves to: its own, its dependencies', and what <code>deps.local.edn</code> already says. A library whose declared candidates already open is left alone (<code>present</code>). For the rest it searches, and records each path it finds for the current platform. A required library it cannot find makes the task exit 1, so a task that <code>:depends</code> on <code>configure</code> stops there.</p><div class="table-scroll"><table><thead><tr><th>flag</th><th>effect</th></tr></thead><tbody><tr><td><code>--all</code></td><td>look for every library, including the ones that already open, and pin them all</td></tr><tr><td><code>--dry-run</code> / <code>-n</code></td><td>report what it would record without writing</td></tr><tr><td><code>--no-verify</code></td><td>take the first matching file without opening it</td></tr><tr><td><code>--file PATH</code></td><td>write somewhere other than the project's local file</td></tr><tr><td><code>LIB …</code></td><td>only these library names</td></tr></tbody></table></div><p><code>jolt -m jolt.configure …</code> takes the same flags, but <code>jolt -m</code> opens the project's required libraries before <code>-main</code> runs, so a missing one stops it there. A task run only warns about a missing library, which is why the task is the way to run it.</p><p>The file it writes is ordinary EDN, merged with whatever the file already holds:</p><pre><code class="clojure">;; Local overrides for this machine, merged over deps.edn by jolt.
+</code></pre>
+<p>It looks at every <code>:jolt/native</code> library the project resolves to: its own, its dependencies', and what
+<code>deps.local.edn</code> already says. A library whose declared candidates already open is left alone (<code>present</code>). For the rest it
+searches, and records each path it finds for the current platform. A required library it cannot find
+makes the task exit 1, so a task that <code>:depends</code> on <code>configure</code> stops there.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>flag</th>
+<th>effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--all</code></td>
+<td>look for every library, including the ones that already open, and pin them all</td>
+</tr>
+<tr>
+<td><code>--dry-run</code> / <code>-n</code></td>
+<td>report what it would record without writing</td>
+</tr>
+<tr>
+<td><code>--no-verify</code></td>
+<td>take the first matching file without opening it</td>
+</tr>
+<tr>
+<td><code>--file PATH</code></td>
+<td>write somewhere other than the project's local file</td>
+</tr>
+<tr>
+<td><code>LIB …</code></td>
+<td>only these library names</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>jolt -m jolt.configure …</code> takes the same flags, but <code>jolt -m</code> opens the project's required libraries before
+<code>-main</code> runs, so a missing one stops it there. A task run only warns about a missing library, which is why
+the task is the way to run it.</p>
+<p>The file it writes is ordinary EDN, merged with whatever the file already holds:</p>
+<pre><code class="clojure">;; Local overrides for this machine, merged over deps.edn by jolt.
 ;; Written by jolt.configure; keep it out of version control.
 {:jolt/native
- &#91;{:name &quot;sqlite3&quot;, :linux &#91;&quot;/lib/x86&#95;64-linux-gnu/libsqlite3.so.0&quot;&#93;}&#93;}
-</code></pre><h2 id="where_it_looks">Where it looks</h2><p>Everything is read by the runtime itself. Nothing runs <code>pkg-config</code>, <code>ldconfig</code> or <code>brew</code>, so discovery works the same in a container that has none of them. In order:</p><ol><li><strong>pkg-config</strong>: the <code>libdir</code> (and any <code>-L</code> directories in <code>Libs</code>) of the <code>.pc</code> file for the spec's   <code>:pkg-config</code> package, by default the <code>:name</code> and then <code>lib&lt;name&gt;</code>. <code>.pc</code> files are read from <code>$PKG&#95;CONFIG&#95;PATH</code>, then   <code>$PKG&#95;CONFIG&#95;LIBDIR</code> or the usual prefixes' <code>lib/pkgconfig</code> and <code>share/pkgconfig</code>.</li><li><strong>Homebrew</strong> (macOS): <code>opt/&lt;formula&gt;/lib</code> under <code>/opt/homebrew</code> and <code>/usr/local</code>, for the spec's <code>:brew</code> formula   (by default the <code>:name</code>).</li><li><strong>The spec's <code>:search</code> directories</strong>, relative to the <code>deps.edn</code> that declared the spec.</li><li><strong>The library path</strong>: <code>$JOLT&#95;LIBRARY&#95;PATH</code>, <code>$LD&#95;LIBRARY&#95;PATH</code>, <code>$DYLD&#95;LIBRARY&#95;PATH</code>, <code>$DYLD&#95;FALLBACK&#95;LIBRARY&#95;PATH</code>,   <code>$LIBRARY&#95;PATH</code> (and <code>$PATH</code> on Windows), <code>&#126;/.local/lib</code>, <code>&#126;/.nix-profile/lib</code>, the dynamic linker's configured   directories (<code>/etc/ld.so.conf</code> and the files it includes), the multiarch directories, and <code>/usr/lib</code>, <code>/lib</code>.</li><li><strong>Every Homebrew formula's <code>lib</code></strong> (macOS), for a library whose formula is not named after it:   <code>libcrypto.3.dylib</code> belongs to <code>openssl@3</code>.</li></ol><p>A file counts only if it <strong>opens</strong>, so a library built for another architecture, or one whose own dependencies are missing, is passed over. Among the files in one directory it prefers a name the spec lists, then the unversioned name, then the soname (<code>libz.so.1</code> over the <code>libz.so.1.2.13</code> it links to, so the recorded path survives an upgrade), then the newest version.</p><p>A spec can steer the search with keys older Jolt versions ignore:</p><pre><code class="clojure">{:name &quot;crypto&quot;
- :darwin &#91;&quot;libcrypto.3.dylib&quot;&#93;
- :linux  &#91;&quot;libcrypto.so.3&quot;&#93;
+ [{:name &quot;sqlite3&quot;, :linux [&quot;/lib/x86_64-linux-gnu/libsqlite3.so.0&quot;]}]}
+</code></pre>
+<h2 id="where_it_looks">Where it looks</h2>
+<p>Everything is read by the runtime itself. Nothing runs <code>pkg-config</code>, <code>ldconfig</code> or <code>brew</code>, so discovery
+works the same in a container that has none of them. In order:</p>
+<ol>
+<li><strong>pkg-config</strong>: the <code>libdir</code> (and any <code>-L</code> directories in <code>Libs</code>) of the <code>.pc</code> file for the spec's
+<code>:pkg-config</code> package, by default the <code>:name</code> and then <code>lib&lt;name&gt;</code>. <code>.pc</code> files are read from <code>$PKG_CONFIG_PATH</code>, then
+<code>$PKG_CONFIG_LIBDIR</code> or the usual prefixes' <code>lib/pkgconfig</code> and <code>share/pkgconfig</code>.</li>
+<li><strong>Homebrew</strong> (macOS): <code>opt/&lt;formula&gt;/lib</code> under <code>/opt/homebrew</code> and <code>/usr/local</code>, for the spec's <code>:brew</code> formula
+(by default the <code>:name</code>).</li>
+<li><strong>The spec's <code>:search</code> directories</strong>, relative to the <code>deps.edn</code> that declared the spec.</li>
+<li><strong>The library path</strong>: <code>$JOLT_LIBRARY_PATH</code>, <code>$LD_LIBRARY_PATH</code>, <code>$DYLD_LIBRARY_PATH</code>, <code>$DYLD_FALLBACK_LIBRARY_PATH</code>,
+<code>$LIBRARY_PATH</code> (and <code>$PATH</code> on Windows), <code>~/.local/lib</code>, <code>~/.nix-profile/lib</code>, the dynamic linker's configured
+directories (<code>/etc/ld.so.conf</code> and the files it includes), the multiarch directories, and <code>/usr/lib</code>, <code>/lib</code>.</li>
+<li><strong>Every Homebrew formula's <code>lib</code></strong> (macOS), for a library whose formula is not named after it:
+<code>libcrypto.3.dylib</code> belongs to <code>openssl@3</code>.</li>
+</ol>
+<p>A file counts only if it <strong>opens</strong>, so a library built for another architecture, or one whose own dependencies
+are missing, is passed over. Among the files in one directory it prefers a name the spec lists, then the unversioned
+name, then the soname (<code>libz.so.1</code> over the <code>libz.so.1.2.13</code> it links to, so the recorded path survives an
+upgrade), then the newest version.</p>
+<p>A spec can steer the search with keys older Jolt versions ignore:</p>
+<pre><code class="clojure">{:name &quot;crypto&quot;
+ :darwin [&quot;libcrypto.3.dylib&quot;]
+ :linux  [&quot;libcrypto.so.3&quot;]
  :pkg-config &quot;libcrypto&quot;     ; or a list of package names
  :brew &quot;openssl@3&quot;           ; or a list of formulas
- :search &#91;&quot;vendor/lib&quot;&#93;}     ; directories relative to this deps.edn
-</code></pre><h2 id="discovery_at_load_time">Discovery at load time</h2><p>The same search runs on its own when a library fails to load. A <code>:jolt/native</code> candidate that is a bare filename (<code>&quot;libcrypto.3.dylib&quot;</code>, no <code>/</code> in it) is tried in this order:</p><ol><li>beside the <code>deps.edn</code> that declared it (a project that keeps the library in its own folder gets that copy)</li><li>wherever the platform's loader finds it</li><li>if neither opens it, autodiscovery looks for that exact file in the places above</li></ol><p>Discovery runs only after every candidate has failed, so a library that already loads costs nothing extra. <code>JOLT&#95;NATIVE&#95;DISCOVER=0</code> turns it off. Running the <code>configure</code> task instead pins the paths, so the next start skips the search. A <code>jolt build</code> binary loads the candidates it was built with, as before.</p><h2 id="functions">Functions</h2><div class="table-scroll"><table><thead><tr><th>function</th><th>answers</th></tr></thead><tbody><tr><td><code>&#40;configure! opts&#41;</code></td><td>the task: <code>{:all :dry-run :no-verify :file :dir :libs}</code> → the results it reported</td></tr><tr><td><code>&#40;discover specs opts&#41;</code></td><td><code>{:name :status :path :via :optional}</code> per spec, <code>:status</code> one of <code>:found</code>, <code>:present</code>, <code>:missing</code></td></tr><tr><td><code>&#40;find-library spec&#41;</code> / <code>&#40;find-library spec {:verify? false}&#41;</code></td><td><code>{:path :via}</code> for a library name or spec, or nil</td></tr><tr><td><code>&#40;locate spec filename root&#41;</code></td><td>the path of that exact file that opens, looking in <code>root</code> first, or nil</td></tr><tr><td><code>&#40;pkg-config pkg&#41;</code></td><td><code>{:file :version :libdir :includedir :cflags :libs}</code> from the package's <code>.pc</code> file, or nil</td></tr><tr><td><code>&#40;write-local! results&#41;</code></td><td>merge the <code>:found</code> results into the project's <code>deps.local.edn</code></td></tr><tr><td><code>&#40;project-natives dir&#41;</code></td><td>the reconciled <code>:jolt/native</code> specs the project at <code>dir</code> resolves to</td></tr><tr><td><code>&#40;system-dirs&#41;</code>, <code>&#40;pkg-config-dirs&#41;</code>, <code>&#40;ld-conf-dirs&#41;</code></td><td>the directories each step searches</td></tr></tbody></table></div>
+ :search [&quot;vendor/lib&quot;]}     ; directories relative to this deps.edn
+</code></pre>
+<h2 id="discovery_at_load_time">Discovery at load time</h2>
+<p>The same search runs on its own when a library fails to load. A <code>:jolt/native</code> candidate that is a bare filename
+(<code>&quot;libcrypto.3.dylib&quot;</code>, no <code>/</code> in it) is tried in this order:</p>
+<ol>
+<li>beside the <code>deps.edn</code> that declared it (a project that keeps the library in its own folder gets that copy)</li>
+<li>wherever the platform's loader finds it</li>
+<li>if neither opens it, autodiscovery looks for that exact file in the places above</li>
+</ol>
+<p>Discovery runs only after every candidate has failed, so a library that already loads costs nothing extra.
+<code>JOLT_NATIVE_DISCOVER=0</code> turns it off. Running the <code>configure</code> task instead pins the paths, so the next start skips the
+search. A <code>jolt build</code> binary loads the candidates it was built with, as before.</p>
+<h2 id="functions">Functions</h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>function</th>
+<th>answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(configure! opts)</code></td>
+<td>the task: <code>{:all :dry-run :no-verify :file :dir :libs}</code> → the results it reported</td>
+</tr>
+<tr>
+<td><code>(discover specs opts)</code></td>
+<td><code>{:name :status :path :via :optional}</code> per spec, <code>:status</code> one of <code>:found</code>, <code>:present</code>, <code>:missing</code></td>
+</tr>
+<tr>
+<td><code>(find-library spec)</code> / <code>(find-library spec {:verify? false})</code></td>
+<td><code>{:path :via}</code> for a library name or spec, or nil</td>
+</tr>
+<tr>
+<td><code>(locate spec filename root)</code></td>
+<td>the path of that exact file that opens, looking in <code>root</code> first, or nil</td>
+</tr>
+<tr>
+<td><code>(pkg-config pkg)</code></td>
+<td><code>{:file :version :libdir :includedir :cflags :libs}</code> from the package's <code>.pc</code> file, or nil</td>
+</tr>
+<tr>
+<td><code>(write-local! results)</code></td>
+<td>merge the <code>:found</code> results into the project's <code>deps.local.edn</code></td>
+</tr>
+<tr>
+<td><code>(project-natives dir)</code></td>
+<td>the reconciled <code>:jolt/native</code> specs the project at <code>dir</code> resolves to</td>
+</tr>
+<tr>
+<td><code>(system-dirs)</code>, <code>(pkg-config-dirs)</code>, <code>(ld-conf-dirs)</code></td>
+<td>the directories each step searches</td>
+</tr>
+</tbody>
+</table></div>
+
     </div>
   </main>
 </div>

@@ -34,8 +34,8 @@ explanation you have in mind is a JVM-runtime explanation:
   and throws for anything else, and there is no class path scanning or service-loader discovery.
 - **No JVM memory model to tune.** Garbage collection is Chez's. JVM heap flags, GC ergonomics, and reference/finalizer
   semantics have no counterpart.
-- **Recursion goes much deeper.** The stack lives on the heap, so the limit is sized from memory (80% of the heap ceiling by
-  default, per thread) rather than from `-Xss`. Recursion the JVM stops at ten or twenty thousand
+- **Recursion goes much deeper.** The stack lives on the heap, so the limit is sized from memory (an eighth of the heap ceiling
+  by default, up to 1 GB, per thread) rather than from `-Xss`. Recursion the JVM stops at ten or twenty thousand
   frames runs to millions here; past the limit it throws the same `java.lang.StackOverflowError`, with a message naming the
   limit where the JVM's is `nil`. `JOLT_STACK_LIMIT` sets or disables it. See [Stack depth](/docs/getting-started.html#stack_depth).
 - **Reflection answers about the model, not a class file.** `(count (.getMethods String))` is `5` where the JVM reports 96, and `(supers String)` lists 4 ancestors rather than 6:

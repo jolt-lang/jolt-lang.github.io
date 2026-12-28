@@ -1,5 +1,6 @@
 (ns site.templates-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [jolt.time]
+            [clojure.test :refer [deftest is testing]]
             [selmer.parser :as parser]
             [site.util :as util]))
 

@@ -1,5 +1,6 @@
 (ns site.api-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [jolt.time]
+            [clojure.test :refer [deftest is testing]]
             [site.api :as api])
   (:import [java.io StringReader]))
 

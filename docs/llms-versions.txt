@@ -1,0 +1,31 @@
+# Jolt first-party library versions
+
+Latest release tag and full commit SHA for each first-party library in
+https://jolt-lang.net/docs/libraries.html. Resolved from the library's GitHub repository.
+
+Pin one as a git dependency with the tag and full SHA:
+
+  {:git/url "https://github.com/jolt-lang/<repo>"
+   :git/tag "<tag>"
+   :git/sha "<full-sha>"}
+
+| Library | Tag | SHA | Repository |
+| --- | --- | --- | --- |
+| db | v0.7.0 | `cfa54603357b9712aac2b4c2932846cb9bc57532` | https://github.com/jolt-lang/db |
+| http-client | v0.1.14 | `20b5d25c265094f380f31c32f8d69c742fe5cc46` | https://github.com/jolt-lang/http-client |
+| xml | v0.0.7 | `668539be2f695f0acb063a378375a797d7bd6fd3` | https://github.com/jolt-lang/xml |
+| yaml | v0.0.4 | `baeb011f040ea8167917b1d600ac601bb746fea2` | https://github.com/jolt-lang/yaml |
+| crypto | v0.7.0 | `b34b9537c37b84a3292551954491651957350cd6` | https://github.com/jolt-lang/crypto |
+| time | v0.0.25 | `126d9b9dcc2fad104f83d11a445585b28c58be0d` | https://github.com/jolt-lang/time |
+| transit-jolt | v0.2.10 | `0b3a49000f8687ffcae9bb9afe3f9b1cd1589015` | https://github.com/jolt-lang/transit-jolt |
+| jolt-fressian | v0.1.1 | `60d836f5c450b5186005e0ac27a71d1f31898abe` | https://github.com/jolt-lang/jolt-fressian |
+| router | v0.0.3 | `53537c00ad00a9fc3f033069d43531866cb4778e` | https://github.com/jolt-lang/router |
+| logging | v0.0.3 | `35b73131991336d6d008078016f2f87497fa713d` | https://github.com/jolt-lang/logging |
+| otel | v0.3.14 | `a91f9af058477e52d31244549bc338e030998267` | https://github.com/jolt-lang/otel |
+| nrepl | v0.4.6 | `29c92b7a30824230cb7930064a50a4fb89490db7` | https://github.com/jolt-lang/nrepl |
+| glimmer | v0.2.5 | `ac80cf5ba3a08a6bfbe0d459a843a55ed7b2b025` | https://github.com/jolt-lang/glimmer |
+| glimmer-gtk | v0.2.5 | `c2f3a0b54c48c1c2cb729794b69f41b220fec6ae` | https://github.com/jolt-lang/glimmer-gtk |
+| glimmer-tui | v0.3.6 | `7db4435635c8fff2c1542c0f75eb548b2c9ec2de` | https://github.com/jolt-lang/glimmer-tui |
+| glimmer-gl | v0.1.10 | `e6ffe6214ee40e67277a63a329537ab8d108218e` | https://github.com/jolt-lang/glimmer-gl |
+| multipart | v0.1.3 | `4c9326ab7a88d4551f20c77b4135bfde4d6308a5` | https://github.com/jolt-lang/multipart |
+| ring-chez-adapter | v0.13.2 | `f284f7a98ea7cb9ee9728bdb3e5022f329be4dcd` | https://github.com/jolt-lang/ring-chez-adapter |

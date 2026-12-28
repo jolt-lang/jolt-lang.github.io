@@ -86,7 +86,7 @@ compiled keeps what it was compiled with.
 |------|----------------|-------------------|--------|
 | `(prof/instrument!)` or `(prof/instrument! :counts)` | any other value, such as `1` | `:counts` | Execution counters. The whole-run form prints the report at exit. |
 | `(prof/instrument! :debug)` | `debug` | `:debug` | Keeps each fn's params and locals visible to [`jolt.debug/frames`](/docs/api/debug.html). Adds no counts and prints no report. |
-| `(prof/instrument! :frames)` | `sample-frames` | `:frames` | Keeps the frame of a fn whose body ends in a call, so the [sampler](#tail-calls) sees it. `recur` stays a jump. `sample-frames` also starts the sampler. |
+| `(prof/instrument! :frames)` | `sample-frames` | `:frames` | Keeps the frame of a fn whose body ends in a call, so the [sampler](#tail_calls) sees it. `recur` stays a jump. `sample-frames` also starts the sampler. |
 | `(prof/instrument! false)` | unset, empty, `0`, `false`, `no`, `n` or `off` | `nil` | Normal compilation. |
 
 `JOLT_PROFILE=sample` is the [sampler](#sampling), which compiles nothing differently. `(prof/instrumenting?)` is true while any compile
@@ -133,7 +133,7 @@ fns by self time
 ```
 
 `(prof/sample! {:interval-ms 5 :depth 32})` samples less often or keeps fewer frames per stack; the defaults are 1 ms and 64 frames.
-`{:keep-frames true}` keeps the callers [tail calls](#tail-calls) would erase from the stacks. A
+`{:keep-frames true}` keeps the callers [tail calls](#tail_calls) would erase from the stacks. A
 new `sample!` drops the samples of the last run. `(prof/sample-report {:limit 50})` shows more rows.
 
 The rows are available as data. `sample-counts` returns `{:fn :file :line :self-ms :total-ms :samples}` per fn, most self time first. `sample-lines`
@@ -199,7 +199,7 @@ prints the two fn tables.
   every poll.
 - Time is CPU time. A thread blocked on a lock, a channel or a socket uses none and gets no samples.
 - A tail call replaces its caller's frame, so the caller is not on the stack unless its code was
-  compiled to [keep frames](#tail-calls).
+  compiled to [keep frames](#tail_calls).
 - An anonymous fn is named after the fn it is defined in, the way Clojure names the class it
   compiles to: `my.app/run/fn--3` is a fn literal inside `my.app/run`. It shows the file it is
   defined in.

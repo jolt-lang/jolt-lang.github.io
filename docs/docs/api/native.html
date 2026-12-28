@@ -128,6 +128,10 @@
       </li>
       
       <li >
+        <a href="/docs/gpu-kernels.html">GPU Kernels</a>
+      </li>
+      
+      <li >
         <a href="/docs/performance-idioms.html">Performance Idioms</a>
       </li>
       
@@ -255,122 +259,376 @@
     </nav>
     
     <div id="content">
-      <p><code>jolt.native</code> lets you write a hot loop as a <strong>native region</strong>: a block of numeric Clojure that compiles to C and always runs as native code. The region reads and writes primitive arrays in place, allocates and frees its own arrays without the garbage collector, and gives the same answers and the same exceptions as the JVM would. <code>jolt build</code> compiles it with the system C compiler and links it into the binary; under <code>jolt run</code> and in the REPL jolt compiles the same C in process with a JIT, so a hot loop runs at native speed while you tune it.</p><p>Most numeric code does not need this. Start with <a href='/docs/numeric-performance.html'>Numeric Performance</a>: hinted Clojure already unboxes to native Chez flonum and fixnum operations. Reach for a region when a profile shows a tight loop over arrays is still the bottleneck.</p><pre><code class="clojure">&#40;require '&#91;jolt.native :refer &#91;native&#93;&#93;&#41;
+      <p><code>jolt.native</code> lets you write a hot loop as a <strong>native region</strong>: a block of numeric Clojure that
+compiles to C and always runs as native code. The region reads and writes primitive arrays in place,
+allocates and frees its own arrays without the garbage collector, and gives the same answers and the
+same exceptions as the JVM would. <code>jolt build</code> compiles it with the system C compiler and links it
+into the binary; under <code>jolt run</code> and in the REPL jolt compiles the same C in process with a JIT, so a
+hot loop runs at native speed while you tune it.</p>
+<p>Most numeric code does not need this. Start with <a href="/docs/numeric-performance.html">Numeric Performance</a>:
+hinted Clojure already unboxes to native Chez flonum and fixnum operations. Reach for a region when
+a profile shows a tight loop over arrays is still the bottleneck.</p>
+<pre><code class="clojure">(require '[jolt.native :refer [native]])
 
-&#40;defn norm &#91;&#94;doubles xs&#93;
-  &#40;native &#91;&#94;doubles xs&#93;
-    &#40;let &#91;n &#40;alength xs&#41;&#93;
-      &#40;loop &#91;i 0 s 0.0&#93;
-        &#40;if &#40;&lt; i n&#41;
-          &#40;recur &#40;inc i&#41; &#40;+ s &#40;&#42; &#40;aget xs i&#41; &#40;aget xs i&#41;&#41;&#41;&#41;
-          &#40;Math/sqrt s&#41;&#41;&#41;&#41;&#41;&#41;
+(defn norm [^doubles xs]
+  (native [^doubles xs]
+    (let [n (alength xs)]
+      (loop [i 0 s 0.0]
+        (if (&lt; i n)
+          (recur (inc i) (+ s (* (aget xs i) (aget xs i))))
+          (Math/sqrt s))))))
 
-&#40;norm &#40;double-array &#91;3 4&#93;&#41;&#41;  ;; =&gt; 5.0
-</code></pre><h2 id="writing_a_region">Writing a region</h2><p><code>&#40;native &#91;params&#42;&#93; body&#42;&#41;</code> takes a vector naming the locals the region reads, each with a type hint, followed by the body. A region sees only those parameters and the locals it binds itself. A var, a constant like <code>Long/MAX&#95;VALUE</code>, or a local left out of the vector is a compile error.</p><div class="table-scroll"><table><thead><tr><th>hint</th><th>what the region gets</th></tr></thead><tbody><tr><td><code>&#94;long</code></td><td>a 64-bit integer</td></tr><tr><td><code>&#94;double</code></td><td>a double</td></tr><tr><td><code>&#94;boolean</code></td><td>a boolean</td></tr><tr><td><code>&#94;doubles</code></td><td>the caller's <code>double-array</code>, borrowed: read and written in place, no copy</td></tr><tr><td><code>&#94;longs</code></td><td>the caller's <code>long-array</code>, borrowed the same way</td></tr><tr><td><code>&#94;bytes</code></td><td>the caller's <code>byte-array</code>, read in place; each element is a signed byte, read as a long. A region never writes one</td></tr></tbody></table></div><p>Arguments are converted the way a <code>&#94;long</code> or <code>&#94;double</code> parameter converts on the JVM, so <code>3.9</code> passed as a <code>&#94;long</code> arrives as <code>3</code>. A value of the wrong kind, such as a vector where <code>&#94;doubles</code> is expected, is a <code>ClassCastException</code>. An <code>aset</code> on a <code>&#94;bytes</code> parameter is a compile error.</p><p>The body is a subset of Clojure:</p><ul><li><code>let</code>, <code>if</code>, <code>when</code>, <code>when-not</code>, <code>do</code>, <code>loop</code>/<code>recur</code>, <code>dotimes</code>, <code>and</code>, <code>or</code>, <code>not</code></li><li><code>+ - &#42; /</code>, <code>inc</code>, <code>dec</code>, <code>quot</code>, <code>rem</code>, <code>mod</code>, <code>&lt; &lt;= &gt; &gt;= == = not=</code>, <code>zero?</code>, <code>pos?</code>, <code>neg?</code></li><li><code>bit-and</code>, <code>bit-or</code>, <code>bit-xor</code>, <code>bit-not</code>, <code>bit-shift-left</code>, <code>bit-shift-right</code>, <code>unsigned-bit-shift-right</code>,  with the JVM's masked shift counts (<code>&#40;bit-shift-left x 64&#41;</code> is <code>x</code>)</li><li><code>long</code> and <code>double</code> conversions</li><li><code>aget</code>, <code>aset</code>, <code>alength</code>, and <code>double-array</code>, <code>long-array</code>, <code>aclone</code> to make arrays</li><li><code>Math/sqrt</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>exp</code>, <code>log</code>, <code>floor</code>, <code>ceil</code>, <code>pow</code>, <code>atan2</code></li><li>calls to <a href='#helpers_with_defnative'><code>defnative</code></a> helpers and <a href='#calling_c_with_defextern'><code>defextern</code></a> functions</li></ul><p>Macros expand first, so a macro that expands into these forms works. Anything else is refused when the region compiles:</p><pre><code>native region: not allowed in a native region: println &#40;line 9&#41;
-</code></pre><p>A region returns a long, a double, a boolean, <code>nil</code>, or an array it created, which arrives in Jolt as a fresh <code>double-array</code> or <code>long-array</code>:</p><pre><code class="clojure">&#40;defn squares &#91;n&#93;
-  &#40;native &#91;&#94;long n&#93;
-    &#40;let &#91;a &#40;long-array n&#41;&#93;
-      &#40;dotimes &#91;i n&#93; &#40;aset a i &#40;&#42; i i&#41;&#41;&#41;
-      a&#41;&#41;&#41;
+(norm (double-array [3 4]))  ;; =&gt; 5.0
+</code></pre>
+<h2 id="writing_a_region">Writing a region</h2>
+<p><code>(native [params*] body*)</code> takes a vector naming the locals the region reads, each with a type hint,
+followed by the body. A region sees only those parameters and the locals it binds itself. A var, a
+constant like <code>Long/MAX_VALUE</code>, or a local left out of the vector is a compile error.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>hint</th>
+<th>what the region gets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>^long</code></td>
+<td>a 64-bit integer</td>
+</tr>
+<tr>
+<td><code>^double</code></td>
+<td>a double</td>
+</tr>
+<tr>
+<td><code>^boolean</code></td>
+<td>a boolean</td>
+</tr>
+<tr>
+<td><code>^doubles</code></td>
+<td>the caller's <code>double-array</code>, borrowed: read and written in place, no copy</td>
+</tr>
+<tr>
+<td><code>^longs</code></td>
+<td>the caller's <code>long-array</code>, borrowed the same way</td>
+</tr>
+<tr>
+<td><code>^bytes</code></td>
+<td>the caller's <code>byte-array</code>, read in place; each element is a signed byte, read as a long. A region never writes one</td>
+</tr>
+</tbody>
+</table></div>
+<p>Arguments are converted the way a <code>^long</code> or <code>^double</code> parameter converts on the JVM, so <code>3.9</code> passed
+as a <code>^long</code> arrives as <code>3</code>. A value of the wrong kind, such as a vector where <code>^doubles</code> is
+expected, is a <code>ClassCastException</code>. An <code>aset</code> on a <code>^bytes</code> parameter is a compile error.</p>
+<p>The body is a subset of Clojure:</p>
+<ul>
+<li><code>let</code>, <code>if</code>, <code>when</code>, <code>when-not</code>, <code>do</code>, <code>loop</code>/<code>recur</code>, <code>dotimes</code>, <code>and</code>, <code>or</code>, <code>not</code></li>
+<li><code>+ - * /</code>, <code>inc</code>, <code>dec</code>, <code>quot</code>, <code>rem</code>, <code>mod</code>, <code>&lt; &lt;= &gt; &gt;= == = not=</code>, <code>zero?</code>, <code>pos?</code>, <code>neg?</code></li>
+<li><code>bit-and</code>, <code>bit-or</code>, <code>bit-xor</code>, <code>bit-not</code>, <code>bit-shift-left</code>, <code>bit-shift-right</code>, <code>unsigned-bit-shift-right</code>,
+with the JVM's masked shift counts (<code>(bit-shift-left x 64)</code> is <code>x</code>)</li>
+<li><code>long</code> and <code>double</code> conversions</li>
+<li><code>aget</code>, <code>aset</code>, <code>alength</code>, and <code>double-array</code>, <code>long-array</code>, <code>aclone</code> to make arrays</li>
+<li><code>Math/sqrt</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>exp</code>, <code>log</code>, <code>floor</code>, <code>ceil</code>, <code>pow</code>, <code>atan2</code></li>
+<li>calls to <a href="#helpers_with_defnative"><code>defnative</code></a> helpers and <a href="#calling_c_with_defextern"><code>defextern</code></a> functions</li>
+</ul>
+<p>Macros expand first, so a macro that expands into these forms works. Anything else is refused when
+the region compiles:</p>
+<pre><code>native region: not allowed in a native region: println (line 9)
+</code></pre>
+<p>A region returns a long, a double, a boolean, <code>nil</code>, or an array it created, which arrives in Jolt as
+a fresh <code>double-array</code> or <code>long-array</code>:</p>
+<pre><code class="clojure">(defn squares [n]
+  (native [^long n]
+    (let [a (long-array n)]
+      (dotimes [i n] (aset a i (* i i)))
+      a)))
 
-&#40;vec &#40;squares 5&#41;&#41;  ;; =&gt; &#91;0 1 4 9 16&#93;
+(vec (squares 5))  ;; =&gt; [0 1 4 9 16]
 
-&#40;defn scale! &#91;&#94;doubles xs &#94;double k&#93;
-  &#40;native &#91;&#94;doubles xs &#94;double k&#93;
-    &#40;dotimes &#91;i &#40;alength xs&#41;&#93;
-      &#40;aset xs i &#40;&#42; k &#40;aget xs i&#41;&#41;&#41;&#41;&#41;&#41;
+(defn scale! [^doubles xs ^double k]
+  (native [^doubles xs ^double k]
+    (dotimes [i (alength xs)]
+      (aset xs i (* k (aget xs i))))))
 
-&#40;let &#91;xs &#40;double-array &#91;1 2 3&#93;&#41;&#93; &#40;scale! xs 2.0&#41; &#40;vec xs&#41;&#41;  ;; =&gt; &#91;2.0 4.0 6.0&#93;
-</code></pre><h3 id="where_it_differs_from_plain_clojure">Where it differs from plain Clojure</h3><p>The type rules are Clojure's (a long and a double combine to a double, <code>1</code> is a long and <code>1.0</code> a double, a loop local keeps the type of its initial value), but wherever C could give a different answer from the JVM the region refuses the form rather than pick one:</p><ul><li><code>&#40;/ a b&#41;</code> on two longs would be a ratio, so it is an error; use <code>quot</code>, or make one side a double.</li><li><code>=</code> across number types (<code>&#40;= n 1.0&#41;</code> with a long <code>n</code>) is an error.</li><li>A test must be a boolean: <code>&#40;if n ...&#41;</code> with a long <code>n</code> is an error, since every non-nil value is truthy in Clojure.</li><li><code>recur</code> must be in tail position and pass values of the loop locals' types.</li></ul><p>Long arithmetic does not promote to a bignum. It overflows with <code>ArithmeticException</code>, as <code>+</code> and <code>&#42;</code> do on the JVM:</p><pre><code class="clojure">&#40;defn add &#91;a b&#93; &#40;native &#91;&#94;long a &#94;long b&#93; &#40;+ a b&#41;&#41;&#41;
+(let [xs (double-array [1 2 3])] (scale! xs 2.0) (vec xs))  ;; =&gt; [2.0 4.0 6.0]
+</code></pre>
+<h3 id="where_it_differs_from_plain_clojure">Where it differs from plain Clojure</h3>
+<p>The type rules are Clojure's (a long and a double combine to a double, <code>1</code> is a long and <code>1.0</code> a
+double, a loop local keeps the type of its initial value), but wherever C could give a different
+answer from the JVM the region refuses the form rather than pick one:</p>
+<ul>
+<li><code>(/ a b)</code> on two longs would be a ratio, so it is an error; use <code>quot</code>, or make one side a double.</li>
+<li><code>=</code> across number types (<code>(= n 1.0)</code> with a long <code>n</code>) is an error.</li>
+<li>A test must be a boolean: <code>(if n ...)</code> with a long <code>n</code> is an error, since every non-nil value is truthy in Clojure.</li>
+<li><code>recur</code> must be in tail position and pass values of the loop locals' types.</li>
+</ul>
+<p>Long arithmetic does not promote to a bignum. It overflows with <code>ArithmeticException</code>, as <code>+</code> and <code>*</code>
+do on the JVM:</p>
+<pre><code class="clojure">(defn add [a b] (native [^long a ^long b] (+ a b)))
 
-&#40;add Long/MAX&#95;VALUE 1&#41;  ;; ArithmeticException: integer overflow
-</code></pre><p>Other failures raise the JVM's exceptions with the JVM's messages: an index out of range is <code>ArrayIndexOutOfBoundsException</code> (<code>Index 5 out of bounds for length 2</code>), <code>&#40;quot a 0&#41;</code> is <code>ArithmeticException</code> (<code>/ by zero</code>), and <code>&#40;long 1e30&#41;</code> is <code>IllegalArgumentException</code> (<code>Value out of range for long: 1.0E30</code>). Double division by zero is <code>##Inf</code>, as on the JVM.</p><p>A borrowed <code>&#94;longs</code> array holds Jolt fixnums, so a value outside -2<sup>60</sup> to 2<sup>60-1</sup> does not fit in it, and storing one raises <code>IllegalArgumentException</code>. Widen the array outside the region, or build the result in an array the region owns.</p><h2 id="ownership">Ownership</h2><p>An array the region makes with <code>double-array</code>, <code>long-array</code> or <code>aclone</code> is <strong>owned</strong>: the region frees it when it is done with it, or hands it back to Jolt as the result. A <code>&#94;doubles</code> or <code>&#94;longs</code> parameter is <strong>borrowed</strong>: the region can read and write it, but it stays the caller's.</p><p>Binding an owned array to another name, returning it, or passing it to a helper that keeps it gives it away. The checker, a port of the ownership pass from <a href='https://github.com/carp-lang/Carp'>Carp</a>, tracks this when the region compiles, so the mistakes that would be a use-after-free or a leak in C are compile errors instead:</p><pre><code class="clojure">&#40;native &#91;&#93; &#40;let &#91;a &#40;double-array 4&#41; b a&#93; &#40;aget a 0&#41;&#41;&#41;
-;; native region: borrows a after it was given away &#40;moved&#41;; use &#40;aclone x&#41; to keep a copy
+(add Long/MAX_VALUE 1)  ;; ArithmeticException: integer overflow
+</code></pre>
+<p>Other failures raise the JVM's exceptions with the JVM's messages: an index out of range is
+<code>ArrayIndexOutOfBoundsException</code> (<code>Index 5 out of bounds for length 2</code>), <code>(quot a 0)</code> is
+<code>ArithmeticException</code> (<code>/ by zero</code>), and <code>(long 1e30)</code> is <code>IllegalArgumentException</code>
+(<code>Value out of range for long: 1.0E30</code>). Double division by zero is <code>##Inf</code>, as on the JVM.</p>
+<p>A borrowed <code>^longs</code> array holds Jolt fixnums, so a value outside -2^60 to 2^60-1 does not fit in it,
+and storing one raises <code>IllegalArgumentException</code>. Widen the array outside the region, or build the
+result in an array the region owns.</p>
+<h2 id="ownership">Ownership</h2>
+<p>An array the region makes with <code>double-array</code>, <code>long-array</code> or <code>aclone</code> is <strong>owned</strong>: the region frees
+it when it is done with it, or hands it back to Jolt as the result. A <code>^doubles</code> or <code>^longs</code> parameter
+is <strong>borrowed</strong>: the region can read and write it, but it stays the caller's.</p>
+<p>Binding an owned array to another name, returning it, or passing it to a helper that keeps it gives
+it away. The checker, a port of the ownership pass from <a href="https://github.com/carp-lang/Carp">Carp</a>, tracks
+this when the region compiles, so the mistakes that would be a use-after-free or a leak in C are
+compile errors instead:</p>
+<pre><code class="clojure">(native [] (let [a (double-array 4) b a] (aget a 0)))
+;; native region: borrows a after it was given away (moved); use (aclone x) to keep a copy
 
-&#40;native &#91;&#94;doubles xs&#93; xs&#41;
-;; native region: a region cannot return an array it borrowed; return &#40;aclone it&#41;
-</code></pre><p>Giving an array away inside a loop iteration that continues is refused as well, because the next iteration would use it again. Give it away only on the path that leaves the loop.</p><p>The check runs whenever the region compiles, in the REPL too, so you see these errors while you write the code and not when you first build the binary.</p><h2 id="helpers_with_defnative">Helpers with <code>defnative</code></h2><p>A region can call helpers defined with <code>defnative</code>. Their parameters need no hints: a helper is compiled once for each set of argument types it is called with, so the same <code>dot</code> works on double arrays in one region and long arrays in another.</p><pre><code class="clojure">&#40;require '&#91;jolt.native :refer &#91;native defnative&#93;&#93;&#41;
+(native [^doubles xs] xs)
+;; native region: a region cannot return an array it borrowed; return (aclone it)
+</code></pre>
+<p>Giving an array away inside a loop iteration that continues is refused as well, because the next
+iteration would use it again. Give it away only on the path that leaves the loop.</p>
+<p>The check runs whenever the region compiles, in the REPL too, so you see these errors while you
+write the code and not when you first build the binary.</p>
+<h2 id="helpers_with_defnative">Helpers with <code>defnative</code></h2>
+<p>A region can call helpers defined with <code>defnative</code>. Their parameters need no hints: a helper is
+compiled once for each set of argument types it is called with, so the same <code>dot</code> works on double
+arrays in one region and long arrays in another.</p>
+<pre><code class="clojure">(require '[jolt.native :refer [native defnative]])
 
-&#40;defnative dot &#91;xs ys&#93;
-  &#40;loop &#91;i 0 s 0.0&#93;
-    &#40;if &#40;&lt; i &#40;alength xs&#41;&#41;
-      &#40;recur &#40;inc i&#41; &#40;+ s &#40;&#42; &#40;aget xs i&#41; &#40;aget ys i&#41;&#41;&#41;&#41;
-      s&#41;&#41;&#41;
+(defnative dot [xs ys]
+  (loop [i 0 s 0.0]
+    (if (&lt; i (alength xs))
+      (recur (inc i) (+ s (* (aget xs i) (aget ys i))))
+      s)))
 
-&#40;defn cosine &#91;&#94;doubles a &#94;doubles b&#93;
-  &#40;native &#91;&#94;doubles a &#94;doubles b&#93;
-    &#40;/ &#40;dot a b&#41; &#40;Math/sqrt &#40;&#42; &#40;dot a a&#41; &#40;dot b b&#41;&#41;&#41;&#41;&#41;&#41;
+(defn cosine [^doubles a ^doubles b]
+  (native [^doubles a ^doubles b]
+    (/ (dot a b) (Math/sqrt (* (dot a a) (dot b b))))))
 
-&#40;cosine &#40;double-array &#91;1 0&#93;&#41; &#40;double-array &#91;1 1&#93;&#41;&#41;  ;; =&gt; 0.7071067811865475
-</code></pre><p>An array argument is borrowed unless the helper's body gives it away (returns it, or passes it to a helper that keeps it). Then the helper takes ownership, the caller's binding is moved, and the error names the helper:</p><pre><code>native region: borrows a after it was given away &#40;moved&#41;; user/keep-it took ownership of its
-1st argument &#40;it returns it&#41;; use &#40;aclone x&#41; to keep a copy
-</code></pre><p>A helper can make and return arrays of its own and can call itself. A recursive helper's result type is inferred from its base case; a return hint, <code>&#40;defnative &#94;double f &#91;x&#93; ...&#41;</code>, is optional and checked.</p><p>Outside a region, a <code>defnative</code> name is an ordinary function over the same body with Jolt's own semantics, so <code>&#40;dot &#40;double-array &#91;1 2&#93;&#41; &#40;double-array &#91;3 4&#93;&#41;&#41;</code> returns <code>11.0</code> from the REPL too.</p><h3 id="a_body_per_platform_or_cpu">A body per platform or CPU</h3><p>A helper can give a different body per platform or per CPU, chosen by the C compiler with a preprocessor condition:</p><pre><code class="clojure">&#40;defnative lsum &#91;xs&#93;
-  &#40;on &quot;defined&#40;&#95;&#95;aarch64&#95;&#95;&#41;&quot;
-      &#40;loop &#91;i 0 s 0&#93; &#40;if &#40;&lt; i &#40;alength xs&#41;&#41; &#40;recur &#40;inc i&#41; &#40;+ s &#40;aget xs i&#41;&#41;&#41; s&#41;&#41;&#41;
-  &#40;on :default
-      &#40;loop &#91;i &#40;dec &#40;alength xs&#41;&#41; s 0&#93; &#40;if &#40;&gt;= i 0&#41; &#40;recur &#40;dec i&#41; &#40;+ s &#40;aget xs i&#41;&#41;&#41; s&#41;&#41;&#41;&#41;
-</code></pre><p>Each guard is a one-line C condition string, or <code>:default</code>. The first guard that holds is compiled. A platform no guard covers is a build error unless there is an <code>&#40;on :default ...&#41;</code>. The bodies must agree on their result type and on which arguments they take, and once a helper uses <code>on</code>, every form in its body must be one. The helper called outside a region runs the <code>:default</code> body, or the first one when there is no default.</p><p>The JIT compiles for the CPU it runs on. It defines the C macro of each feature the machine has (<code>&#95;&#95;SSE4&#95;1&#95;&#95;</code>, <code>&#95;&#95;SSE4&#95;2&#95;&#95;</code>, <code>&#95;&#95;POPCNT&#95;&#95;</code>, <code>&#95;&#95;AVX&#95;&#95;</code>, <code>&#95;&#95;AVX2&#95;&#95;</code>, <code>&#95;&#95;FMA&#95;&#95;</code>, <code>&#95;&#95;BMI2&#95;&#95;</code>, <code>&#95;&#95;AVX512F&#95;&#95;</code>, <code>&#95;&#95;ARM&#95;NEON</code>), so a SIMD body and a portable one can sit side by side and each machine runs the one it can. MIR's C compiler has no SIMD intrinsics, so the SIMD body calls C that has them through <a href='#calling_c_with_defextern'><code>defextern</code></a>, from a library compiled with <code>-mavx2</code>:</p><pre><code class="clojure">&#40;defextern &#94;double dot-avx2 &#91;&#94;doubles xs &#94;doubles ys&#93;&#41;
+(cosine (double-array [1 0]) (double-array [1 1]))  ;; =&gt; 0.7071067811865475
+</code></pre>
+<p>An array argument is borrowed unless the helper's body gives it away (returns it, or passes it to a
+helper that keeps it). Then the helper takes ownership, the caller's binding is moved, and the error
+names the helper:</p>
+<pre><code>native region: borrows a after it was given away (moved); user/keep-it took ownership of its
+1st argument (it returns it); use (aclone x) to keep a copy
+</code></pre>
+<p>A helper can make and return arrays of its own and can call itself. A recursive helper's result type
+is inferred from its base case; a return hint, <code>(defnative ^double f [x] ...)</code>, is optional and checked.</p>
+<p>Outside a region, a <code>defnative</code> name is an ordinary function over the same body with Jolt's own
+semantics, so <code>(dot (double-array [1 2]) (double-array [3 4]))</code> returns <code>11.0</code> from the REPL too.</p>
+<h3 id="a_body_per_platform_or_cpu">A body per platform or CPU</h3>
+<p>A helper can give a different body per platform or per CPU, chosen by the C compiler with a
+preprocessor condition:</p>
+<pre><code class="clojure">(defnative lsum [xs]
+  (on &quot;defined(__aarch64__)&quot;
+      (loop [i 0 s 0] (if (&lt; i (alength xs)) (recur (inc i) (+ s (aget xs i))) s)))
+  (on :default
+      (loop [i (dec (alength xs)) s 0] (if (&gt;= i 0) (recur (dec i) (+ s (aget xs i))) s))))
+</code></pre>
+<p>Each guard is a one-line C condition string, or <code>:default</code>. The first guard that holds is compiled.
+A platform no guard covers is a build error unless there is an <code>(on :default ...)</code>. The bodies must
+agree on their result type and on which arguments they take, and once a helper uses <code>on</code>, every
+form in its body must be one. The helper called outside a region runs the <code>:default</code> body, or the
+first one when there is no default.</p>
+<p>The JIT compiles for the CPU it runs on. It defines the C macro of each feature the machine has
+(<code>__SSE4_1__</code>, <code>__SSE4_2__</code>, <code>__POPCNT__</code>, <code>__AVX__</code>, <code>__AVX2__</code>, <code>__FMA__</code>, <code>__BMI2__</code>, <code>__AVX512F__</code>,
+<code>__ARM_NEON</code>), so a SIMD body and a portable one can sit side by side and each machine runs the one it
+can. MIR's C compiler has no SIMD intrinsics, so the SIMD body calls C that has them through
+<a href="#calling_c_with_defextern"><code>defextern</code></a>, from a library compiled with <code>-mavx2</code>:</p>
+<pre><code class="clojure">(defextern ^double dot-avx2 [^doubles xs ^doubles ys])
 
-&#40;defnative dot &#91;xs ys&#93;
-  &#40;on &quot;defined&#40;&#95;&#95;AVX2&#95;&#95;&#41;&quot; &#40;dot-avx2 xs ys&#41;&#41;
-  &#40;on :default &#40;loop &#91;i 0 s 0.0&#93;
-                 &#40;if &#40;&lt; i &#40;alength xs&#41;&#41;
-                   &#40;recur &#40;inc i&#41; &#40;+ s &#40;&#42; &#40;aget xs i&#41; &#40;aget ys i&#41;&#41;&#41;&#41;
-                   s&#41;&#41;&#41;&#41;
-</code></pre><p><code>cpu-features</code> lists what the JIT targets in this process, as keywords:</p><pre><code class="clojure">&#40;jolt.native/cpu-features&#41;  ;; =&gt; #{:neon}           on Apple silicon
+(defnative dot [xs ys]
+  (on &quot;defined(__AVX2__)&quot; (dot-avx2 xs ys))
+  (on :default (loop [i 0 s 0.0]
+                 (if (&lt; i (alength xs))
+                   (recur (inc i) (+ s (* (aget xs i) (aget ys i))))
+                   s))))
+</code></pre>
+<p><code>cpu-features</code> lists what the JIT targets in this process, as keywords:</p>
+<pre><code class="clojure">(jolt.native/cpu-features)  ;; =&gt; #{:neon}           on Apple silicon
                             ;; =&gt; #{:avx2 :fma ...}  on a recent x86-64
-</code></pre><p>It is empty without a JIT. <code>JOLT&#95;MIR&#95;CPU=baseline</code> makes the JIT target the baseline, with every feature macro off. <code>jolt build</code> still compiles for its C compiler's default target, usually the baseline, so a binary runs the <code>:default</code> body unless you build with flags that turn features on.</p><h2 id="calling_c_with_defextern">Calling C with <code>defextern</code></h2><p><code>defextern</code> declares a C function a region calls directly:</p><pre><code class="clojure">&#40;require '&#91;jolt.native :refer &#91;native defextern&#93;&#93;&#41;
+</code></pre>
+<p>It is empty without a JIT. <code>JOLT_MIR_CPU=baseline</code> makes the JIT target the baseline, with every
+feature macro off. <code>jolt build</code> still compiles for its C compiler's default target, usually the
+baseline, so a binary runs the <code>:default</code> body unless you build with flags that turn features on.</p>
+<h2 id="calling_c_with_defextern">Calling C with <code>defextern</code></h2>
+<p><code>defextern</code> declares a C function a region calls directly:</p>
+<pre><code class="clojure">(require '[jolt.native :refer [native defextern]])
 
-&#40;defextern &#94;double cbrt &#91;&#94;double x&#93; {:header &quot;&lt;math.h&gt;&quot;}&#41;
+(defextern ^double cbrt [^double x] {:header &quot;&lt;math.h&gt;&quot;})
 
-&#40;defn cube-roots &#91;&#94;doubles xs&#93;
-  &#40;native &#91;&#94;doubles xs&#93;
-    &#40;let &#91;out &#40;aclone xs&#41;&#93;
-      &#40;dotimes &#91;i &#40;alength out&#41;&#93; &#40;aset out i &#40;cbrt &#40;aget out i&#41;&#41;&#41;&#41;
-      out&#41;&#41;&#41;
+(defn cube-roots [^doubles xs]
+  (native [^doubles xs]
+    (let [out (aclone xs)]
+      (dotimes [i (alength out)] (aset out i (cbrt (aget out i))))
+      out)))
 
-&#40;vec &#40;cube-roots &#40;double-array &#91;8 27&#93;&#41;&#41;&#41;  ;; =&gt; &#91;2.0 3.0&#93;
-</code></pre><ul><li>Scalar parameters and the result are hinted <code>&#94;long</code>, <code>&#94;double</code> or <code>&#94;boolean</code>. With no result hint  the function is <code>void</code> and the call answers <code>nil</code>.</li><li>The C name is the symbol's with every character C does not allow replaced by <code>&#95;</code> (<code>fast-erf</code>  becomes <code>fast&#95;erf</code>), unless the options map names it with <code>:c</code>.</li><li>Without <code>:header</code>, the region declares the function from the hints. A function libc already  declares (<code>abs</code>, <code>labs</code>) needs its own <code>:header</code>, or a wrapper with another name, because the  hinted prototype would conflict with the one the region's C already includes.</li><li>An array parameter (<code>&#94;doubles</code>, <code>&#94;longs</code>) reaches C as a pointer to its elements followed by their  count as <code>int64&#95;t</code>, valid for the length of the call. The function may read and write the elements  but must not keep the pointer.<pre><code class="clojure">&#40;defextern scale! &#91;&#94;doubles xs &#94;double k&#93;&#41;  ; C: void scale&#95;&#40;double &#42;xs, int64&#95;t n, double k&#41;
-</code></pre></li></ul><p>A region passes an array's own storage. A borrowed <code>&#94;longs</code> holds fixnums, not <code>int64&#95;t</code>, so pass it as <code>&#40;aclone xs&#41;</code>; passing it directly is a compile error. Outside a region, the same name calls the function through <a href='/docs/api/ffi.html'><code>jolt.ffi</code></a>, copying each array into foreign memory and back out after the call. Because of that copy, a function that reads one array argument while writing another sees different values if you pass the same array twice, so pass distinct arrays.</p><p>In a <code>jolt build</code> the function is linked like any other symbol, so it must come from libc, libm, or a <code>:static</code> <a href='/docs/native-interop.html#static_vs_dynamic_linking_in_a_built_binary'><code>:jolt/native</code> library</a>. Under the JIT it is found among the libraries this process has loaded. The JIT reads a <code>:header</code> itself, from the system include directories and any directories <code>JOLT&#95;MIR&#95;INCLUDE</code> lists (<code>:</code>-separated, <code>;</code> on Windows). MIR's C compiler cannot parse every system's headers (Android's bionic ones among them), and a region whose header it cannot read raises outside a build. A header that only declares the function can be dropped in favor of the hinted prototype.</p><p>The ownership checker cannot see into C: a region that calls an extern is memory safe only as far as that function is.</p><h2 id="what_the_compiler_does_with_a_region">What the compiler does with a region</h2><p><strong>Checks it cannot fail are removed.</strong> A range analysis drops the overflow, int-cast and bounds checks it can prove never fire: loop counters, <code>&#40;&lt; i &#40;alength a&#41;&#41;</code> scans, and indexes computed from them, an index bounded by a <code>&#94;long</code> parameter (<code>&#40;&lt; i m&#41;</code>), by another array parameter's length, or by a length minus a constant (<code>&#40;&lt; i &#40;dec n&#41;&#41;</code> reading <code>&#40;aget xs &#40;inc i&#41;&#41;</code>), and an index masked by a non-negative constant, so <code>&#40;aget xs &#40;bit-and i 3&#41;&#41;</code> keeps no bounds check. An accumulator that adds a bounded step once per counted iteration keeps no overflow check, so a sum over a <code>&#94;bytes</code> array runs unchecked. Checks that depend on the length of an array parameter are gathered into one guard at the function's entry. When the guard holds, a copy of the body without those checks runs. Otherwise the fully checked body runs, so the results and exceptions are the same either way.</p><p><strong>Small arrays stay on the C stack.</strong> An array of constant size up to 256 elements that never leaves the function or the loop iteration that made it is placed on the stack, with no allocation and no free. An array that is returned, carried by <code>recur</code>, taken by a helper, or bound to a name that may also hold a heap array stays on the heap. One indexed only by constants, like a scratch point, turns into plain C locals:</p><pre><code class="clojure">&#40;defn dist-from &#91;&#94;double x &#94;double y&#93;
-  &#40;native &#91;&#94;double x &#94;double y&#93;
-    &#40;let &#91;p &#40;double-array 2&#41;&#93;
-      &#40;aset p 0 &#40;- x 1.0&#41;&#41;
-      &#40;aset p 1 &#40;- y 2.0&#41;&#41;
-      &#40;Math/sqrt &#40;+ &#40;&#42; &#40;aget p 0&#41; &#40;aget p 0&#41;&#41; &#40;&#42; &#40;aget p 1&#41; &#40;aget p 1&#41;&#41;&#41;&#41;&#41;&#41;&#41;
-</code></pre><p>Here <code>p</code> never touches memory at all. <code>jolt build</code> compiles the C with <code>-ffp-contract=off</code>, so the C compiler does not fuse a multiply and an add into one instruction that rounds differently from the JIT, which never fuses. A region answers the same in a binary and in the REPL.</p><p><strong>Hot loops get a copy per CPU in a binary.</strong> On x86-64 glibc, <code>jolt build</code> compiles each region function that has a loop twice, for AVX2 and for the baseline, and the loader picks the one the CPU can run (with gcc, or clang 18 and later). Defining <code>JN&#95;NO&#95;CPU&#95;CLONES</code> turns it off, for example with <code>JOLT&#95;CC=&quot;cc -DJN&#95;NO&#95;CPU&#95;CLONES&quot;</code>.</p><h2 id="threads_and_the_garbage_collector">Threads and the garbage collector</h2><p>By default, while a region runs as C, other threads keep running and collecting, and the arrays the region borrows are pinned in place for the call. That costs about 45ns per call.</p><p>For a region that finishes quickly, mark the parameter vector <code>&#94;:hold-gc</code>:</p><pre><code class="clojure">&#40;defn sq &#91;x&#93;
-  &#40;native &#94;:hold-gc &#91;&#94;double x&#93; &#40;&#42; x x&#41;&#41;&#41;
-</code></pre><p>The call is then a plain C call, about 2.5ns, but no other thread can collect until it returns, so a long-running <code>&#94;:hold-gc</code> region stalls every thread that allocates. Either way the region is memory safe.</p><h2 id="specializing_on_runtime_values">Specializing on runtime values</h2><p>Mark scalar parameters with <code>:specialize</code> and the JIT compiles a variant of the region for each distinct value of them the call site sees, with the value as a constant:</p><pre><code class="clojure">&#40;defn sum-matrix &#91;&#94;long n &#94;doubles m&#93;
-  &#40;native &#94;{:specialize &#91;n&#93;} &#91;&#94;long n &#94;doubles m&#93;
-    &#40;loop &#91;i 0 s 0.0&#93;
-      &#40;if &#40;&lt; i &#40;&#42; n n&#41;&#41;
-        &#40;recur &#40;inc i&#41; &#40;+ s &#40;aget m i&#41;&#41;&#41;
-        s&#41;&#41;&#41;&#41;
-</code></pre><p>With <code>n</code> known, the range analysis can prove checks away that it could not for an unknown <code>n</code>; a 512x512 matrix sum runs about 1.7 times faster. Each variant is compiled the first time its values arrive, up to <code>:max-variants</code> of them per site (8 by default; <code>&#94;{:specialize &#91;n&#93; :max-variants 4}</code> sets it). Values past the budget, and every call in a <code>jolt build</code> binary, which has no JIT, run the region as written. The answers are the same either way.</p><p><code>:specialize</code> takes a vector of <code>&#94;long</code>, <code>&#94;double</code> or <code>&#94;boolean</code> parameter names. An array parameter is refused; specialize on a long that gives its size. Values are keyed after the region's own casts, so <code>2</code> and <code>2.0</code> passed for a <code>&#94;double</code> share a variant, while <code>0.0</code> and <code>-0.0</code> do not. <code>specializations</code> lists the variants compiled so far, keyed by a symbol naming the site:</p><pre><code class="clojure">&#40;jolt.native/specializations&#41;
-;; =&gt; {jn&#95;8ae972569bccebf4$n$pinned$8$user &#91;&#91;2&#93; &#91;3&#93;&#93;}
-</code></pre><h2 id="regions_from_data">Regions from data</h2><p><code>native-fn</code> compiles a region at runtime from a params vector and a seq of body forms, and answers a fn that runs it as native code. A program can generate a region from what it only learns at runtime, such as a schema, a record layout or a size:</p><pre><code class="clojure">&#40;require '&#91;jolt.native :as native&#93;&#41;
+(vec (cube-roots (double-array [8 27])))  ;; =&gt; [2.0 3.0]
+</code></pre>
+<ul>
+<li>Scalar parameters and the result are hinted <code>^long</code>, <code>^double</code> or <code>^boolean</code>. With no result hint
+the function is <code>void</code> and the call answers <code>nil</code>.</li>
+<li>The C name is the symbol's with every character C does not allow replaced by <code>_</code> (<code>fast-erf</code>
+becomes <code>fast_erf</code>), unless the options map names it with <code>:c</code>.</li>
+<li>Without <code>:header</code>, the region declares the function from the hints. A function libc already
+declares (<code>abs</code>, <code>labs</code>) needs its own <code>:header</code>, or a wrapper with another name, because the
+hinted prototype would conflict with the one the region's C already includes.</li>
+<li>An array parameter (<code>^doubles</code>, <code>^longs</code>) reaches C as a pointer to its elements followed by their
+count as <code>int64_t</code>, valid for the length of the call. The function may read and write the elements
+but must not keep the pointer.</li>
+</ul>
+<pre><code class="clojure">(defextern scale! [^doubles xs ^double k])  ; C: void scale_(double *xs, int64_t n, double k)
+</code></pre>
+<p>A region passes an array's own storage. A borrowed <code>^longs</code> holds fixnums, not <code>int64_t</code>, so pass it
+as <code>(aclone xs)</code>; passing it directly is a compile error. Outside a region, the same name calls the
+function through <a href="/docs/api/ffi.html"><code>jolt.ffi</code></a>, copying each array into foreign memory and back out
+after the call. Because of that copy, a function that reads
+one array argument while writing another sees different values if you pass the same array twice, so
+pass distinct arrays.</p>
+<p>In a <code>jolt build</code> the function is linked like any other symbol, so it must come from libc, libm, or a
+<code>:static</code> <a href="/docs/native-interop.html#static_vs_dynamic_linking_in_a_built_binary"><code>:jolt/native</code> library</a>.
+Under the JIT it is found among the libraries this process has loaded. The JIT reads a <code>:header</code>
+itself, from the system include directories and any directories <code>JOLT_MIR_INCLUDE</code> lists
+(<code>:</code>-separated, <code>;</code> on Windows). MIR's C compiler cannot parse every system's headers (Android's bionic
+ones among them), and a region whose header it cannot read raises outside a build. A header that only
+declares the function can be dropped in favor of the hinted prototype.</p>
+<p>The ownership checker cannot see into C: a region that calls an extern is memory safe only as far as
+that function is.</p>
+<h2 id="what_the_compiler_does_with_a_region">What the compiler does with a region</h2>
+<p><strong>Checks it cannot fail are removed.</strong> A range analysis drops the overflow, int-cast and bounds
+checks it can prove never fire: loop counters, <code>(&lt; i (alength a))</code> scans, and indexes computed from
+them, an index bounded by a <code>^long</code> parameter (<code>(&lt; i m)</code>), by another array parameter's length, or by
+a length minus a constant (<code>(&lt; i (dec n))</code> reading <code>(aget xs (inc i))</code>), and an index masked by a
+non-negative constant, so <code>(aget xs (bit-and i 3))</code> keeps no bounds check. An accumulator that adds a
+bounded step once per counted iteration keeps no overflow check, so a sum over a <code>^bytes</code> array runs
+unchecked. Checks that depend on the length of an array parameter are gathered into one guard at the
+function's entry. When the guard holds, a copy of the body without those checks runs. Otherwise the
+fully checked body runs, so the results and exceptions are the same either way.</p>
+<p><strong>Small arrays stay on the C stack.</strong> An array of constant size up to 256 elements that never leaves
+the function or the loop iteration that made it is placed on the stack, with no allocation and no
+free. An array that is returned, carried by <code>recur</code>, taken by a helper, or bound to a name that may
+also hold a heap array stays on the heap. One indexed only by constants, like a scratch point, turns
+into plain C locals:</p>
+<pre><code class="clojure">(defn dist-from [^double x ^double y]
+  (native [^double x ^double y]
+    (let [p (double-array 2)]
+      (aset p 0 (- x 1.0))
+      (aset p 1 (- y 2.0))
+      (Math/sqrt (+ (* (aget p 0) (aget p 0)) (* (aget p 1) (aget p 1)))))))
+</code></pre>
+<p>Here <code>p</code> never touches memory at all. <code>jolt build</code> compiles the C with <code>-ffp-contract=off</code>, so the C
+compiler does not fuse a multiply and an add into one instruction that rounds differently from the
+JIT, which never fuses. A region answers the same in a binary and in the REPL.</p>
+<p><strong>Hot loops get a copy per CPU in a binary.</strong> On x86-64 glibc, <code>jolt build</code> compiles each region
+function that has a loop twice, for AVX2 and for the baseline, and the loader picks the one the CPU
+can run (with gcc, or clang 18 and later). Defining <code>JN_NO_CPU_CLONES</code> turns it off, for example with
+<code>JOLT_CC=&quot;cc -DJN_NO_CPU_CLONES&quot;</code>.</p>
+<h2 id="threads_and_the_garbage_collector">Threads and the garbage collector</h2>
+<p>By default, while a region runs as C, other threads keep running and collecting, and the arrays the
+region borrows are pinned in place for the call. That costs about 45ns per call.</p>
+<p>For a region that finishes quickly, mark the parameter vector <code>^:hold-gc</code>:</p>
+<pre><code class="clojure">(defn sq [x]
+  (native ^:hold-gc [^double x] (* x x)))
+</code></pre>
+<p>The call is then a plain C call, about 2.5ns, but no other thread can collect until it returns, so a
+long-running <code>^:hold-gc</code> region stalls every thread that allocates. Either way the region is memory safe.</p>
+<h2 id="specializing_on_runtime_values">Specializing on runtime values</h2>
+<p>Mark scalar parameters with <code>:specialize</code> and the JIT compiles a variant of the region for each
+distinct value of them the call site sees, with the value as a constant:</p>
+<pre><code class="clojure">(defn sum-matrix [^long n ^doubles m]
+  (native ^{:specialize [n]} [^long n ^doubles m]
+    (loop [i 0 s 0.0]
+      (if (&lt; i (* n n))
+        (recur (inc i) (+ s (aget m i)))
+        s))))
+</code></pre>
+<p>With <code>n</code> known, the range analysis can prove checks away that it could not for an unknown <code>n</code>; a
+512x512 matrix sum runs about 1.7 times faster. Each variant is compiled the first time its values
+arrive, up to <code>:max-variants</code> of them per site (8 by default; <code>^{:specialize [n] :max-variants 4}</code>
+sets it). Values past the budget, and every call in a <code>jolt build</code> binary, which has no JIT, run the
+region as written. The answers are the same either way.</p>
+<p><code>:specialize</code> takes a vector of <code>^long</code>, <code>^double</code> or <code>^boolean</code> parameter names. An array parameter
+is refused; specialize on a long that gives its size. Values are keyed after the region's own casts,
+so <code>2</code> and <code>2.0</code> passed for a <code>^double</code> share a variant, while <code>0.0</code> and <code>-0.0</code> do not.
+<code>specializations</code> lists the variants compiled so far, keyed by a symbol naming the site:</p>
+<pre><code class="clojure">(jolt.native/specializations)
+;; =&gt; {jn_8ae972569bccebf4$n$pinned$8$user [[2] [3]]}
+</code></pre>
+<h2 id="regions_from_data">Regions from data</h2>
+<p><code>native-fn</code> compiles a region at runtime from a params vector and a seq of body forms, and answers a
+fn that runs it as native code. A program can generate a region from what it only learns at runtime,
+such as a schema, a record layout or a size:</p>
+<pre><code class="clojure">(require '[jolt.native :as native])
 
-&#40;def sq &#40;native/native-fn '&#91;&#94;long n&#93; '&#40;&#40;&#42; n n&#41;&#41;&#41;&#41;
-&#40;sq 7&#41;  ;; =&gt; 49
-</code></pre><p>The region is checked and compiled before <code>native-fn</code> returns, so a compile error throws there. Names in the body (<code>defnative</code> helpers, <code>defextern</code>s, macros) resolve in the current namespace, or in the namespace passed as a third argument. Each distinct region is compiled once and kept for the life of the process, so the same params and body give back the compiled code, but a program that generates regions without bound grows without bound. Generate one per shape and pass what varies as parameters, or specialize on it.</p><p><code>native-fn</code> needs the JIT. <code>jit?</code> says whether this process has one: true under <code>jolt run</code> and in the REPL on a machine MIR supports, false in a <code>jolt build</code> binary, where <code>native-fn</code> throws <code>UnsupportedOperationException</code>.</p><h3 id="binary_record_layouts">Binary record layouts</h3><p><code>jolt.native.layout</code> builds regions this way from a record layout described as data. The offsets, widths, byte order and sign extension end up as constants in the C:</p><pre><code class="clojure">&#40;require '&#91;jolt.native.layout :as layout&#93;&#41;
+(def sq (native/native-fn '[^long n] '((* n n))))
+(sq 7)  ;; =&gt; 49
+</code></pre>
+<p>The region is checked and compiled before <code>native-fn</code> returns, so a compile error throws there. Names
+in the body (<code>defnative</code> helpers, <code>defextern</code>s, macros) resolve in the current namespace, or in the
+namespace passed as a third argument. Each distinct region is compiled once and kept for the life of
+the process, so the same params and body give back the compiled code, but a program that generates
+regions without bound grows without bound. Generate one per shape and pass what varies as
+parameters, or specialize on it.</p>
+<p><code>native-fn</code> needs the JIT. <code>jit?</code> says whether this process has one: true under <code>jolt run</code> and in the
+REPL on a machine MIR supports, false in a <code>jolt build</code> binary, where <code>native-fn</code> throws
+<code>UnsupportedOperationException</code>.</p>
+<h3 id="binary_record_layouts">Binary record layouts</h3>
+<p><code>jolt.native.layout</code> builds regions this way from a record layout described as data. The offsets,
+widths, byte order and sign extension end up as constants in the C:</p>
+<pre><code class="clojure">(require '[jolt.native.layout :as layout])
 
-&#40;def header &#91;&#91;:magic :u32&#93; &#91;:version :u8&#93; &#91;:pad 1&#93; &#91;:count :u16&#93; &#91;:size :i64&#93;&#93;&#41;
+(def header [[:magic :u32] [:version :u8] [:pad 1] [:count :u16] [:size :i64]])
 
-&#40;def parse &#40;layout/parser header&#41;&#41;
-&#40;vec &#40;parse buf 0&#41;&#41;      ;; =&gt; &#91;magic version count size&#93; of the record at byte 0
+(def parse (layout/parser header))
+(vec (parse buf 0))      ;; =&gt; [magic version count size] of the record at byte 0
 
-&#40;def counts &#40;layout/column header :count&#41;&#41;
-&#40;vec &#40;counts buf&#41;&#41;       ;; =&gt; the :count of every whole record in buf
+(def counts (layout/column header :count))
+(vec (counts buf))       ;; =&gt; the :count of every whole record in buf
 
-&#40;layout/record-size header&#41;  ;; =&gt; 16
-</code></pre><p>A field is <code>&#91;name type&#93;</code>, with type one of <code>:u8 :i8 :u16 :i16 :u32 :i32 :i64</code>, or <code>&#91;:pad n&#93;</code> for <code>n</code> bytes skipped. An unsigned field reads as a non-negative long. <code>parser</code> answers a fn of a byte-array and a byte offset that returns a <code>long-array</code> of the named fields in layout order. <code>column</code> answers a fn of a byte-array that scans it as consecutive records and returns a <code>long-array</code> of one field, ignoring trailing bytes short of a record. Both take <code>:endian :little</code> (the default) or <code>:endian :big</code> after the layout arguments, and a read past the end raises <code>ArrayIndexOutOfBoundsException</code>. <code>parser-body</code> and <code>column-body</code> return the region body as data. Like <code>native-fn</code>, these need the JIT.</p><h2 id="how_a_region_runs">How a region runs</h2><p>A region always runs as native code, compiled from the same C either way.</p><p><strong>In a binary.</strong> <code>jolt build</code> finds every region the program loads, compiles them into one C file with the system C compiler, and links the object into the binary:</p><pre><code>$ jolt build -m demo.main -o demo
-jolt build: compiled 9 native region&#40;s&#41;
+(layout/record-size header)  ;; =&gt; 16
+</code></pre>
+<p>A field is <code>[name type]</code>, with type one of <code>:u8 :i8 :u16 :i16 :u32 :i32 :i64</code>, or <code>[:pad n]</code> for <code>n</code>
+bytes skipped. An unsigned field reads as a non-negative long. <code>parser</code> answers a fn of a byte-array
+and a byte offset that returns a <code>long-array</code> of the named fields in layout order. <code>column</code> answers a
+fn of a byte-array that scans it as consecutive records and returns a <code>long-array</code> of one field,
+ignoring trailing bytes short of a record. Both take <code>:endian :little</code> (the default) or <code>:endian :big</code>
+after the layout arguments, and a read past the end raises <code>ArrayIndexOutOfBoundsException</code>.
+<code>parser-body</code> and <code>column-body</code> return the region body as data. Like <code>native-fn</code>, these need the JIT.</p>
+<h2 id="how_a_region_runs">How a region runs</h2>
+<p>A region always runs as native code, compiled from the same C either way.</p>
+<p><strong>In a binary.</strong> <code>jolt build</code> finds every region the program loads, compiles them into one C file
+with the system C compiler, and links the object into the binary:</p>
+<pre><code>$ jolt build -m demo.main -o demo
+jolt build: compiled 9 native region(s)
 ...
-</code></pre><p>A build with regions needs a C compiler: <code>cc</code> on <code>PATH</code>, or the one <code>JOLT&#95;CC</code> names. Without one the build stops with an error. A program with no regions does not need one.</p><p><strong>Everywhere else.</strong> Under <code>jolt run</code>, in the REPL and in tests, jolt compiles each region in process with the C compiler of <a href='https://github.com/vnmakarov/mir'>MIR</a> the first time its call site loads. A released jolt has MIR linked in. A source checkout gets it from <code>make mirlib</code>, which builds <code>target/mir/libjoltmir</code>; <code>bin/jolt</code> loads that, and <code>JOLT&#95;MIR&#95;LIB</code> names another build of it. <code>JOLT&#95;NO&#95;MIR=1</code> builds a jolt without the JIT.</p><p>Where there is no native path (the gambit target, or a machine MIR has no code generator for), calling a region raises <code>UnsupportedOperationException</code> with the reason. Before 0.8.31 a region ran as an equivalent Jolt function there; that fallback is gone.</p><p><code>linked-regions</code> tells you how the regions in this process run:</p><pre><code class="clojure">&#40;require '&#91;jolt.native :refer &#91;linked-regions&#93;&#93;&#41;
+</code></pre>
+<p>A build with regions needs a C compiler: <code>cc</code> on <code>PATH</code>, or the one <code>JOLT_CC</code> names. Without one the
+build stops with an error. A program with no regions does not need one.</p>
+<p><strong>Everywhere else.</strong> Under <code>jolt run</code>, in the REPL and in tests, jolt compiles each region in process
+with the C compiler of <a href="https://github.com/vnmakarov/mir">MIR</a> the first time its call site loads. A
+released jolt has MIR linked in. A source checkout gets it from <code>make mirlib</code>, which builds
+<code>target/mir/libjoltmir</code>; <code>bin/jolt</code> loads that, and <code>JOLT_MIR_LIB</code> names another build of it.
+<code>JOLT_NO_MIR=1</code> builds a jolt without the JIT.</p>
+<p>Where there is no native path (the gambit target, or a machine MIR has no code generator for),
+calling a region raises <code>UnsupportedOperationException</code> with the reason. Before 0.8.31 a region ran
+as an equivalent Jolt function there; that fallback is gone.</p>
+<p><code>linked-regions</code> tells you how the regions in this process run:</p>
+<pre><code class="clojure">(require '[jolt.native :refer [linked-regions]])
 
-&#40;linked-regions&#41;
-;; =&gt; {jn&#95;e6bceec7b45ccb71 :jit, ...}      under jolt run or in the REPL
-;; =&gt; {jn&#95;e6bceec7b45ccb71 :linked, ...}   in the built binary
-</code></pre><p>It maps each region whose call site has loaded to <code>:linked</code> (compiled into this binary), <code>:jit</code> (compiled in this process) or <code>nil</code> (no native code here; calling it raises). Before 0.8.31 it answered <code>true</code> or <code>false</code>.</p>
+(linked-regions)
+;; =&gt; {jn_e6bceec7b45ccb71 :jit, ...}      under jolt run or in the REPL
+;; =&gt; {jn_e6bceec7b45ccb71 :linked, ...}   in the built binary
+</code></pre>
+<p>It maps each region whose call site has loaded to <code>:linked</code> (compiled into this binary), <code>:jit</code>
+(compiled in this process) or <code>nil</code> (no native code here; calling it raises). Before 0.8.31 it
+answered <code>true</code> or <code>false</code>.</p>
+
     </div>
   </main>
 </div>

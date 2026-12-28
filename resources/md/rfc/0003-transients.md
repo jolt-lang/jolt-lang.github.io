@@ -16,9 +16,10 @@ snapshotted to the immutable collection on `persistent!`. The backing is per kin
 - transient map: a Chez hashtable keyed by `key-hash` / `jolt=` (value-equality, nil-safe).
   Hashing by value keeps collection keys comparing across representations.
 - transient set: a Chez hashtable of elements.
-- `cow`: a copy-on-write fallback for anything else (e.g. a sorted coll).
 
-`transient` accepts pvecs, pmaps, psets, and the exotic colls handled by the `cow` path.
+`transient` accepts vectors, hash and array maps, hash sets, and a deftype that implements
+`IEditableCollection`. Anything else is a `ClassCastException`, as on the JVM: a list, a seq, a
+record, a map entry and a sorted collection have no transient.
 Each kind copies its source into the matching mutable backing once.
 
 The bang ops (`conj!`, `assoc!`, `dissoc!`, `disj!`, `pop!`) mutate that backing in place
@@ -54,12 +55,7 @@ across threads is a data race exactly as in Clojure: documented, not checked, sa
 the JVM.
 
 **`(conj!)` / `(conj! t)` arities** follow Clojure's transducer-era contract: zero args makes a fresh `(transient [])`, one
-arg returns it untouched. `assoc!` tolerates a dangling final key (treated as `k nil`),
-matching the lenient kvs walk of Jolt's `assoc`.
-
-**No transient sorted variants**: same as Clojure. One leniency: Clojure throws on `(transient '(1))`, but Jolt routes a
-list through the `cow` fallback path, yielding a transient. Harmless but non-Clojure;
-tighten if it ever bites.
+arg returns it untouched. `assoc!` takes a dangling final key as `k nil`, as Clojure's does.
 
 ## Why transients live in the host
 

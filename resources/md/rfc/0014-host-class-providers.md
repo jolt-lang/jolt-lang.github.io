@@ -195,6 +195,12 @@ cases must not read alike.
 3. **Scope of a claim.** Exact class names only; no prefix claims. Each declared name is indexed under
    both its fully-qualified and simple spelling, derived by the runtime, which is what
    removes the hand-sync failure the old table kept hitting.
+4. **Members of a runtime class** (0.8.36). Decision 1 leaves a library that adds a method or static to a class
+   the runtime implements with nothing to claim, so nothing loads it. An entry written `Class#member`
+   claims that one member: a miss on it loads the provider and looks again once. It never replaces a
+   member the runtime has, and decision 2 applies to each member. An older jolt reads the entry as a class
+   name nothing refers to. See
+   [deps.edn Internals](/docs/tools-deps.html#members_added_to_a_class_jolt_has).
 
 ## Compatibility
 
