@@ -2,6 +2,7 @@
   (:require [buzz-parse.html :as html]
             [hiccup.core :as hiccup]
             [jotdown.core :as jotdown]
+            [jotdown.html :as jotdown-html]
             [clojure.edn :as edn]
             [clojure.java.io :refer [resource]]
             [clojure.string :as s]))
@@ -103,6 +104,17 @@
   (-> html
       (s/replace "<table>" "<div class=\"table-scroll\"><table>")
       (s/replace "</table>" "</table></div>")))
+
+(defn docstring->html
+  "Renders a docstring's markdown. Docstrings write placeholders such as
+   <name> outside code, so raw HTML is escaped as text instead of passed
+   through. Headings get no ids; the caller has to keep them unique."
+  [docstring]
+  (-> (jotdown/parse-as docstring :github)
+      jotdown/hiccup
+      jotdown-html/hiccup->html
+      code-block-classes
+      wrap-tables))
 
 (defn parse-doc [name]
   (-> (slurp-resource (str "md/" name))

@@ -48,4 +48,7 @@
   serve {:doc "build and serve locally (jolt run serve [port])"
          :requires ([site.core :as site])
          :task (apply site/-main *command-line-args*)}
+  check-api {:doc "validate an API manifest (jolt run check-api <path or URL>)"
+             :requires ([site.core :as site])
+             :task (site/check-api (first *command-line-args*))}
   test "jolt -M:test"}}

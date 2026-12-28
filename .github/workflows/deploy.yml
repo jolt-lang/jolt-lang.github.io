@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -30,6 +32,15 @@ jobs:
 
       - name: Test
         run: jolt -M:test
+
+      - name: Download stable API manifest
+        run: |
+          mkdir -p target
+          curl -fL "https://github.com/jolt-lang/jolt/releases/latest/download/jolt-api.edn" -o target/jolt-api.edn
+          echo "JOLT_API_MANIFEST=$PWD/target/jolt-api.edn" >> "$GITHUB_ENV"
+
+      - name: Validate API manifest
+        run: jolt run check-api "$JOLT_API_MANIFEST"
 
       - name: Build site
         run: jolt run build

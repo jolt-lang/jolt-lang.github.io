@@ -19,6 +19,15 @@ jolt run serve 8080   # serve on a different port
 
 Dependencies are pinned in `deps.edn`.
 
+The API reference is generated from `jolt-api.edn`, a manifest published with
+each Jolt release. `JOLT_API_MANIFEST` names the one to use, as a path or a
+URL. When it is unset the build downloads the latest stable release's copy.
+
+```bash
+JOLT_API_MANIFEST=/path/to/jolt-api.edn jolt run serve
+jolt run check-api /path/to/jolt-api.edn   # validate only, exits 1 if invalid
+```
+
 ## Layout
 
 ```
@@ -29,7 +38,8 @@ resources/
   static/         css, js, img — copied verbatim into docs/
 src/site/         the generator (core.clj builds, util.clj renders Markdown +
                   TOC, search.clj builds the index, llms.clj builds the
-                  machine-readable docs)
+                  machine-readable docs, api.clj validates the manifest,
+                  api_render.clj renders the API reference)
 ```
 
 To add a documentation page, drop a Markdown file in `resources/md/` and add a
@@ -39,6 +49,12 @@ row to `resources/docpages.edn`. The landing page lives in
 
 ## Publishing
 
-`.github/workflows/deploy.yml` runs on every push to `main`: it tests, builds
-the site and commits the regenerated `docs/`. GitHub Pages is configured to
-serve from the `main` branch `/docs` folder.
+`.github/workflows/deploy.yml` runs daily, on every push to `main` and on
+manual dispatch. It tests, downloads and validates `jolt-api.edn` from the
+latest stable Jolt release, builds the site and commits the regenerated
+`docs/`. GitHub Pages is configured to serve from the `main` branch `/docs`
+folder.
+
+The workflow fails if the latest stable release has no `jolt-api.edn`, so it
+can only go on `main` once such a release exists. Don't commit `docs/` built
+from a local or nightly manifest: Pages serves whatever is checked in.

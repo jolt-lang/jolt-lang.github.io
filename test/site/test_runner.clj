@@ -1,13 +1,17 @@
 (ns site.test-runner
   (:require [jolt.time]
             [clojure.test :as t]
+            [site.api-render-test]
+            [site.api-test]
             [site.llms-test]
             [site.search-test]
             [site.templates-test]
             [site.util-test]))
 
 (def namespaces
-  '[site.llms-test
+  '[site.api-render-test
+    site.api-test
+    site.llms-test
     site.search-test
     site.templates-test
     site.util-test])

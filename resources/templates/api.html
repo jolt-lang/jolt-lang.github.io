@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{title}}: Jolt API{% endblock %}
+{% block body-class %}docs api{% endblock %}
+
+{% block content %}
+<div class="docs-layout">
+  <aside class="docs-sidebar">
+    <button type="button" class="docs-sidebar-toggle" aria-expanded="false" aria-controls="docs-menu">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      Menu
+    </button>
+    <nav class="docs-menu" id="docs-menu" aria-label="API reference">
+      <h3>API Reference</h3>
+      <ul>
+        {% for item in navigation %}
+        <li {% ifequal item.key section %}class="selected"{% endifequal %}>
+          <a href="{{item.url}}">{{item.title}}</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="docs-main">
+    <h1>{{title}}</h1>
+    <p class="api-release">
+      Jolt <strong>{{release}}</strong>
+      <span>Revision <code>{{revision}}</code></span>
+    </p>
+    <div id="content">
+      {{content|safe}}
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block page-scripts %}
+{% script "/js/docs.js" %}
+{% endblock %}

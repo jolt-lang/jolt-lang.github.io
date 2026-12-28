@@ -1,0 +1,129 @@
+{:schema 1
+ :jolt {:version "v0.0.0-test"
+        :revision "0123456789abcdef0123456789abcdef01234567"
+        :jdk-baseline 21}
+ :targets ["x86_64-linux" "aarch64-macos"]
+ :namespaces
+ [{:name "clojure.string"
+   :doc "String utilities."
+   :source {:file "stdlib/clojure/string.clj" :line 1}
+   :targets :all
+   :vars [{:name "join"
+           :arglists ([separator coll] [coll])
+           :doc "Joins collection items into a string."
+           :macro false
+           :dynamic false
+           :source {:file "stdlib/clojure/string.clj" :line 100}
+           :targets :all}]}]
+ :classes
+ [{:name "java.lang.String"
+   :package "java.lang"
+   :kind :class
+   :support :type-only
+   :module "java.base"
+   :supers []
+   :targets :all
+   :constructors []
+   :fields []
+   :methods [{:name "length"
+              :static? false
+              :arities [0]
+              :varargs false
+              :precision :signature
+              :signatures [{:declaring-class "java.lang.String"
+                            :params []
+                            :return "int"
+                            :support :signature}]
+              :origin :native
+              :targets :all}]}
+  {:name "java.util.ArrayList"
+   :package "java.util"
+   :kind :class
+   :support :callable
+   :module "java.base"
+   :supers ["java.util.AbstractList"]
+   :targets :all
+   :constructors [{:arities [0 1]
+                   :varargs false
+                   :precision :arity
+                   :signatures []
+                   :targets :all}]
+   :fields []
+   :methods [{:name "remove"
+              :static? false
+              :arities [1]
+              :varargs false
+              :precision :mixed
+              :signatures [{:declaring-class "java.util.ArrayList"
+                            :params ["int"]
+                            :return "java.lang.Object"
+                            :support :signature}
+                           {:declaring-class "java.util.ArrayList"
+                            :params ["java.lang.Object"]
+                            :return "boolean"
+                            :support :arity}]
+              :origin :registry
+              :targets :all}
+             {:name "removeIf"
+              :static? false
+              :arities [1]
+              :varargs false
+              :precision :arity
+              :signatures []
+              :origin :shared-default
+              :targets #{"x86_64-linux"}}]
+   :extensions [{:name "add!"
+                 :kind :method
+                 :static? false
+                 :arities [1]
+                 :varargs false
+                 :precision :arity
+                 :signatures []
+                 :origin :registry
+                 :targets :all}]}]
+ :coverage
+ [{:class "java.util.ArrayList"
+   :kind :method
+   :name "remove"
+   :static? false
+   :params ["int"]
+   :return "java.lang.Object"
+   :support :signature
+   :review :reviewed}
+  {:class "java.util.ArrayList"
+   :kind :method
+   :name "remove"
+   :static? false
+   :params ["java.lang.Object"]
+   :return "boolean"
+   :support :arity
+   :review :reviewed}
+  {:class "java.util.ArrayList"
+   :kind :method
+   :name "clone"
+   :static? false
+   :params []
+   :return "java.lang.Object"
+   :support :missing
+   :review :candidate
+   :reason "Collection siblings already support cloning."
+   :evidence []}
+  {:class "java.lang.String"
+   :kind :method
+   :name "transform"
+   :static? false
+   :params ["java.util.function.Function"]
+   :return "java.lang.String"
+   :support :missing
+   :review :excluded
+   :reason "Excluded by the fixture coverage policy."
+   :evidence []}
+  {:class "java.util.ArrayList"
+   :kind :method
+   :name "removeIf"
+   :static? false
+   :params ["java.util.function.Predicate"]
+   :return "boolean"
+   :support :arity
+   :review :unreviewed
+   :targets #{"x86_64-linux"}}]}
