@@ -314,7 +314,7 @@
      (when-not callable?
        [:p.api-type-only-note
         "This entry records the Java type hierarchy only; it makes no callable JDK member support claim."])
-     (when (= :partial (:instance-dispatch class-entry))
+     (when (and callable? (= :partial (:instance-dispatch class-entry)))
        [:p.api-partial-note partial-dispatch-note])
      (when (seq supers)
        [:section.api-supers {:id "type-hierarchy"}
@@ -579,7 +579,7 @@
            (str "[JDK 21 class documentation](" url ")\n\n"))
          (when-not callable?
            "This entry records the Java type hierarchy only; it makes no callable JDK member support claim.\n\n")
-         (when (= :partial (:instance-dispatch class-entry))
+         (when (and callable? (= :partial (:instance-dispatch class-entry)))
            (str partial-dispatch-note "\n\n"))
          (when (seq (:supers class-entry))
            (str "## Type hierarchy\n\n"

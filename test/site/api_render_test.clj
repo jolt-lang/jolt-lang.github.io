@@ -771,4 +771,14 @@
       (doseq [content [(page-html (render/pages fixture) array-list-url) class-llms]]
         (is (str/includes? content "may work without being listed")))
       (is (not (str/includes? (page-html (render/pages manifest) array-list-url)
-                              "may work without being listed"))))))
+                              "may work without being listed"))))
+    (testing "a type-only page lists no members, so the note doesn't apply"
+      (let [fixture (api/load-manifest
+                      (assoc-in manifest [:classes 0 :instance-dispatch] :partial))
+            llms (->> (render/llms-pages fixture)
+                      (filter #(= string-url (:url %)))
+                      first
+                      :content)]
+        (doseq [content [(page-html (render/pages fixture) string-url) llms]]
+          (is (str/includes? content "type model only"))
+          (is (not (str/includes? content "may work without being listed"))))))))
