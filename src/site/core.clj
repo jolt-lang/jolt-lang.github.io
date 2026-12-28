@@ -58,10 +58,25 @@
      ["/404.html" "404.html"]]
     (map (partial doc-page docs) (keys (dissoc docs :docs-by-topic :topics)))))
 
-(defn- api-search-documents [api-pages]
-  (mapcat (fn [[url _ {:keys [title content release revision]}]]
-            (map #(assoc % :release release :revision revision)
-                 (search/page-sections title url content)))
+(defn api-search-documents
+  "Search records for the API pages. The browser indexes all of them on the
+   first search, so sections with nothing to find are left out: headings with
+   no text of their own, and the coverage table, whose rows repeat the class
+   pages. A class page's heading is its simple name, because the search
+   tokenizer keeps java.util.ArrayList whole."
+  [api-pages]
+  (mapcat (fn [[url _ {:keys [title content]}]]
+            (let [[page & sections] (search/page-sections title url content)]
+              (cond
+                (= url "/api/java/coverage.html")
+                [(assoc page :text "")]
+
+                (re-find #"^/api/java/.+/(?!index\.html$)[^/]+\.html$" url)
+                (cons (assoc page :heading (subs title (inc (string/last-index-of title "."))))
+                      (remove (comp string/blank? :text) sections))
+
+                :else
+                (cons page (remove (comp string/blank? :text) sections)))))
           api-pages))
 
 (defn generate!

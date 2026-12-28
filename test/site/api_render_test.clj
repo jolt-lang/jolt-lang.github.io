@@ -339,7 +339,7 @@
                          (subs llms llms-extensions-start)
                          "")]
     (is (str/includes? official-html "UUID(long, long)"))
-    (is (str/includes? official-html "#UUID(long,long)"))
+    (is (str/includes? official-html "/UUID.html#%3Cinit%3E(long,long)"))
     (is (not (str/includes? official-html "UUID/1")))
     (is (str/includes? extension-html "UUID/1"))
     (is (not (str/includes? extension-html "api-jdk-link")))
@@ -656,15 +656,13 @@
             full-document (slurp (str output-directory "/llms-full.txt"))]
         (is (= manifest (edn/read-string raw-manifest)))
         (is (some #(= "/api/clojure/clojure.string.html#join" (:href %)) api-documents))
-        (is (some #(= "/api/java/java.util/ArrayList.html#instance-methods" (:href %))
+        (is (some #(= "/api/java/java.util/ArrayList.html#method-remove" (:href %))
                   api-documents))
         (is (seq api-documents))
         (let [hrefs (mapv :href api-documents)]
           (is (= (count hrefs) (count (distinct hrefs)))
               (str "duplicate API search hrefs: "
                    (pr-str (sort (for [[href n] (frequencies hrefs) :when (> n 1)] href))))))
-        (is (every? #(= "v0.0.0-test" (:release %)) api-documents))
-        (is (every? #(= revision (:revision %)) api-documents))
         (is (str/includes? full-document
                            "Source: https://jolt-lang.net/api/clojure/clojure.string.html"))
         (is (str/includes? full-document
@@ -694,3 +692,53 @@
       (is (= ["sentinel.txt"] (sort (.list (java.io.File. output-directory)))))
       (finally
         (fs/delete-tree output-directory)))))
+
+(deftest jdk-links-use-the-anchors-javadoc-writes
+  (let [method (first (:methods array-list))
+        member (fn [name] (assoc method :name name))
+        row (fn [name params extra]
+              (merge {:class "java.util.ArrayList" :kind :method :name name :static? false
+                      :params params :return "void" :support :signature :review :reviewed}
+                     extra))
+        html (class-page-for
+               (assoc array-list :methods (mapv member ["containsAll" "varied" "nested"]))
+               [(row "containsAll" ["java.util.Collection"]
+                     {:declaring-class "java.util.AbstractCollection"})
+                (row "varied" ["java.lang.String" "java.lang.Object[]"] {:varargs true})
+                (row "nested" ["java.lang.ProcessBuilder$Redirect" "int[]"] {})])]
+    (testing "an inherited member links to the class that declares it"
+      (is (str/includes? html "/java.base/java/util/AbstractCollection.html#containsAll(java.util.Collection)")))
+    (testing "varargs"
+      (is (str/includes? html "/ArrayList.html#varied(java.lang.String,java.lang.Object...)")))
+    (testing "nested parameter types and plain arrays"
+      (is (str/includes? html "/ArrayList.html#nested(java.lang.ProcessBuilder.Redirect,int[])"))))
+  (testing "nested classes"
+    (let [html (class-html-for (assoc array-list :name "java.lang.ProcessBuilder$Redirect"
+                                      :package "java.lang"))]
+      (is (str/includes? html "/java.base/java/lang/ProcessBuilder.Redirect.html")))))
+
+(deftest docstring-prose-survives-markdown
+  (let [html (namespace-html
+               (assoc namespace-entry
+                      :dynamic-names #{"*print-length*"}
+                      :vars [{:name "f" :arglists [] :macro false :dynamic false
+                              :doc (str "Binds *print-length* for <name>, *always*. "
+                                        "See [the README](/README.md#x) and "
+                                        "[docs](https://example.com/a).")}]))]
+    (is (str/includes? html "Binds *print-length* for &lt;name&gt;, <em>always</em>."))
+    (testing "links relative to the source repository would 404 here"
+      (is (str/includes? html "See the README and"))
+      (is (str/includes? html "<a href=\"https://example.com/a\">docs</a>")))))
+
+(deftest api-search-documents-index-names-not-boilerplate
+  (let [documents (core/api-search-documents (render/pages manifest))
+        by-href (into {} (map (juxt :href identity)) documents)]
+    (testing "a class is found by its simple name"
+      (is (= "ArrayList" (:heading (by-href array-list-url)))))
+    (testing "the coverage page is one record without its table"
+      (is (= [{:title "Java API Coverage" :heading "Java API Coverage"
+               :href "/api/java/coverage.html" :text ""}]
+             (filter #(str/starts-with? (:href %) "/api/java/coverage.html") documents))))
+    (testing "headings with nothing under them are left out"
+      (is (contains? by-href (str array-list-url "#method-remove")))
+      (is (not (contains? by-href (str array-list-url "#fields")))))))

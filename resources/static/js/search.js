@@ -41,7 +41,11 @@
   // so results stay put while a word is still being typed. Built with the
   // query API rather than index.search so ':' or '*' in the input can't throw.
   const search = (query) => {
-    const terms = lunr.tokenizer(query).map(String);
+    // The index trims punctuation off the ends of words, so swap! is stored
+    // as swap; trim the query the same way.
+    const terms = lunr.tokenizer(query)
+      .map((token) => String(token).replace(/^\W+|\W+$/g, ''))
+      .filter(Boolean);
     return index.query((q) => {
       terms.forEach((term) => {
         q.term(term, { boost: 10 });

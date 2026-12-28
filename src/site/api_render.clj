@@ -30,10 +30,28 @@
       slug
       (str slug "-" (short-hash value)))))
 
-(defn- markdown-doc [prefix doc]
+(defn- restore-earmuffs
+  "Markdown reads *out* as emphasis. Put the asterisks back around the names of
+   dynamic vars."
+  [html dynamic-names]
+  (str/replace html #"<em>([^<\s]+)</em>"
+               (fn [[whole text]]
+                 (let [earmuffed (str "*" text "*")]
+                   (if (contains? dynamic-names earmuffed) earmuffed whole)))))
+
+(defn- unlink-relative
+  "Links in docstrings that are relative to their own repository (a README, say)
+   lead nowhere on this site, so keep only their text."
+  [html]
+  (str/replace html #"(?s)<a href=\"(?!https?:|mailto:|#)[^\"]*\"[^>]*>(.*?)</a>"
+               (fn [[_ text]] text)))
+
+(defn- markdown-doc [prefix doc dynamic-names]
   (let [heading-index (atom 0)
         prefix (anchor-slug prefix)]
-    (str/replace (util/docstring->html doc)
+    (str/replace (-> (util/docstring->html doc)
+                     (restore-earmuffs (set dynamic-names))
+                     unlink-relative)
                  #"<h([23])(?![^>]*\bid=)([^>]*)>"
                  (fn [[_ level attrs]]
                    (str "<h" level " id=\"" prefix "-heading-"
@@ -42,7 +60,7 @@
 (defn- var-signature [var-name arglist]
   (pr-str (list (symbol var-name) arglist)))
 
-(defn- var-content [revision {:keys [name arglists doc macro dynamic source]}]
+(defn- var-content [revision dynamic-names {:keys [name arglists doc macro dynamic source]}]
   [:section.api-var {:id name}
    [:h3 [:code (h name)]
     (when macro [:span.api-marker "macro"])
@@ -54,13 +72,13 @@
    [:div.api-docstring
     (if (str/blank? doc)
       "No docstring provided"
-      (markdown-doc (str name "-doc") doc))]
+      (markdown-doc (str name "-doc") doc dynamic-names))]
    (source-link revision source)])
 
-(defn namespace-content [{:keys [name doc source vars revision]}]
+(defn namespace-content [{:keys [name doc source vars revision dynamic-names]}]
   [:div.api-namespace
    (when-not (str/blank? doc)
-     [:div.api-namespace-doc (markdown-doc (str name "-namespace-doc") doc)])
+     [:div.api-namespace-doc (markdown-doc (str name "-namespace-doc") doc dynamic-names)])
    (source-link revision source)
    [:section.api-var-summary {:id "public-vars"}
     [:h2 "Public vars"]
@@ -71,7 +89,7 @@
         (when var-macro [:span.api-marker "macro"])
         (when var-dynamic [:span.api-marker "dynamic"])])]]
    (for [var-entry (sort-by :name vars)]
-     (var-content revision var-entry))])
+     (var-content revision dynamic-names var-entry))])
 
 (def ^:private support-labels
   {:signature "exact signature"
@@ -103,22 +121,42 @@
     (for [target (sort targets)]
       [:span.api-target (h target)])))
 
+(defn- jdk-type-name
+  "Javadoc writes a nested class as Outer.Inner."
+  [type-name]
+  (str/replace type-name "$" "."))
+
 (defn- jdk-class-url [{:keys [module package] :as class-entry}]
   (when-let [module (or module
                         (when (contains? java-base-packages package)
                           "java.base"))]
     (str "https://docs.oracle.com/en/java/javase/21/docs/api/"
          module "/" (str/replace package "." "/") "/"
-         (class-simple-name class-entry) ".html")))
+         (jdk-type-name (class-simple-name class-entry)) ".html")))
 
-(defn- jdk-member-url [class-entry kind member-name {:keys [params]}]
-  (when-let [class-url (jdk-class-url class-entry)]
+(defn- declaring-entry
+  "The class whose Javadoc page documents a member: javadoc gives an inherited
+   member no anchor on the subclass's page."
+  [class-entry declaring-class]
+  (if (or (nil? declaring-class) (= declaring-class (:name class-entry)))
+    class-entry
+    (let [package (subs declaring-class 0 (str/last-index-of declaring-class "."))]
+      (cond-> {:name declaring-class :package package}
+        (= package (:package class-entry)) (assoc :module (:module class-entry))))))
+
+(defn- jdk-params [params varargs]
+  (let [params (mapv jdk-type-name params)]
+    (str/join "," (cond-> params
+                    (and varargs (seq params))
+                    (update (dec (count params)) str/replace #"\[\]$" "...")))))
+
+(defn- jdk-member-url [class-entry kind member-name {:keys [params varargs declaring-class]}]
+  (when-let [class-url (or (jdk-class-url (declaring-entry class-entry declaring-class))
+                           (jdk-class-url class-entry))]
     (str class-url "#"
          (if params
-           (str (if (= :constructor kind)
-                  (class-simple-name class-entry)
-                  member-name)
-                "(" (str/join "," params) ")")
+           (str (if (= :constructor kind) "%3Cinit%3E" member-name)
+                "(" (jdk-params params varargs) ")")
            (if (= :constructor kind) "constructor.detail" "method.detail")))))
 
 (defn- member-name [class-entry kind member]
@@ -135,7 +173,8 @@
                      (= coverage-name (:name row))
                      (= (boolean (:static? member)) (:static? row))
                      (#{:signature :arity} (:support row)))]
-      {:declaring-class (:class row)
+      {:declaring-class (or (:declaring-class row) (:class row))
+       :varargs (:varargs row)
        :params (:params row)
        :return (:return row)
        :support (:support row)
@@ -421,7 +460,8 @@
         packages (:packages index)
         classes (vals (:classes-by-name index))
         coverage-by-class (:coverage-by-class index)
-        revision (get-in manifest [:jolt :revision])]
+        revision (get-in manifest [:jolt :revision])
+        dynamic-names (into #{} (comp (mapcat :vars) (filter :dynamic) (map :name)) namespaces)]
     (vec
       (concat
         [(page manifest "/api/index.html" "API Reference" "overview"
@@ -433,7 +473,7 @@
                 (str "/api/clojure/" (:name namespace) ".html")
                 (:name namespace)
                 "clojure"
-                (namespace-content (assoc namespace :revision revision))))
+                (namespace-content (assoc namespace :revision revision :dynamic-names dynamic-names))))
         [(page manifest "/api/java/index.html" "Java Packages" "java"
                (java-index-content packages))]
         (for [[package package-classes] packages]

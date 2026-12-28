@@ -30,6 +30,20 @@
                          (every? nonblank-string? targets)))
         (fail! "Invalid API targets" path (source-line entry) {:targets targets})))))
 
+(defn- validate-source!
+  "Source paths are relative to the Jolt repository. An absolute one is a path
+   on the machine that built the manifest: it would be published, and the link
+   made from it is dead."
+  [entry path]
+  (doseq [key [:file :repo-file]
+          :let [value (get-in entry [:source key])]
+          :when (some? value)]
+    (when-not (and (nonblank-string? value)
+                   (not (str/starts-with? value "/"))
+                   (not (str/includes? value "//")))
+      (fail! "API source path must be relative to the repository"
+             (conj path :source key) (source-line entry) {key value}))))
+
 (defn- validate-arities! [entry path]
   (let [arities (:arities entry)]
     (when-not (vector? arities)
@@ -71,6 +85,7 @@
     (fail! "Namespace vars must be a vector" (conj path :vars)
            (source-line namespace) {:vars (:vars namespace)}))
   (validate-targets! namespace path)
+  (validate-source! namespace path)
   (doseq [[index var-entry] (map-indexed vector (:vars namespace))]
     (let [var-path (conj path :vars index)]
       (when-not (map? var-entry)
@@ -78,7 +93,8 @@
       (when-not (nonblank-string? (:name var-entry))
         (fail! "Var name is required" (conj var-path :name)
                (source-line var-entry) {:name (:name var-entry)}))
-      (validate-targets! var-entry var-path)))
+      (validate-targets! var-entry var-path)
+      (validate-source! var-entry var-path)))
   (reduce
     (fn [seen [index var-entry]]
       (let [identity [(:name namespace) (:name var-entry)]]
@@ -156,6 +172,13 @@
     (when-not (string? parameter)
       (fail! "Coverage parameter must be a string" (conj path :params index)
              (source-line row) {:parameter parameter})))
+  (when-not (or (nil? (:declaring-class row))
+                (nonblank-string? (:declaring-class row)))
+    (fail! "Coverage declaring-class must be a string" (conj path :declaring-class)
+           (source-line row) {:declaring-class (:declaring-class row)}))
+  (when-not (contains? #{nil true false} (:varargs row))
+    (fail! "Coverage varargs must be a boolean" (conj path :varargs)
+           (source-line row) {:varargs (:varargs row)}))
   (when-not (support-values (:support row))
     (fail! "Unknown coverage support" (conj path :support)
            (source-line row) {:support (:support row)}))

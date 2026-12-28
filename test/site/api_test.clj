@@ -200,3 +200,25 @@
     (is (= ["transform"]
            (map :name (get-in index [:coverage-by-class "java.lang.String"]))))
     (is (= before manifest))))
+
+(deftest validates-optional-javadoc-fields
+  (is (api/validate-manifest!
+        (update-in manifest [:coverage 0] assoc
+                   :declaring-class "java.util.AbstractCollection" :varargs true)))
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"declaring-class"
+                        (api/validate-manifest!
+                          (assoc-in manifest [:coverage 0 :declaring-class] :x))))
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"varargs"
+                        (api/validate-manifest!
+                          (assoc-in manifest [:coverage 0 :varargs] 1)))))
+
+(deftest rejects-source-paths-from-the-build-machine
+  (doseq [source [{:file "/home/ci/jolt/stdlib/jolt/host.clj" :line 3}
+                  {:file "jolt/host.clj" :repo-file "stdlib//home/ci/jolt/host.clj" :line 3}]]
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"source path"
+                          (api/validate-manifest!
+                            (assoc-in manifest [:namespaces 0 :vars 0 :source] source))))))
+
+(deftest reports-a-failed-download
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Could not download API manifest"
+                        (api/load-manifest "http://127.0.0.1:1/jolt-api.edn"))))
