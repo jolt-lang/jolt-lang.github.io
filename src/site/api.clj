@@ -9,7 +9,10 @@
 (def latest-stable-url
   "https://github.com/jolt-lang/jolt/releases/latest/download/jolt-api.edn")
 
-(def support-values #{:signature :arity :missing})
+(def support-values
+  "How a JDK member is supported. :unknown is a member the runtime inventory
+   can't see either way, so it says nothing about whether the member works."
+  #{:signature :arity :missing :unknown})
 (def review-values #{:reviewed :candidate :excluded :unreviewed})
 (def precision-values #{:signature :arity :mixed})
 
@@ -123,6 +126,9 @@
   (when-not (#{:callable :type-only} (:support class-entry))
     (fail! "Unknown class support" (conj path :support)
            (source-line class-entry) {:support (:support class-entry)}))
+  (when-not (contains? #{nil :complete :partial} (:instance-dispatch class-entry))
+    (fail! "Unknown class instance-dispatch" (conj path :instance-dispatch)
+           (source-line class-entry) {:instance-dispatch (:instance-dispatch class-entry)}))
   (when (and (contains? class-entry :module)
              (not (nonblank-string? (:module class-entry))))
     (fail! "Class module must be a string" (conj path :module)

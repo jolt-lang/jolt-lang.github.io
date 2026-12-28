@@ -94,7 +94,11 @@
 (def ^:private support-labels
   {:signature "exact signature"
    :arity "arity-level support"
-   :missing "missing"})
+   :missing "missing"
+   :unknown "not verified"})
+
+(def ^:private partial-dispatch-note
+  "The runtime inventory can't see every instance method of this class, so some JDK methods may work without being listed here.")
 
 (def ^:private java-base-packages
   #{"java.io" "java.lang" "java.lang.annotation" "java.lang.invoke"
@@ -310,6 +314,8 @@
      (when-not callable?
        [:p.api-type-only-note
         "This entry records the Java type hierarchy only; it makes no callable JDK member support claim."])
+     (when (= :partial (:instance-dispatch class-entry))
+       [:p.api-partial-note partial-dispatch-note])
      (when (seq supers)
        [:section.api-supers {:id "type-hierarchy"}
         [:h2 "Type hierarchy"]
@@ -371,10 +377,11 @@
   {:total (count coverage)
    :reviewed (count (remove #(= :unreviewed (:review %)) coverage))
    :exact (count (filter #(= :signature (:support %)) coverage))
-   :arity (count (filter #(= :arity (:support %)) coverage))})
+   :arity (count (filter #(= :arity (:support %)) coverage))
+   :unknown (count (filter #(= :unknown (:support %)) coverage))})
 
 (defn- coverage-summary-content [coverage]
-  (let [{:keys [total reviewed exact arity]} (coverage-totals coverage)]
+  (let [{:keys [total reviewed exact arity unknown]} (coverage-totals coverage)]
     [:section.api-coverage-summary {:id "coverage-summary"}
      [:h2 "Coverage summary"]
      [:dl
@@ -383,7 +390,9 @@
       [:dt "Exact support"]
       [:dd (str exact)]
       [:dt "Arity-only support"]
-      [:dd (str arity)]]]))
+      [:dd (str arity)]
+      [:dt "Not verified"]
+      [:dd (str unknown)]]]))
 
 (defn- type-only-classes-content [classes]
   (let [classes (sort-by :name (filter #(= :type-only (:support %)) classes))]
@@ -570,6 +579,8 @@
            (str "[JDK 21 class documentation](" url ")\n\n"))
          (when-not callable?
            "This entry records the Java type hierarchy only; it makes no callable JDK member support claim.\n\n")
+         (when (= :partial (:instance-dispatch class-entry))
+           (str partial-dispatch-note "\n\n"))
          (when (seq (:supers class-entry))
            (str "## Type hierarchy\n\n"
                 (str/join "\n" (for [super (:supers class-entry)]
@@ -590,13 +601,14 @@
 
 (defn- coverage-llms-content [manifest]
   (let [rows-by-review (group-by :review (:coverage manifest))
-        {:keys [total reviewed exact arity]} (coverage-totals (:coverage manifest))
+        {:keys [total reviewed exact arity unknown]} (coverage-totals (:coverage manifest))
         type-only (sort-by :name (filter #(= :type-only (:support %)) (:classes manifest)))]
     (str "Support and review status for the Java members recorded in this manifest.\n\n"
          "## Coverage summary\n\n"
          "Review completion: " reviewed " of " total " entries have explicit dispositions.\n\n"
          "Exact support: " exact "\n\n"
          "Arity-only support: " arity "\n\n"
+         "Not verified: " unknown "\n\n"
          "## Type-only classes\n\n"
          "These entries record Java type hierarchies without callable member support claims.\n\n"
          (if (seq type-only)
@@ -615,7 +627,7 @@
                     "\n"
                     (for [row rows]
                       (str "- `" (:class row) " " (coverage-member-name row) "` — "
-                           (name (:support row))
+                           (get support-labels (:support row))
                            (when-not (str/blank? (:reason row))
                              (str ": " (:reason row))))))))))))
 

@@ -742,3 +742,33 @@
     (testing "headings with nothing under them are left out"
       (is (contains? by-href (str array-list-url "#method-remove")))
       (is (not (contains? by-href (str array-list-url "#fields")))))))
+
+(deftest unknown-support-reads-as-not-verified
+  (let [row {:class "java.util.ArrayList" :kind :method :name "getName" :static? false
+             :params [] :return "java.lang.String" :support :unknown
+             :review :unreviewed :targets #{}}
+        fixture (api/load-manifest
+                  (-> manifest
+                      (assoc :coverage [row])
+                      (assoc-in [:classes 1 :instance-dispatch] :partial)))
+        html (page-html (render/pages fixture) "/api/java/coverage.html")
+        llms (->> (render/llms-pages fixture)
+                  (filter #(= "/api/java/coverage.html" (:url %)))
+                  first
+                  :content)
+        class-llms (->> (render/llms-pages fixture)
+                        (filter #(= array-list-url (:url %)))
+                        first
+                        :content)]
+    (testing "coverage page"
+      (is (str/includes? (coverage-section html "unreviewed") "not verified"))
+      (is (not (str/includes? html ">missing<")))
+      (is (not (str/includes? html "api-target")))
+      (is (str/includes? html "<dt>Not verified</dt><dd>1</dd>"))
+      (is (str/includes? llms "ArrayList getName()` — not verified"))
+      (is (str/includes? llms "Not verified: 1")))
+    (testing "a class whose methods can't all be seen says so"
+      (doseq [content [(page-html (render/pages fixture) array-list-url) class-llms]]
+        (is (str/includes? content "may work without being listed")))
+      (is (not (str/includes? (page-html (render/pages manifest) array-list-url)
+                              "may work without being listed"))))))

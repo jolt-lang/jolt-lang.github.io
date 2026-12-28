@@ -61,13 +61,13 @@
 (deftest rejects-unknown-coverage-values
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"support"
                         (api/validate-manifest!
-                          (assoc-in manifest [:coverage 0 :support] :unknown))))
+                          (assoc-in manifest [:coverage 0 :support] :bogus))))
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"review"
                         (api/validate-manifest!
                           (assoc-in manifest [:coverage 0 :review] :unknown)))))
 
 (deftest accepts-every-coverage-support-and-review-state
-  (doseq [support [:signature :arity :missing]
+  (doseq [support [:signature :arity :missing :unknown]
           review [:reviewed :candidate :excluded :unreviewed]]
     (let [row (cond-> (assoc (first (:coverage manifest)) :support support :review review)
                 (#{:candidate :excluded} review) (assoc :reason "Fixture rationale."))]
@@ -222,3 +222,10 @@
 (deftest reports-a-failed-download
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Could not download API manifest"
                         (api/load-manifest "http://127.0.0.1:1/jolt-api.edn"))))
+
+(deftest validates-instance-dispatch
+  (doseq [value [:complete :partial]]
+    (is (api/validate-manifest! (assoc-in manifest [:classes 1 :instance-dispatch] value))))
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"instance-dispatch"
+                        (api/validate-manifest!
+                          (assoc-in manifest [:classes 1 :instance-dispatch] :some)))))
