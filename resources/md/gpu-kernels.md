@@ -5,8 +5,8 @@ steps, image filters, simulation grids. A kernel is written in the same subset o
 could race with each other doesn't compile.
 
 It needs jolt 0.8.37. [Matrices](#matrices), vectors in a kernel's body, `:byte` buffers,
-[scans](#scans), [`keep-indices!`](#keeping_some_of_the_indexes), `jolt.gpu.matrix` and `jolt.gpu.linalg`
-need a newer one.
+[scans](#scans), [`keep-indices!`](#keeping_some_of_the_indexes), `jolt.gpu.matrix`, `jolt.gpu.linalg`
+and `jolt.gpu.backprop` need a newer one.
 
 ```clojure
 (require '[jolt.gpu :as gpu])
@@ -297,6 +297,74 @@ definite. Buffers are solved in 32-bit floats, about seven digits, and a matrix 
 of them. Plain vectors are solved in doubles.
 
 There are no eigenvalues and no singular value decomposition.
+
+## Backward passes
+
+Jolt has no automatic differentiation, so gradients are written op by op. `jolt.gpu.backprop` has the
+backward steps that go with `jolt.gpu.matrix`: RMSNorm, matrix-multiply gradients, mean squared error
+gradient and an SGD update.
+
+Like `jolt.gpu.matrix`, plain vectors run on the CPU in doubles. Passing any GPU buffer runs on the GPU in
+32-bit floats and answers fresh `:float` buffers to close:
+
+```clojure
+(require '[jolt.gpu.backprop :as bp])
+
+(let [[y rinv] (bp/rmsnorm-forward [[2 2]] [1 2] 0.0)
+      dy (bp/sq-loss-grad y [[0 0]])
+      [dx dg] (bp/rmsnorm-backward [[2 2]] [1 2] dy rinv)]
+  {:y y :dx dx :dg dg :g' (bp/sgd [1 2] dg 0.5)})
+;=> {:y [[1.0 2.0]], :dx [[-0.75 0.75]], :dg [1.0 2.0], :g' [0.5 1.0]}
+```
+
+| Function | Answers |
+|---|---|
+| `(rmsnorm-forward x g)`, `(rmsnorm-forward x g eps)` | `[y rinv]`, with `y = x * g / rms(x)` row by row and `rinv = 1 / rms(x)` (`eps` defaults to `1e-6`) |
+| `(rmsnorm-backward x g dy rinv)` | `[dx dg]` from upstream gradient `dy` and the forward's `x`, `g` and `rinv` |
+| `(matmul-grad a b dC)` | `[dA dB]` for `C = a b`: `dC b^T` and `a^T dC` |
+| `(sq-loss-grad y t)` | `2 (y - t) / N`, the gradient of `mean((y - t)^2)` over all `N` elements |
+| `(sgd p g lr)` | `p - lr g` |
+
+`rmsnorm-forward` and `rmsnorm-backward` take a 1D row `[m]` or a 2D matrix `[n m]`. On the CPU, 1D
+`rmsnorm-forward` answers a number for `rinv`; on the GPU it answers a `[1]` buffer, and 1D
+`rmsnorm-backward` accepts either. `sq-loss-grad` takes any non-empty shape, and `sgd` takes any shape.
+
+The `!` functions write into `:float` buffers and keep no new buffers around, so prefer them in a training
+loop inside `gpu/batch`. Read-only inputs may be buffers, views or plain vectors:
+
+| Function | Does |
+|---|---|
+| `(rmsnorm-forward! x g y rinv)`, `(... eps)` | writes `y` and `rinv`; answers `y` |
+| `(rmsnorm-backward! x g dy rinv dx dg)` | writes `dx` and `dg` in one batch; answers `dg` |
+| `(matmul-grad-a! dC b dA)` | `dA = dC b^T`; answers `dA` |
+| `(matmul-grad-b! a dC dB)` | `dB = a^T dC`; answers `dB` |
+| `(sq-loss-grad! y t dy)` | `dy = 2 (y - t) / N`; answers `dy` |
+| `(sgd-step! p g lr)` | `p = p - lr g`; answers `p` |
+
+```clojure
+(require '[jolt.gpu :as gpu]
+         '[jolt.gpu.backprop :as bp])
+
+(with-open [x (gpu/buffer :float [[2 2]])
+            g (gpu/buffer :float [1 2])
+            y (gpu/buffer :float 1 2)
+            rinv (gpu/buffer :float 1)
+            dy (gpu/buffer :float 1 2)
+            dx (gpu/buffer :float 1 2)
+            dg (gpu/buffer :float 2)]
+  (gpu/batch
+    (bp/rmsnorm-forward! x g y rinv 0.0)
+    (bp/sq-loss-grad! y [[0 0]] dy)
+    (bp/rmsnorm-backward! x g dy rinv dx dg)
+    (bp/sgd-step! g dg 0.5))
+  [(gpu/->vec y) (gpu/->vec dx) (gpu/->vec g)])
+;=> [[[1.0 2.0]] [[-0.75 0.75]] [0.5 1.0]]
+```
+
+`rmsnorm-backward` and `rmsnorm-backward!` accept a trailing `eps` for symmetry with the forward pass; it is
+ignored because `eps` is already in `rinv`. Views with gaps work as arguments (up to three dimensions for
+`sq-loss-grad!` and `sgd-step!`). Written buffers can't share memory with inputs read by the same kernel,
+and `dx` and `dg` must be distinct buffers.
 
 ## No races
 
