@@ -423,9 +423,8 @@ of its own with `native-fn`. See
 
 **Everywhere else.** Under `jolt run`, in the REPL and in tests, jolt compiles each region in process
 with the C compiler of [MIR](https://github.com/vnmakarov/mir) the first time its call site loads. A
-released jolt has MIR linked in. A source checkout gets it from `make mirlib`, which builds
-`target/mir/libjoltmir`; `bin/jolt` loads that, and `JOLT_MIR_LIB` names another build of it.
-`JOLT_NO_MIR=1` builds a jolt without the JIT.
+released jolt has MIR linked in. A source checkout gets it from `make mirlib`, which builds the
+`target/mir/libjoltmir` that `bin/jolt` loads. `JOLT_NO_MIR=1` builds a jolt without the JIT.
 
 Where there is no native path (the gambit target, or a machine MIR has no code generator for),
 calling a region raises `UnsupportedOperationException` with the reason. Before 0.8.31 a region ran
