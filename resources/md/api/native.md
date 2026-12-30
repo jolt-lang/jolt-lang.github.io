@@ -337,8 +337,8 @@ distinct value of them the call site sees, with the value as a constant:
 With `n` known, the range analysis can prove checks away that it could not for an unknown `n`; a
 512x512 matrix sum runs about 1.7 times faster. Each variant is compiled the first time its values
 arrive, up to `:max-variants` of them per site (8 by default; `^{:specialize [n] :max-variants 4}`
-sets it). Values past the budget, and every call in a `jolt build` binary, which has no JIT, run the
-region as written. The answers are the same either way.
+sets it). Values past the budget, and every call in a binary built without `--jit`, run the region as
+written. The answers are the same either way.
 
 `:specialize` takes a vector of `^long`, `^double` or `^boolean` parameter names. An array parameter
 is refused; specialize on a long that gives its size. Values are keyed after the region's own casts,
@@ -365,14 +365,15 @@ such as a schema, a record layout or a size:
 
 The region is checked and compiled before `native-fn` returns, so a compile error throws there. Names
 in the body (`defnative` helpers, `defextern`s, macros) resolve in the current namespace, or in the
-namespace passed as a third argument. Each distinct region is compiled once and kept for the life of
-the process, so the same params and body give back the compiled code, but a program that generates
-regions without bound grows without bound. Generate one per shape and pass what varies as
+namespace passed as a third argument; in a running program the current namespace is usually `user`,
+so pass your own. Each distinct region is compiled once and its code kept for the life of the process,
+so the same region gives back the same fn. What compiling it used is freed. A program that generates
+regions without bound still adds the code of each, so generate one per shape and pass what varies as
 parameters, or specialize on it.
 
-`native-fn` needs the JIT. `jit?` says whether this process has one: true under `jolt run` and in the
-REPL on a machine MIR supports, false in a `jolt build` binary, where `native-fn` throws
-`UnsupportedOperationException`.
+`native-fn` needs the JIT. `jit?` says whether this process can make regions: true under `jolt run`
+and in the REPL on a machine MIR supports, and in a binary built with `jolt build --jit`. In any other
+binary it is false and `native-fn` throws `UnsupportedOperationException`.
 
 ### Binary record layouts
 
@@ -414,8 +415,11 @@ jolt build: compiled 9 native region(s)
 ...
 ```
 
-A build with regions needs a C compiler: `cc` on `PATH`, or the one `JOLT_CC` names. Without one the
-build stops with an error. A program with no regions does not need one.
+The C compiler is `cc` on `PATH`, or the one `JOLT_CC` names. Without one the build prints a warning
+and links MIR into the binary, which compiles the regions as the program starts; `--no-jit` makes that
+an error. `jolt build --jit` links MIR in beside the C compiler's regions, so the program can make more
+of its own with `native-fn`. See
+[Regions in a built binary](/docs/native-regions.html#regions_in_a_built_binary).
 
 **Everywhere else.** Under `jolt run`, in the REPL and in tests, jolt compiles each region in process
 with the C compiler of [MIR](https://github.com/vnmakarov/mir) the first time its call site loads. A
