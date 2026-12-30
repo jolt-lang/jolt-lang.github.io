@@ -545,6 +545,29 @@ behaves as before.
 `--library` output is always structurally complete, and a `--target` cross-compile already takes this path,
 so the flag affects neither.
 
+Signed with macOS's hardened runtime, which notarization asks for, the app needs the
+`com.apple.security.cs.allow-jit` entitlement. jolt's code sits in memory of the kind that entitlement
+allows, and without it the app dies as it starts:
+
+```bash
+codesign -s "$IDENTITY" --options runtime --entitlements entitlements.plist my-app
+```
+
+### Native regions and `--jit`
+
+A program with [native regions](/docs/native-regions.html) has them compiled by the C compiler and linked
+in. `--jit` also links in MIR, the compiler `jolt run` uses for regions, so the binary can make
+regions while it runs (`jolt.native/native-fn`):
+
+```bash
+jolt build -m my.app --jit
+```
+
+Without a C compiler the build links MIR in for the regions the program already has, and warns that
+they will be slower. `--no-jit` makes that build fail. In `deps.edn` these are `:jolt/build {:jit true}`
+and `{:jit false}`. [Regions in a built binary](/docs/native-regions.html#regions_in_a_built_binary) has
+the details.
+
 ### Profile-guided builds
 
 A profile-guided build is two builds with runs of the program in between. The first, with `--profile-gen`,
