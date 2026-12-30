@@ -26,8 +26,7 @@ MIR into the binary instead, and says so. See [Regions in a built binary](#regio
 
 Where there is no native path, calling a region raises `UnsupportedOperationException` with the
 reason: on the Gambit target, on a machine MIR has no code generator for, and in a jolt built with
-`JOLT_NO_MIR=1`. A source checkout of jolt gets the JIT from `make mirlib`, or from the library
-`JOLT_MIR_LIB` names.
+`JOLT_NO_MIR=1`. A source checkout of jolt gets the JIT from `make mirlib`.
 
 ## What a region can do
 
@@ -362,7 +361,12 @@ the header.
 
 MIR generates code in memory. macOS refuses that to an app signed with the hardened runtime unless it has
 the `com.apple.security.cs.allow-jit` entitlement, and iOS refuses it to apps from the App Store.
-`--jit` works with `--library` and `--signable`, and not yet with `--target`.
+
+`--jit` works with `--library`, `--signable` and `--target`. A
+[cross build](https://github.com/jolt-lang/jolt/tree/main/tools/cross-compile#readme) compiles the
+regions, and MIR for `--jit`, with the compiler `JOLT_TARGET_CC` names, so a target pack needs
+nothing added for them. Regions need a 64-bit target: for a 32-bit one the build warns, and calling a
+region raises. `--jit` fails the build for iOS and for a machine MIR has no code generator for.
 
 ## Specializing on values
 
