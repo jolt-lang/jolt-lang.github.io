@@ -365,8 +365,8 @@ which [every jolt binary](/docs/building-and-deps.html#signable_binaries) needs 
 `--jit` works with `--library`, `--signable` and `--target`. A
 [cross build](https://github.com/jolt-lang/jolt/tree/main/tools/cross-compile#readme) compiles the
 regions, and MIR for `--jit`, with the compiler `JOLT_TARGET_CC` names, so a target pack needs
-nothing added for them. Regions need a 64-bit target: for a 32-bit one the build warns, and calling a
-region raises. `--jit` fails the build for iOS and for a machine MIR has no code generator for.
+nothing added for them. Regions need a 64-bit target. `--jit` needs one MIR has a code generator for,
+and cannot target iOS. The build fails where they can't work.
 
 ## Specializing on values
 
