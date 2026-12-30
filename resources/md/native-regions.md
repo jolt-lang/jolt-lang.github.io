@@ -359,8 +359,8 @@ build server where a missing compiler is a mistake. A region that calls a functi
 `:header` can't be built without a C compiler, because the machine the program runs on may not have
 the header.
 
-MIR generates code in memory. macOS refuses that to an app signed with the hardened runtime unless it has
-the `com.apple.security.cs.allow-jit` entitlement, and iOS refuses it to apps from the App Store.
+MIR generates code in memory. Under macOS's hardened runtime that takes the `allow-jit` entitlement,
+which [every jolt binary](/docs/building-and-deps.html#signable_binaries) needs there anyway.
 
 `--jit` works with `--library`, `--signable` and `--target`. A
 [cross build](https://github.com/jolt-lang/jolt/tree/main/tools/cross-compile#readme) compiles the
