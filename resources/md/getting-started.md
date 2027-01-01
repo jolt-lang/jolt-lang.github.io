@@ -163,8 +163,11 @@ so an editor or tool can read it back. The map carries the human `:message` and 
 `:line`/`:column`/`:file`; an unresolved symbol also carries structured
 `:type`/`:symbol`/`:suggestions`/`:ns`. Default output is unchanged.
 
-**Calls that can never succeed** are compile errors. When the form itself proves an argument has a type the
-call always throws on, compilation stops with `analyze/type-error`, located at the call, and lists every such call in the form:
+**Calls that can never succeed** are compile errors. When the form itself proves a call always throws — a
+core function handed an argument of a kind it rejects (covering ~200 functions across `clojure.core`,
+`clojure.string` and `clojure.set`), a non-callable value called as a function, or a local function called
+with a wrong number of arguments — compilation stops with `analyze/type-error`, located at the call, and
+lists every such call in the form:
 
 ```bash
 $ jolt -e '(defn f [] (+ "s" 1))'
@@ -172,15 +175,26 @@ error[analyze/type-error]: `+` requires a number, but argument 1 ("s") is a stri
   --> 1:12
 ```
 
-Only what the form proves feeds the check: literals, what core functions return, and locals a type test
-narrowed, so `(inc x)` inside `(if (string? x) …)` is refused too. A type hint, a var's value or a caller never
-does, so a call that could succeed is never rejected. The JVM compiles such a call and throws only if it runs,
-so a call in a branch that never runs is refused here and not there.
+Only what the form proves feeds the check: literals, what core functions return, tests that narrow locals
+(`string?`, `instance?`, `=`, `identical?`, `case`, `condp`, `let`-bound tests, and aliased locals), and
+calls that have already returned (once `(inc x)` returns, `x` is a number, so a later `(count x)` is
+refused and names the first call's line). A type hint or what a caller passes never feeds an error, and a
+core function the program has replaced by then (`with-redefs`, `alter-var-root`) is left alone, so a call
+that could succeed is never rejected. The JVM compiles such a call and throws only if it runs, so a call in
+a branch that never runs is refused here and not there.
+
+`jolt build` has every definition of the program, so it also refuses calls of the program's own functions,
+constructors and protocol methods that always throw: a wrong number of arguments, an argument the body or a
+`^double`/`^long` parameter or field cannot take, a misuse of the return value, or a protocol method called
+on a type that does not implement it. Only definitions count, never what other callers pass. With
+`--no-direct-link`, or when the program runs code the build cannot see (`eval`, `load-string`), those
+program-level findings are warnings instead.
 
 A likely mistake that could still be meant is a warning instead (`line:col: warning: …`): a mismatch only a
-`^String` hint claims, `min`/`max` beside a value that may be NaN, or a call inside a `try` that catches what it
-throws, as a `thrown?` assertion does. `jolt build` prints the warnings, once each. The REPL, `jolt run` and
-`-e` keep quiet about them unless `JOLT_CHECK=1`:
+`^String` hint claims, `min`/`max` beside a value that may be NaN, a call inside a `try` that catches what
+it throws (as a `thrown?` assertion does), or a call inside a `fn` literal handed to another call (directly
+or inside a vector, map or set, since the callee may catch what it throws). `jolt build` prints the
+warnings, once each. The REPL, `jolt run` and `-e` keep quiet about them unless `JOLT_CHECK=1`:
 
 ```bash
 $ JOLT_CHECK=1 jolt -e '(try (+ "s" 1) (catch ClassCastException _ :caught))'
@@ -189,7 +203,8 @@ $ JOLT_CHECK=1 jolt -e '(try (+ "s" 1) (catch ClassCastException _ :caught))'
 ```
 
 **`JOLT_CHECK`**: `1` prints the warnings above, plus advice-only notes such as type hints that do nothing
-([RFC 0006](/docs/rfc)). `0` turns the check off, errors included.
+or a call a macro wrote inside a branch the same macro wrote
+([RFC 0006](/docs/rfc/0006-success-type-checking.html)). `0` turns the check off, errors included.
 
 **A def whose value throws** while a file loads is reported at the call that threw, as on the JVM, not at the
 `def`. For `(def v (inc (/ 1 0)))` the report points at `(/ 1 0)`. An `eval` of such a def (the REPL, nREPL,

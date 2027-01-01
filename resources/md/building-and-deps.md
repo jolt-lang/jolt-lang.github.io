@@ -482,13 +482,29 @@ Three modes control which optimization passes apply. A mode is selected by the C
 
 Release and `--opt` emit the same code; `--opt` only drops the app half's inspector information
 (smaller, and an error report then places a frame on its `defn` line rather than the exact call
-site). `--no-direct-link` keeps every app var redefinable at runtime, giving up the inline + scalar-replace
-fixpoint. `clojure.core` itself is direct-linked in every mode (a core->core call applies the callee's
-binding directly, as it does on the JVM), and stays redefinable: a `def`, `alter-var-root` or `with-redefs` of a
-core fn writes through to the binding its callers apply.
+site).
 
-Three modes, then: `--dev` / `--no-direct-link` (everything of yours redefinable), the default (your defs
-direct-linked over a direct-linked core; `^:redef` / `^:dynamic` opt a def out), and `--closed-world` (below),
+#### Redefinition in built binaries
+
+`with-redefs`, `alter-var-root` and `intern` reach every call in a built binary, in `release` and `--opt`
+builds as well as `--dev`. Before typing or inlining anything, the build finds the vars the program gives
+another root — and when such a call receives a var it cannot name statically, or the program runs code the
+build cannot see (`eval`, `load-string`), any var taken as a value (`#'f`) or resolved by a literal name too.
+Those vars are called plainly through their root and are neither inlined nor assumed by type inference,
+protocol devirtualization, or record constructor lowering. Every other var keeps direct linking, inlining
+and full inference.
+
+Redefining a `defrecord` or `deftype` factory with `(defn ->Name …)` after the type definition is also what
+a built binary calls. `clojure.core` itself is direct-linked in every mode (a core->core call applies the
+callee's binding directly, as it does on the JVM), and stays redefinable: a `def`, `alter-var-root` or
+`with-redefs` of a core fn writes through to the binding its callers apply.
+
+`^:redef` and `^:dynamic` still opt a var out explicitly (for example when code loaded at runtime will
+replace it). `--no-direct-link` keeps every app var indirect at runtime, giving up the inline +
+scalar-replace fixpoint and turning `jolt build`'s whole-program call checks into warnings.
+
+Three modes, then: `--dev` / `--no-direct-link` (every app var indirect), the default (app defs
+direct-linked except those the program can replace, `^:redef` or `^:dynamic`), and `--closed-world` (below),
 which also prunes every def `-main` cannot reach.
 
 `--dev` produces a debug binary under `target/debug/` (const-fold + numeric annotate only), typically used

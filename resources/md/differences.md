@@ -196,6 +196,9 @@ call in a branch that never runs is refused here and accepted there:
 ;; JVM:  #'user/f, and (f 1) is 1
 ```
 
+Only what the form proves feeds the check — and in `jolt build`, what the program's own definitions prove
+(never what other callers pass) — so nothing that could run is rejected.
+
 ## Dependencies: `org.clojure/clojure` is terminal
 
 `org.clojure/clojure` contributes no transitive dependencies in Jolt, so a project that declares only Clojure does
