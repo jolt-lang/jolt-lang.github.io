@@ -177,7 +177,7 @@ Every top-level key Jolt reads, and where each is covered in full:
 | `:mvn/repos` | extra Maven repositories, consulted after Clojars and Central |
 | `:mvn/local-repo` | relocate the local Maven repository (default `~/.m2/repository`) |
 | `:jolt/native` | shared libraries a project or library needs, loaded before its code ([Native interop](/docs/native-interop.html)) |
-| `:jolt/build` | `jolt build` options (`:opt`, `:direct-link`, `:closed-world`, `:boot`, `:embed`, `:exclude-resources`, `:dynamic-natives`; [below](#deps.edn_build_options)) |
+| `:jolt/build` | `jolt build` options (`:opt`, `:direct-link`, `:closed-world`, `:boot`, `:jit`, `:eager`, `:lazy-ns`, `:embed`, `:exclude-resources`, `:dynamic-natives`; [below](#deps.edn_build_options)) |
 | `:nrepl/middleware` | nREPL middleware a library contributes ([REPL-driven development](/docs/repl-driven-development.html)) |
 
 A user-level `deps.edn` (`$CLJ_CONFIG`, else `$XDG_CONFIG_HOME/clojure`, else `~/.clojure`) is merged underneath the project's, and
@@ -466,6 +466,22 @@ Nothing changes for an image under the ceiling. If you see that note, the binary
 starts more slowly than it otherwise would: `--boot small` asks for the same encoding deliberately, and
 `--boot plain` opts out of images entirely.
 
+### Lazy namespace loading
+
+Since 0.8.38, both `jolt run` and `jolt build` defer loading pure-definition namespaces until first
+use by default, keeping startup fast when an invocation reaches only part of the program.
+
+- **`jolt run` (AOT cache replay)**: cached namespaces whose top-level forms are pure definitions
+  (no load-time side effects) are deferred on warm runs until one of their vars is dereferenced,
+  resolved, or inspected via `ns-publics` / `ns-interns` / `ns-aliases`. Pass `--no-lazy-ns` (or
+  `--eager-ns`, or set `JOLT_LAZY_NS=0`) to load all cached namespaces eagerly.
+- **`jolt build` (lazy compiled units)**: pure-definition namespaces in the static require closure,
+  `:include` namespaces, deferred class providers, and `:embed` resources are packed into a seekable
+  blob inside the binary and loaded on first reference. Keep specific namespaces eager with
+  `:jolt/build {:eager [my.ns ...]}` in `deps.edn`, or disable lazy units altogether with
+  `--no-lazy-ns` / `--eager-ns` (or `:jolt/build {:lazy-ns false}`). Set `JOLT_DEBUG_LAZY_UNITS=1`
+  at runtime to log each lazy unit as it loads.
+
 ### Build modes
 
 Three modes control which optimization passes apply. A mode is selected by the CLI flag `--opt`,
@@ -645,6 +661,8 @@ The `:jolt/build` map in `deps.edn` accepts these keys:
 - **`:boot :fast|:small|:plain`**: how the boot image is encoded (like `--boot`) startup against binary size ([above](#the_boot_image)).
   `:no-vfasl true` is an alias for `:boot :plain`.
 - **`:embed [dirs]`**: bake resource files into the binary so `io/resource` resolves with no files on disk
+- **`:eager [ns ...]`**: keep named namespaces eager instead of packing them as lazy compiled units (since 0.8.38)
+- **`:lazy-ns false`**: disable lazy compiled units and load every namespace eagerly at startup (like `--no-lazy-ns` / `--eager-ns`, since 0.8.38)
 - **`:exclude-resources [globs]`**: leave dependency files out of the binary ([below](#leaving_dependency_files_out))
 - **`:dynamic-natives true`**: load native shared objects at runtime instead of statically linking
 - **`:trace false`**: build the binary without tail-frame tracing (like `--no-trace`, or `JOLT_TRACE=0` in the build's environment).
