@@ -436,7 +436,10 @@ same marker and still works. `fcntl` is `int fcntl(int fd, int cmd, ...)`, so a 
 This is not optional decoration. On Apple arm64 variadic arguments are passed on the stack, not in
 registers; a fixed-arity binding to a variadic function compiles, runs, and silently hands the
 callee garbage for every argument after the named ones. The marker makes Jolt emit the variadic
-calling convention so the arguments land where the callee's `va_list` reads them.
+calling convention so the arguments land where the callee's `va_list` reads them. Since 0.8.38,
+the compiler checks 21 common variadic libc functions (`ioctl`, `fcntl`, `open`, `snprintf`, and
+friends) and warns during `jolt build` (or under `JOLT_CHECK=1`) when a binding passes extra
+arguments without `:&` or puts `:&` at the wrong position.
 
 Two shapes are rejected at compile time with an error naming the rule: the marker first (C requires
 at least one named parameter) and the marker last: babashka.ffi's bare `:&`, where each call

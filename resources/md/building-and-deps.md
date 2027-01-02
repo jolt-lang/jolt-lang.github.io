@@ -177,7 +177,7 @@ Every top-level key Jolt reads, and where each is covered in full:
 | `:mvn/repos` | extra Maven repositories, consulted after Clojars and Central |
 | `:mvn/local-repo` | relocate the local Maven repository (default `~/.m2/repository`) |
 | `:jolt/native` | shared libraries a project or library needs, loaded before its code ([Native interop](/docs/native-interop.html)) |
-| `:jolt/build` | `jolt build` options (`:opt`, `:direct-link`, `:closed-world`, `:boot`, `:embed`, `:exclude-resources`, `:dynamic-natives`; [below](#deps.edn_build_options)) |
+| `:jolt/build` | `jolt build` options (`:opt`, `:direct-link`, `:closed-world`, `:boot`, `:jit`, `:eager`, `:lazy-ns`, `:embed`, `:exclude-resources`, `:dynamic-natives`; [below](#deps.edn_build_options)) |
 | `:nrepl/middleware` | nREPL middleware a library contributes ([REPL-driven development](/docs/repl-driven-development.html)) |
 
 A user-level `deps.edn` (`$CLJ_CONFIG`, else `$XDG_CONFIG_HOME/clojure`, else `~/.clojure`) is merged underneath the project's, and
@@ -466,6 +466,22 @@ Nothing changes for an image under the ceiling. If you see that note, the binary
 starts more slowly than it otherwise would: `--boot small` asks for the same encoding deliberately, and
 `--boot plain` opts out of images entirely.
 
+### Lazy namespace loading
+
+Since 0.8.38, both `jolt run` and `jolt build` defer loading pure-definition namespaces until first
+use by default, keeping startup fast when an invocation reaches only part of the program.
+
+- **`jolt run` (AOT cache replay)**: cached namespaces whose top-level forms are pure definitions
+  (no load-time side effects) are deferred on warm runs until one of their vars is dereferenced,
+  resolved, or inspected via `ns-publics` / `ns-interns` / `ns-aliases`. Pass `--no-lazy-ns` (or
+  `--eager-ns`, or set `JOLT_LAZY_NS=0`) to load all cached namespaces eagerly.
+- **`jolt build` (lazy compiled units)**: pure-definition namespaces in the static require closure,
+  `:include` namespaces, deferred class providers, and `:embed` resources are packed into a seekable
+  blob inside the binary and loaded on first reference. Keep specific namespaces eager with
+  `:jolt/build {:eager [my.ns ...]}` in `deps.edn`, or disable lazy units altogether with
+  `--no-lazy-ns` / `--eager-ns` (or `:jolt/build {:lazy-ns false}`). Set `JOLT_DEBUG_LAZY_UNITS=1`
+  at runtime to log each lazy unit as it loads.
+
 ### Build modes
 
 Three modes control which optimization passes apply. A mode is selected by the CLI flag `--opt`,
@@ -482,13 +498,29 @@ Three modes control which optimization passes apply. A mode is selected by the C
 
 Release and `--opt` emit the same code; `--opt` only drops the app half's inspector information
 (smaller, and an error report then places a frame on its `defn` line rather than the exact call
-site). `--no-direct-link` keeps every app var redefinable at runtime, giving up the inline + scalar-replace
-fixpoint. `clojure.core` itself is direct-linked in every mode (a core->core call applies the callee's
-binding directly, as it does on the JVM), and stays redefinable: a `def`, `alter-var-root` or `with-redefs` of a
-core fn writes through to the binding its callers apply.
+site).
 
-Three modes, then: `--dev` / `--no-direct-link` (everything of yours redefinable), the default (your defs
-direct-linked over a direct-linked core; `^:redef` / `^:dynamic` opt a def out), and `--closed-world` (below),
+#### Redefinition in built binaries
+
+`with-redefs`, `alter-var-root` and `intern` reach every call in a built binary, in `release` and `--opt`
+builds as well as `--dev`. Before typing or inlining anything, the build finds the vars the program gives
+another root — and when such a call receives a var it cannot name statically, or the program runs code the
+build cannot see (`eval`, `load-string`), any var taken as a value (`#'f`) or resolved by a literal name too.
+Those vars are called plainly through their root and are neither inlined nor assumed by type inference,
+protocol devirtualization, or record constructor lowering. Every other var keeps direct linking, inlining
+and full inference.
+
+Redefining a `defrecord` or `deftype` factory with `(defn ->Name …)` after the type definition is also what
+a built binary calls. `clojure.core` itself is direct-linked in every mode (a core->core call applies the
+callee's binding directly, as it does on the JVM), and stays redefinable: a `def`, `alter-var-root` or
+`with-redefs` of a core fn writes through to the binding its callers apply.
+
+`^:redef` and `^:dynamic` still opt a var out explicitly (for example when code loaded at runtime will
+replace it). `--no-direct-link` keeps every app var indirect at runtime, giving up the inline +
+scalar-replace fixpoint and turning `jolt build`'s whole-program call checks into warnings.
+
+Three modes, then: `--dev` / `--no-direct-link` (every app var indirect), the default (app defs
+direct-linked except those the program can replace, `^:redef` or `^:dynamic`), and `--closed-world` (below),
 which also prunes every def `-main` cannot reach.
 
 `--dev` produces a debug binary under `target/debug/` (const-fold + numeric annotate only), typically used
@@ -544,6 +576,29 @@ behaves as before.
 
 `--library` output is always structurally complete, and a `--target` cross-compile already takes this path,
 so the flag affects neither.
+
+Signed with macOS's hardened runtime, which notarization asks for, the app needs the
+`com.apple.security.cs.allow-jit` entitlement. jolt's code sits in memory of the kind that entitlement
+allows, and without it the app dies as it starts:
+
+```bash
+codesign -s "$IDENTITY" --options runtime --entitlements entitlements.plist my-app
+```
+
+### Native regions and `--jit`
+
+A program with [native regions](/docs/native-regions.html) has them compiled by the C compiler and linked
+in. `--jit` also links in MIR, the compiler `jolt run` uses for regions, so the binary can make
+regions while it runs (`jolt.native/native-fn`):
+
+```bash
+jolt build -m my.app --jit
+```
+
+Without a C compiler the build links MIR in for the regions the program already has, and warns that
+they will be slower. `--no-jit` makes that build fail. In `deps.edn` these are `:jolt/build {:jit true}`
+and `{:jit false}`. [Regions in a built binary](/docs/native-regions.html#regions_in_a_built_binary) has
+the details.
 
 ### Profile-guided builds
 
@@ -606,6 +661,8 @@ The `:jolt/build` map in `deps.edn` accepts these keys:
 - **`:boot :fast|:small|:plain`**: how the boot image is encoded (like `--boot`) startup against binary size ([above](#the_boot_image)).
   `:no-vfasl true` is an alias for `:boot :plain`.
 - **`:embed [dirs]`**: bake resource files into the binary so `io/resource` resolves with no files on disk
+- **`:eager [ns ...]`**: keep named namespaces eager instead of packing them as lazy compiled units (since 0.8.38)
+- **`:lazy-ns false`**: disable lazy compiled units and load every namespace eagerly at startup (like `--no-lazy-ns` / `--eager-ns`, since 0.8.38)
 - **`:exclude-resources [globs]`**: leave dependency files out of the binary ([below](#leaving_dependency_files_out))
 - **`:dynamic-natives true`**: load native shared objects at runtime instead of statically linking
 - **`:trace false`**: build the binary without tail-frame tracing (like `--no-trace`, or `JOLT_TRACE=0` in the build's environment).

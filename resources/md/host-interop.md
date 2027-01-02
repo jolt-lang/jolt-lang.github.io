@@ -94,13 +94,13 @@ are accepted but no-ops.
   `EnumMap` are there too (see [Declaring an enum](#declaring_an_enum)). `Vector`, `Stack`, `Hashtable`, `BitSet`, `PriorityQueue`, `ArrayDeque`,
   `WeakHashMap` and `IdentityHashMap` follow the JDK, including its iteration order. Iterators fail fast with
   `ConcurrentModificationException` where the JDK's do, a `HashMap`'s `keySet`, `values` and `entrySet` are live views, every
-  collection answers `spliterator()`, `Collections.unmodifiable*` and `synchronized*` are views, and `List/of`, `Set/of` and `Map/of`
+  collection answers `spliterator()`, `Collections.unmodifiable*`, `synchronized*` and `checked*` (all nine checked wrappers, since 0.8.38) are views, `Collections` also provides `addAll`, `binarySearch`, `copy`, `disjoint`, `fill`, `indexOfSubList`, `lastIndexOfSubList`, `replaceAll`, `rotate`, `shuffle`, `swap`, `singleton`, `singletonMap`, `asLifoQueue`, `newSequencedSetFromMap`, the empty sorted/navigable collections, `emptyListIterator`/`emptyEnumeration`, and `EMPTY_LIST`/`EMPTY_SET`/`EMPTY_MAP` (since 0.8.38), and `List/of`, `Set/of` and `Map/of`
   are immutable. `java.util.jar.JarInputStream` and `JarOutputStream` read and write jars, and `java.util.Timer` schedules `TimerTask` proxies. A
   `java.util` mutator called on one of Clojure's immutable collections is `UnsupportedOperationException`, as on the JVM
   (`removeIf` only once its predicate matches).
 - **`java.util.concurrent`**: `Executors` / `ThreadPoolExecutor` / `FutureTask`, `ArrayBlockingQueue` / `LinkedBlockingQueue` (blocking `put`/`take`, timed
   `offer`/`poll`, the `Collection` half, a capacity below 1 refused at construction), `TimeUnit`, `atomic.*`,
-  `ConcurrentHashMap`, `ConcurrentLinkedQueue` / `ConcurrentLinkedDeque`, `CopyOnWriteArrayList` / `CopyOnWriteArraySet`, `ConcurrentSkipListMap` / `ConcurrentSkipListSet`, `Semaphore`, `locks.ReentrantReadWriteLock`,
+  `ConcurrentHashMap` (including `ConcurrentHashMap/newKeySet`, since 0.8.38), `ConcurrentLinkedQueue` / `ConcurrentLinkedDeque`, `CopyOnWriteArrayList` / `CopyOnWriteArraySet`, `ConcurrentSkipListMap` / `ConcurrentSkipListSet`, `Semaphore`, `locks.ReentrantReadWriteLock`,
   `ThreadLocal` / `InheritableThreadLocal` (a plain `ThreadLocal` is per thread; only the inheritable one hands a forked thread
   its parent's value). `CyclicBarrier` has the barrier action, `await` with or without a timeout, `reset`, `isBroken` and
   `getNumberWaiting`, and breaks the way the JDK's does (a timeout, an interrupt or a throwing action gives the other
@@ -189,7 +189,7 @@ are accepted but no-ops.
   interrupt pending when a call starts, or arriving while a read or write waits on a FIFO or socket, closes the channel
   and throws `ClosedByInterruptException`, a virtual thread's included; blocked reads on a terminal or other device, and
   on Windows, are not interruptible.
-- **Readers, writers, streams**: `StringReader` / `StringWriter` / `PushbackReader`, `BufferedReader` (`readLine` and `.lines` end a line on `\n`, `\r`
+- **Readers, writers, streams**: `StringReader` / `StringWriter` / `PushbackReader`, `PipedReader` / `PipedWriter` (character pipe between threads or fibers, default 1024 characters; works with `slurp`, `spit`, `io/reader`, `io/writer`, `io/copy`, and `*out*`, since 0.8.38), `BufferedReader` (`readLine` and `.lines` end a line on `\n`, `\r`
   or `\r\n`, as the JVM's do), `InputStreamReader` / `OutputStreamWriter` with a charset, `FileInputStream` / `FileOutputStream` / `ByteArrayInputStream` /
   `ByteArrayOutputStream` / `SequenceInputStream` (over two streams or an `Enumeration` of them: each is read to its end and closed,
   and reads after `close` are the end of input), `PrintWriter` / `PrintStream`. A `PrintWriter` over an `OutputStream` wraps it
@@ -608,6 +608,7 @@ declares the contract and answers for one root key, and your library registers t
 The list covers the class graph, the statics and constructor registries, the host's own value classes, and classes a
 lazily-loaded shim provides, and reading it loads no shim. Short aliases such as `System` and a `reify`'s class are left out.
 Each call reads the tables as they are, so a class a `deftype`, `defrecord` or `register-class-supers!` adds is in the next call.
+Since 0.8.38, every GitHub release also attaches `jolt-api.edn`, a merged manifest of Jolt's public Clojure vars and Java classes/members across all release targets compared against JDK 21.
 
 ## Which build is running
 
@@ -762,4 +763,6 @@ collection handed to Scheme is Jolt's representation, not a Scheme list. `nil` i
 Two caveats. This is **host-specific by design**. Code using `jolt.scheme` is tied to the Chez runtime and its primitives,
 unlike everything else on this page. And names resolve at **run time**, so a tree-shaken binary (`--tree-shake`)
 only finds what the kept runtime still carries; an exotic primitive a build shook out is an
-unbound-name error, not a silent nil.
+unbound-name error, not a silent nil. When Scheme code needs to inspect a caught Jolt throwable,
+call `(jolt.host/throwable-class-name x)` (since 0.8.38), which returns the throwable's class name
+or `nil` rather than coupling to internal record UIDs.

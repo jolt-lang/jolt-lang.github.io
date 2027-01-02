@@ -19,13 +19,14 @@ In a binary built with `jolt build` the body runs as C linked into it. Under `jo
 REPL, the first time the call site loads, jolt compiles the region's C in process with
 [MIR](https://github.com/vnmakarov/mir)'s C compiler, which is linked into jolt. Both compile the
 same C, so a hot loop runs at native speed while you tune it at the REPL, and gives the same answers
-in the binary. A build with regions needs a C compiler (`JOLT_CC`, or `cc` on `PATH`); the JIT
-needs none, not even system headers.
+in the binary. The JIT needs no C compiler on the machine, not even system headers.
+
+`jolt build` uses the C compiler `JOLT_CC` names, or `cc` on `PATH`. On a machine without one it links
+MIR into the binary instead, and says so. See [Regions in a built binary](#regions_in_a_built_binary).
 
 Where there is no native path, calling a region raises `UnsupportedOperationException` with the
 reason: on the Gambit target, on a machine MIR has no code generator for, and in a jolt built with
-`JOLT_NO_MIR=1`. A source checkout of jolt gets the JIT from `make mirlib`, or from the library
-`JOLT_MIR_LIB` names.
+`JOLT_NO_MIR=1`. A source checkout of jolt gets the JIT from `make mirlib`.
 
 ## What a region can do
 
@@ -323,8 +324,49 @@ needs gcc, or clang 18 or later; older clang builds one baseline copy. To turn i
 pass of the C preprocessor, so a `defnative` guard on `__AVX2__` still sees the baseline in both.
 
 `(jolt.native/linked-regions)` answers, for each region whose call site has loaded, how it runs in
-this process: `:linked` in a built binary, `:jit` under `jolt run` and in the REPL, or `nil` where
-there is no native path and calling it raises.
+this process: `:linked` when a C compiler compiled it into the binary, `:jit` when MIR compiled it in
+this process, or `nil` where there is no native path and calling it raises.
+
+## Regions in a built binary
+
+| Build | Regions in the source | `native-fn`, `:specialize` variants |
+|---|---|---|
+| `jolt build` | C compiler | not available |
+| `jolt build --jit` | C compiler | MIR, while the program runs |
+| `jolt build`, no C compiler | MIR, as the program starts | not available |
+| `jolt build --jit`, no C compiler | MIR, as the program starts | MIR, while the program runs |
+
+`--jit`, or `:jolt/build {:jit true}` in `deps.edn`, links MIR into the binary. The binary needs
+nothing installed where it runs. It also keeps jolt's own compiler, which checks the regions a program
+makes, so it is about 12 MB larger than one without.
+
+Where both are possible the C compiler's code is the faster. The same region compiled by MIR and by
+clang on an arm64 Mac:
+
+| Region | MIR | clang |
+|---|---|---|
+| `y = a*x + 0.5*y` over doubles | 55 ms | 4 ms |
+| 256x256 matrix multiply | 57 ms | 20 ms |
+| n-body step | 7.0 ms | 2.8 ms |
+| dot product | 41 ms | 21 ms |
+| sieve | 6.4 ms | 5.9 ms |
+
+The first is so far apart because clang turns the loop into SIMD instructions, which MIR does not do.
+
+A build without a C compiler prints a warning, since the binary will be slower than one made with it.
+`--no-jit`, or `:jolt/build {:jit false}`, makes that build fail instead, which is what you want on a
+build server where a missing compiler is a mistake. A region that calls a function through a
+`:header` can't be built without a C compiler, because the machine the program runs on may not have
+the header.
+
+MIR generates code in memory. Under macOS's hardened runtime that takes the `allow-jit` entitlement,
+which [every jolt binary](/docs/building-and-deps.html#signable_binaries) needs there anyway.
+
+`--jit` works with `--library`, `--signable` and `--target`. A
+[cross build](https://github.com/jolt-lang/jolt/tree/main/tools/cross-compile#readme) compiles the
+regions, and MIR for `--jit`, with the compiler `JOLT_TARGET_CC` names, so a target pack needs
+nothing added for them. Regions need a 64-bit target. `--jit` needs one MIR has a code generator for,
+and cannot target iOS. The build fails where they can't work.
 
 ## Specializing on values
 
@@ -350,7 +392,7 @@ about 1.7x faster specialized.
 
 Each variant is compiled by the JIT the first time its values arrive, up to `:max-variants` of them
 per call site (8 by default, `^{:specialize [n] :max-variants 16}`). Values past that, a variant that
-fails to compile, and a binary `jolt build` made (which has no JIT) run the region as written. The
+fails to compile, and a binary built without [`--jit`](#regions_in_a_built_binary) run the region as written. The
 answers are the same either way. Values are cast as the region casts its arguments, so `2` and `2.0`
 for a `^double` share a variant. Only `^long`, `^double` and `^boolean` parameters can be
 specialized; to specialize on an array's size, pass the size as a `^long`.
@@ -371,9 +413,31 @@ code. The vector and body are the ones `native` takes, quoted:
 The region is compiled before `native-fn` returns, and a compile error throws from the call. Helpers,
 `defextern`s and macros in the body resolve in the current namespace, or in the one passed as a
 third argument. So a program can generate a region from what it only learns at runtime, a schema, a
-record layout, a size, and run it with no interpretation left. It needs the JIT: in a binary `jolt
-build` made, `native-fn` raises `UnsupportedOperationException`. `(jolt.native/jit?)` says which case
-you're in.
+record layout, a size, and run it with no interpretation left.
+
+While a program runs, the current namespace is usually `user`, not the one its code is in. Pass the
+namespace when the body uses your helpers:
+
+```clojure
+(ns my.app
+  (:require [jolt.native :refer [defnative native-fn]]))
+
+(defnative square [x] (* x x))
+
+(defn scaled-square [k]
+  (native-fn '[^double x] (list (list '* k '(square x))) 'my.app))
+
+((scaled-square 0.5) 4.0) ;=> 8.0
+```
+
+A region made this way is kept as a defined function is. Its code stays for the life of the process,
+and asking for the same region again answers the same function without compiling it again. What
+compiling it used is freed before `native-fn` returns, and the arrays a call creates are freed when
+the call ends. Each distinct region still adds its own code, some tens of kilobytes, so generate one
+per shape and pass what varies as parameters, rather than one per request.
+
+In a built binary this needs `jolt build --jit`. Without it `native-fn` raises
+`UnsupportedOperationException`, and `(jolt.native/jit?)` answers false.
 
 `jolt.native.layout` is built on it. A binary record layout is data, and each function lowers it into
 a region with the offsets, widths, byte order and sign extension as constants in the C:

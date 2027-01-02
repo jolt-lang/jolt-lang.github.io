@@ -40,7 +40,9 @@ The whole library is here: `chan` with the three buffer kinds, `go`/`go-loop`,
 `close!`, `thread`, `pipe`, `pipeline`/`pipeline-blocking`/ `pipeline-async`, `split`,
 `reduce`/`transduce`/`into`/`take`, `mult`/`tap`, `mix`, `pub`/`sub`, `map`,
 `merge`, and the deprecated `map<`/`filter>`/… set. Everything below runs the same on either
-backend.
+backend. Since 0.8.38, `clojure.datafy/datafy` inspects channels and buffers (pending puts/takes,
+closed state, buffer type, count, and capacity), matching `core.async` 1.9 and surfacing channel
+fill in `clojure.core.async.flow` `ping`/`datafy`.
 
 A squaring stage between two channels:
 

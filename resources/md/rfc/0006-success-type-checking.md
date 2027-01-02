@@ -1,208 +1,168 @@
 # RFC 0006: Compile-time detection of provably-wrong code (success typing)
 
-- **Status**: Implemented. The checker covers core-fn error domains (arithmetic on
-  non-numbers, `count`/`first`/`rest`/`next`/`seq`/`nth` on non-seqable scalars),
-  bounded scalar **unions** (a use is reported only when every member is in the error domain),
-  **user-fn error domains** behind `JOLT_TYPE_CHECK_USER` (closed-world), and precise **file:line:col** locations. It is a single
-  inference walk (folded into `infer`): **on by default in direct-link builds**, where it piggybacks on the specialization
-  inference for ~free, and opt-in via `JOLT_TYPE_CHECK=off|warn|error` in plain builds.
+- **Status**: Implemented and on by default in every mode (`jolt run`, the REPL, `-e`, and `jolt build`).
+  Covers ~200 functions across `clojure.core`, `clojure.string` and `clojure.set`, non-callable callees,
+  local-fn arity mismatches, flow-sensitive narrowing (predicates, `instance?`, `=`, `identical?`, `case`,
+  `condp`, `let`-bound tests, aliased locals, and calls that already returned), non-returning code (`throw`,
+  `recur`, non-exiting loops), and — in `jolt build` — the program's own functions, constructors and protocol
+  methods. Controlled by `JOLT_CHECK` (`0` disables; `1` enables warnings and lints in interactive/run modes).
 - **Champions**: jolt maintainers
 - **Depends on**: RFC 0005 (structural collection-type inference)
 
 ## Summary
 
-Reuse the structural type inference of RFC 0005 as a **loose type checker**: at compile time, flag code
-that is *provably* wrong, accept everything that is merely ambiguous, and never produce a
-false positive. Concretely, when an expression's inferred type is concrete and the
-operation applied to it would throw at runtime for that type (for example passing a string
-where a function only ever operates on numbers), report a clear compile-time error
-pointing at the offending form, with the inferred type and what was expected. When the
-type is `:any`, a union that includes a valid case, or beyond the inference's depth cap,
-accept it silently. This is **success typing** (the discipline behind Erlang's Dialyzer), applied to
-jolt for free on top of the inference we already need for optimization.
-
-## Motivation
-
-Once the compiler tracks concrete types for many values (RFC 0005), it can see some
-programs that cannot possibly be correct: `(inc "x")`, `(first 5)`, `(count :k)`, `(/ 1 "two")`. Today these
-compile and fail at runtime, often far from the cause. Reporting them at compile time,
-with a precise location and message, turns a class of runtime crashes into immediate,
-actionable feedback, at no extra inference cost.
-
-The design constraint the user set is the right one and is exactly success typing's
-contract: **accept ambiguous cases, reject only provably-wrong ones.** A checker that never lies about errors is one developers trust and that
-does not get in the way of correct-but-untypeable dynamic code.
+Reuse the compiler's type inference as a **success-type checker**: at compile time, reject calls that can
+*never* succeed, accept everything that is merely ambiguous, and produce no false positives. When every
+possible runtime kind of an argument lies outside the kinds a call accepts — or a callee cannot be called or
+takes no matching arity — report a compile error (`analyze/type-error`) at the offending call site. When a
+value's type is `:any`, a union that includes an accepted kind, or beyond the inference's depth cap, accept
+it silently.
 
 ## Principle: success typing, never a false positive
 
-Success typing (Lindahl and Sagonas, "Practical Type Inference Based on Success Typings",
-2006; the basis of Dialyzer) inverts the usual type-checker stance. A normal checker
-accepts only what it can prove correct and rejects the rest (false positives on dynamic
-code). A success typer accepts everything that *could* be correct and rejects only what
-*cannot* be correct under any execution. It is sound for **rejection**: if it reports an error,
-the code is genuinely wrong. It is intentionally incomplete, and misses errors it cannot
-prove. That is the correct trade for a dynamic language, and it matches the user's "accept
-ambiguous, reject provably wrong".
+Success typing (Lindahl and Sagonas, "Practical Type Inference Based on Success Typings", 2006; the basis of
+Erlang's Dialyzer) inverts the usual static type-checker stance. A sound-for-acceptance checker rejects what
+it cannot prove valid; a success typer accepts everything that *could* succeed and rejects only what *cannot*
+succeed under any execution. It is sound for **rejection**: every error it reports is a call that always
+throws if reached. It is intentionally incomplete, and stays silent whenever an execution could return.
 
-Mapped onto jolt:
+## Value kinds and the never type
 
-- The inference assigns a value a concrete type only when it can prove it (RFC 0005).
-  Unprovable is `:any`.
-- A use site is reported **iff** the argument's inferred type is concrete and lies
-  entirely outside the operation's accepted domain, where the operation *throws* on that
-  domain (not merely returns a benign default).
-- `:any`, a depth-capped child, or a union that includes an accepted type is **never**
-  reported.
+Every runtime value belongs to exactly one of 16 disjoint **kinds** (`jolt.passes.types.kinds`), represented
+as a bitmask:
 
-## What "provably wrong" means
+- `:nil`, `:false`, `:true`
+- `:double` (flonum), `:number` (any other number, `Float` included)
+- `:char`, `:string`, `:keyword`, `:symbol`
+- `:vector`, `:seq`, `:map`, `:set` (jolt's own collections)
+- `:fn` (a function)
+- `:record` (a `defrecord` instance)
+- `:object` (everything else: a `deftype` instance whatever it implements, an array, an atom, a var, a
+  regex, a class, a transient, ...)
 
-The checker needs, per operation it understands, an **error domain**: the set of argument types for
-which the operation throws at runtime. This is narrower than "the types it is documented
-to accept", because Clojure is lenient in many places and flagging a benign case would be
-a false positive:
+Because a `deftype` can implement any interface, `:object` says only that a value is none of the other 15
+kinds; functions that dispatch through an interface accept `:object` (and `:record` where applicable), while
+functions that require a number or string do not.
 
-- `(get 5 :k)` returns `nil`, it does not throw. NOT reported.
-- `(:k 5)` returns `nil`. NOT reported.
-- `(count 5)` throws ("count not supported on number"). Reported when the argument is provably
-  a non-countable scalar.
-- `(first 5)` throws (not seqable). Reported for a provably non-seqable scalar.
-- `(inc "x")`, `(+ 1 "x")` throw. Reported when an argument is provably a non-number (`:str`,
-  `:kw`, `:struct`, `:vec`, ...).
-- `(nth 5 0)` throws. Reported for a provably non-indexable scalar.
+Joining two branches is bitwise OR of their masks. A call's argument is rejected only when its mask has **no
+bit in common** with the kinds that argument position accepts.
 
-So the checker ships a curated table of the clearest throwing operations with their error
-domains. It starts small (arithmetic on non-numbers, seq/`count`/ `nth`/`first` on
-non-seqables) and grows conservatively. Anything not in the table is not checked, which is
-safe (no false positive).
+Code that never returns — `throw`, `recur`, or a `loop` with no exit — has the empty mask (`0`, bottom /
+never). Joining a branch that returns a string or float with one that throws keeps the returning branch's
+type rather than widening to `:any`, so `(inc (if c "a" (throw e)))` is rejected and `(if c 1.5 (throw e))`
+keeps `:double`. Loops and `try` expressions keep the type their exits share, and nested loops are solved
+together so inference cost stays polynomial in nesting depth.
 
-A use site is reported only when:
+## What is checked
 
-1. the argument's inferred type `T` is concrete (not `:any`, not a union that
-   includes an accepted type, not truncated by the depth cap), and
-2. `T` is in the operation's error domain (the operation provably throws on `T`).
+### Per-form checking (every mode: REPL, `jolt run`, `-e`, `jolt build`)
+
+Every form is checked on its own, using only what the form itself proves (literals, core return types,
+narrowing, and local bindings — never type hints, var values, or callers):
+
+- **Core-function argument domains** (`jolt.passes.types.signatures`): ~200 functions across `clojure.core`,
+  `clojure.string` and `clojure.set` have curated accepted-kind masks per parameter. Lenient operations that
+  return a default (`(get 5 :k)` -> `nil`, `(:k 5)` -> `nil`) accept everything and are never flagged;
+  operations that throw (`(inc nil)`, `(+ 1 "x")`, `(subs 5 1)`, `(assoc 5 :a 1)`, `(swap! {} assoc :k 1)`,
+  `(name 5)`, `(count :foo)`) reject arguments whose mask cannot satisfy them.
+  A core function that the program has already replaced (`alter-var-root`, `with-redefs`) — or replaces
+  within the same form — is not checked until the core function is back.
+- **Non-callable callees**: calling a value whose kinds include no callable kind (e.g. a number, string,
+  boolean, char, or nil) is rejected. Keywords, symbols, maps, vectors, sets, functions, records and objects
+  may be callable.
+- **Local function arities**: calling a local `fn` with an argument count none of its arities accepts, such
+  as `(let [f (fn [a] a)] (f 1 2))`, is rejected.
+
+### Flow-sensitive narrowing and use-site typing
+
+- **Conditionals**: both arms of an `if` narrow the tested local(s) from type predicates (`nil?`, `some?`,
+  `string?`, `number?`, `map?`, `vector?`, `fn?`, ...), `instance?`, `=`, `identical?`, `case`, `condp`,
+  `cond->`, boolean locals bound by `let` (`(let [s? (string? x)] (if s? ...))`), and other locals known to
+  hold the same value. Thus `(if (number? x) 0 (inc x))` is rejected.
+- **Use-site typing**: once a call that requires a kind has returned, subsequent code knows the argument is
+  of that kind. After `(inc x)` returns, `x` is a number, so `(do (println (inc x)) (count x))` is rejected
+  and the diagnostic names the line of the first call.
+
+### Whole-program checking in `jolt build`
+
+`jolt build` sees every definition in the program (`jolt.passes.types.defs`), so it also checks calls to the
+program's own functions, `defrecord`/`deftype` constructors, and protocol methods against their definitions:
+
+- **Wrong arity** on a user function, constructor, or protocol method.
+- **Unsatisfiable argument**: an argument whose kinds the callee's body (or a `^double` / `^long` parameter
+  or field) cannot accept. The error explains why, naming the line in the callee that requires it (e.g.
+  `` `app/half` requires a number (line 4 passes it to `/`), but argument 1 ("x") is a string ``).
+- **Misused return value**: e.g. `(inc (label x))` where `label` is proved to return a string.
+- **Unimplemented protocol method**: calling a protocol method on a value whose type does not implement it
+  (taking `:extend-via-metadata` into account).
+
+Only **definitions** feed this check, never what other callers pass or what constructors store in untyped
+fields — so a bug is reported at the bad call site rather than blaming a valid callee. Vars the program can
+redefine (`with-redefs`, `alter-var-root`, `intern`, `^:dynamic`, `^:redef`, or defined more than once) are
+left alone.
+
+With `--no-direct-link`, or in a program that can run code the build cannot see (`eval`, `load-string`,
+etc.), whole-program findings are downgraded to **warnings** because runtime code may redefine those vars.
 
 ## Examples
 
 ```clojure
-(inc "x")                 ; ERROR: inc expects a number, got a string
-(let [n "x"] (inc n))     ; ERROR: same, n inferred :str
-(count :foo)              ; ERROR: count not supported on :kw
-(first 42)                ; ERROR: 42 is not seqable
-(:k 5)                    ; accepted (returns nil, not an error)
-(inc (rand-nth coll))     ; accepted if the element type is :any/unknown
-(inc (if c 1 "x"))        ; accepted: union {:num, :str} includes :num (ambiguous)
-(defn f [n] (inc n)) ...  ; if f is ALWAYS called with strings in-unit, ERROR at the call;
-                          ;   if its callers are unknown/varied, accepted
+(inc "x")                            ; ERROR: `inc` requires a number, got a string
+(inc nil)                            ; ERROR: `inc` requires a number, got nil
+(assoc 5 :a 1)                       ; ERROR: `assoc` requires a map, vector, record or nil
+(inc (if c "a" (throw (ex-info "" {})))) ; ERROR: throwing arm has never type; result is a string
+(if (number? x) 0 (inc x))           ; ERROR: else-branch knows x is not a number
+(do (println (inc x)) (count x))     ; ERROR: x is a number after line 1, `count` rejects numbers
+(let [f (fn [a] a)] (f 1 2))         ; ERROR: wrong number of args (2) passed to f
+(:k 5)                               ; accepted (returns nil, does not throw)
+(inc (if c 1 "x"))                   ; accepted (union includes number)
+(inc (rand-nth coll))                ; accepted (element type is :any)
 ```
 
-## Error reporting
+## Diagnostic levels and `JOLT_CHECK`
 
-A reported error includes:
+Every diagnostic has one of three levels (`jolt.passes.types.check`):
 
-- the source location (`file:line:col`) of the offending form;
-- the operation and the parameter position;
-- the inferred type of the argument, rendered readably (`:str`, `{:struct {:r :num}}`, `{:vec :any}`);
-- what the operation requires (`a number`, `a seqable`).
+- **`:error`** — the call can never succeed. Compilation stops with `analyze/type-error` at the call's
+  `file:line:col` in every mode.
+- **`:warn`** — a likely mistake that may have a valid runtime reason:
+  - a mismatch implied only by a declared type hint (e.g. `^String`), which runtime values might not honor;
+  - `min`/`max` beside an operand that may be `##NaN`;
+  - a call inside a `try` that catches what it throws (such as a `thrown?` test assertion);
+  - a call inside a `fn` literal handed to another call (directly, or inside a vector, map, or set), since
+    the callee may catch what it throws;
+  - whole-program definition findings under `--no-direct-link` or open-world builds.
+  `jolt build` prints warnings once each. The REPL, `jolt run`, and `-e` stay quiet about warnings unless
+  `JOLT_CHECK=1`.
+- **`:lint`** — advice only, printed only when `JOLT_CHECK=1`:
+  - inert or dead type hints that have no effect;
+  - a call generated by a macro inside an arm of an `if` generated by the same macro when nothing settles the
+    branch (for example `(log/infof fmt 42)`, which expands to an `if` with `(format 42)` in one arm).
 
-Example:
+Environment variable **`JOLT_CHECK`**:
 
-```
-type error scene.clj:42:18: `inc` requires a number, but argument 1 is a string
-```
+- Unset (default): `:error` diagnostics fail compilation everywhere; `:warn` diagnostics print in
+  `jolt build` and stay quiet in `jolt run` / REPL / `-e`.
+- `JOLT_CHECK=1`: also prints `:warn` and `:lint` diagnostics in `jolt run`, the REPL, and `-e`.
+- `JOLT_CHECK=0` (or `off` / `false` / `no`): disables the checker entirely, errors included.
 
-Errors are attributed to the form the user wrote. For macro-expanded code, the checker
-reports at the original form's recorded position (the loader already tracks `:error-pos`),
-never at synthesized internals.
+## Verification
 
-## Strictness levels
+Soundness of rejection is gated directly against the runtime:
 
-`JOLT_TYPE_CHECK` controls behavior:
-
-- **off**: no checking.
-- **warn**: report to stderr, do not fail compilation. **The default in direct-link builds**, where checking rides the
-  specialization inference for ~free; opt-in elsewhere.
-- **error**: fail compilation on a provable type error. Opt-in for CI / strict builds.
-
-When `JOLT_TYPE_CHECK` is unset, checking is **on (`warn`) in direct-link builds** and **off in plain REPL/dev builds** (where it would cost a standalone
-inference pass, ~2.6× compile). `JOLT_TYPE_CHECK_USER` additionally enables reporting against inferred
-user-function domains (closed-world; see below).
-
-Because the checker only fires on provable errors, even `error` mode cannot break a
-correct program: a correct program has no provable type errors to report. (A
-correct-but-untypeable program is simply not reported, since its types degrade to
-`:any`.)
-
-## Soundness of rejection (no false positives)
-
-The whole value of this feature is that a reported error is real. The guarantees:
-
-- The inference assigns concrete types only when provable (RFC 0005). So a concrete
-  `T` at a use site is a genuine lower bound on what flows there in the analyzed world.
-- The error-domain table lists only operations that genuinely throw on the listed types,
-  verified against the runtime.
-- Ambiguity is always accepted: `:any`, unions containing an accepted type, and
-  depth-capped children are never reported.
-
-Two boundaries need care and bound where the checker is allowed to fire:
-
-- **Closed-world / redefinition.** Inter-procedural argument types assume the compiled unit is the whole program
-  (inherited from RFC 0005). For the checker, this means a reported error on a *user*
-  function's parameter is only as sound as that assumption. The conservative initial policy:
-  only report against **core-function** error domains (stable, not redefinable) and against types
-  derived without crossing an open boundary. Reporting against inferred user-fn signatures
-  is a later, opt-in escalation.
-- **Macros / generated code.** Check post-expansion IR but report at the user's source location, and suppress
-  reports inside expansions the user did not write (or attribute them to the macro call
-  site).
+- `make rettype` verifies every predicate row, class test, and core-function domain against representative
+  runtime values (every call the checker marks `:error` must actually throw).
+- `make callcheck` holds `jolt build`'s whole-program diagnostics on user functions, constructors, and
+  protocol methods against running the calls.
+- `make typefuzz` generates random expressions and random multi-definition programs (`defn`, `defrecord`,
+  `deftype`, `defprotocol`, `alter-var-root`) and checks that inferred types hold at runtime, no rejected
+  call ever returns, and optimized code produces the same result as unoptimized code.
 
 ## Relationship to other systems
 
-- **Dialyzer / success typing** (Erlang): the direct model: sound for rejection, no false positives, accepts the
-  ambiguous.
-- **Typed Clojure / core.typed**: opt-in *sound* gradual typing that rejects what it cannot prove correct; the
-  opposite trade (false positives on dynamic code), which is why we do not follow it.
-- **clj-kondo**: a popular Clojure linter that flags some obvious type misuses syntactically;
-  this RFC subsumes the type-driven subset with inference-backed precision and no false
-  positives.
-
-## Implementation
-
-The checker is a thin pass over the same inference results:
-
-1. After (or during) inference, walk the IR. At each call to an operation in the
-   error-domain table, look at the inferred type of each checked argument.
-2. If concrete and in the error domain, record a diagnostic with location, the inferred
-   type, and the expected domain.
-3. Emit diagnostics per the strictness level.
-
-It adds no new inference; it consumes RFC 0005's types and a small curated table. It can
-ship after RFC 0005 lands, starting in `warn` mode with the smallest high-confidence
-table (arithmetic and seq/count/nth/first), and grow.
-
-## Design problems and open questions
-
-- **Curating the error domain.** The table must list only genuinely-throwing cases. Getting it wrong (listing a
-  lenient op) yields false positives, which destroys trust. Mitigation: start tiny, test
-  each entry against the runtime, grow slowly. Open question: derive the table from the same
-  machinery the runtime uses, to avoid drift?
-- **Unions.** *Resolved.* The lattice has a bounded scalar union `{:union #{T...}}` (cap 4); differing
-  if-branches form a union instead of collapsing to `:any`, and a use is reported only when
-  *every* member is in the error domain. Unions are opaque to structural specialization, so
-  codegen is unchanged.
-- **User-function signatures.** *Resolved, opt-in.* Behind `JOLT_TYPE_CHECK_USER`: the checker re-checks a registered non-redefinable user
-  fn's body with one parameter bound to its concrete argument type; a diagnostic the
-  all-`:any` body did not have means that argument is provably wrong. Monotonic, so still
-  no false positives; closed-world, hence opt-in.
-- **Negative/never types.** *Resolved.* Calling a provably non-callable value (`:num`/`:str`:
-  keywords/maps/vectors/sets are IFn) is reported at the default level; wrong-arity to a
-  registered single-fixed-arity user fn is reported under the `JOLT_TYPE_CHECK_USER` opt-in. A union callee
-  is flagged only when every member is non-callable.
-- **Position vs intent.** *Resolved.* The reader records each list form's absolute offset (identity-keyed, so
-  positions survive macroexpansion exactly when the user's sub-form is spliced through); the
-  analyzer stamps it onto `:invoke` nodes, the checker carries it into each diagnostic, and
-  the back end renders `file:line:col`. Inlining/scalar-replace preserve it via `assoc`.
-- **Interaction with the optimization gate.** *Resolved (jolt audit).* The checker is one inference walk folded into `infer`. In direct-link
-  builds it piggybacks on the specialization inference that already runs (~free, default
-  on); in plain builds it runs as a standalone pass only when `JOLT_TYPE_CHECK` is set. "Run inference
-  for checking" and "specialize from inference" are the same walk now, gated by a `checking?`
-  flag.
+- **Dialyzer / success typing** (Erlang): the direct model — sound for rejection, no false positives, accepts
+  the ambiguous.
+- **Typed Clojure / core.typed**: opt-in sound gradual typing that rejects what it cannot prove valid; the
+  opposite trade (false positives on dynamic code), which is why jolt does not follow it.
+- **clj-kondo**: a syntactic Clojure linter; RFC 0006 complements it with flow- and kind-based checking
+  driven by the compiler's own inference and whole-program definitions.

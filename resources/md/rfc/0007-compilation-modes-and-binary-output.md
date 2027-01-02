@@ -25,8 +25,9 @@ code paths. Two independent knobs set each point:
 
 - **direct-link?**: may a call to a var compile to a direct procedure reference instead of a `var-deref`? A
   direct call skips the var lookup and generic dispatch, and it enables inlining and call-site
-  folding. The opt-out is per-target: a `^:redef` or `^:dynamic` var always links indirectly, so it can
-  still be redefined.
+  folding. The opt-out is per-target: vars the program gives another root (`with-redefs`,
+  `alter-var-root`, `intern`) and vars marked `^:redef` or `^:dynamic` link indirectly so
+  redefinition reaches every call.
 - **whole-program?**: does inference see the whole reachable program at once (closed world), so a record
   parameter's callers in other namespaces are visible and its field reads specialize? Without it,
   inference is per-namespace and a cross-namespace parameter widens to `:any`. A declared
@@ -98,5 +99,5 @@ accumulate-then-compile:
 ## Related
 
 The optimizations these modes turn on are specified in RFC 0004 (type hints), RFC 0005
-(structural inference), and RFC 0006 (success checking). The linking model (direct linking as a
-per-unit property with `^:redef`/`^:dynamic` as the only opt-out) is described under [Building & Running](/docs/building-and-deps.html).
+(structural inference), and RFC 0006 (success checking). The linking and redefinition model is
+described under [Building & Running](/docs/building-and-deps.html).
